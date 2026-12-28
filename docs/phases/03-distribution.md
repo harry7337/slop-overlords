@@ -2,6 +2,8 @@
 
 **Status — planned.** No connected accounts, live uploads or publishing integrations have been tested. Read the [build guide](../BUILD.md), [shared contracts](../CONTRACTS.md) and [Phase 2 handoff](02-studio.md) first.
 
+**Changed on 28 December 2026.** Each topic has two cuts, one for YouTube and one for TikTok, and Instagram waits for a later phase. Give each destination its own file and approval. The details below predate this.
+
 The creator should approve one cut, see what will appear on each account and track each result independently. A TikTok failure must leave successful YouTube and Instagram posts alone.
 
 ## What to build

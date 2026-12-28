@@ -22,7 +22,7 @@ SETUP_ERROR = "Kokoro Heart is unavailable. Check the local voice setup in READM
 
 
 def cache_key(speed=None):
-    return ["kokoro-onnx-0.5.0-v1", FILES, VOICE, speed or SPEED, LANGUAGE, PAUSE_MS]
+    return ["kokoro-onnx-0.5.0-v2", FILES, VOICE, speed or SPEED, LANGUAGE, PAUSE_MS]
 
 
 def synthesize(lines, folder, speed=None):
@@ -44,9 +44,31 @@ def synthesize(lines, folder, speed=None):
         raise ValueError(SETUP_ERROR) from exc
 
 
+ONES = ("", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
+        "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen")
+TENS = ("", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety")
+
+
+def _pair(n):
+    return ONES[n] if n < 20 else TENS[n//10] + ("-" + ONES[n % 10] if n % 10 else "")
+
+
+def _year(match):
+    n, plural = int(match[1]), match[2]
+    last = "hundred" if n % 100 == 0 else "oh " + ONES[n % 100] if n % 100 < 10 else _pair(n % 100)
+    if plural:
+        last = last[:-1] + "ies" if last.endswith("y") else last + "s"
+    return f"{_pair(n//100)} {last}"
+
+
+def spoken(line):
+    """Say years in pairs. Left alone, Kokoro reads 1859 as "one thousand eight hundred fifty-nine"."""
+    return re.sub(r"(?<![\w$£€.,-])(1[1-9]\d\d|20[1-9]\d)(s?)(?!\w|[.,]\d)", _year, line)
+
+
 def passages(line):
     """Keep adjacent sentences together, splitting long lines before inference."""
-    text = " ".join(line.replace("[", " ").replace("]", " ").split())
+    text = " ".join(spoken(line).replace("[", " ").replace("]", " ").split())
     while len(text) > 220:
         stops = list(re.finditer(r"(?<=[.!?]) ", text[:221]))
         cut = stops[-1].start() if stops else text.rfind(" ", 0, 221)

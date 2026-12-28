@@ -1,8 +1,8 @@
 # Scout build guide
 
-Build a private cloud workflow for **one original 65–90 second movie or TV analysis video per day**. The creator watches a narrated preview before approving the script and footage for production and approves the finished cut before release on YouTube Shorts, Instagram Reels and TikTok.
+Build a private cloud workflow for **one original movie, TV or comic history video per day, in two lengths**. YouTube Shorts gets a cut under 60 seconds and TikTok gets one of 61–90 seconds. Instagram Reels waits for a later phase. The creator watches a narrated preview before approving the script and footage for production and approves each finished cut before release.
 
-**Real clips first.** The AI topic picker can consider any non-adult subject, including copyrighted movies, TV shows, YouTube videos and recorded theatre. Look for a moment people will replay, debate or want to see explained. Give ideas equal consideration regardless of public licensing or possible copyright claims. Build around the actual excerpt. Animation is optional.
+**Real clips first.** The AI topic picker can consider any non-adult subject, including copyrighted movies, TV shows, YouTube videos and recorded theatre. Look for a moment people will replay, debate or want to see explained. Give ideas equal consideration regardless of public licensing or possible copyright claims. Build around the actual excerpt when one is available. A [fully animated episode](phases/02-studio.md#fully-animated-episodes) needs no footage. Use films and shows from 1990 on. [Starter ideas](episode-ideas.md).
 
 ## Where AI fits in the proposed daily run
 

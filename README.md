@@ -22,6 +22,10 @@ Run `.venv/bin/python -m studio` and open the private link printed in the termin
 
 The editor stores drafts, receipts and media copies in `.studio/`. Keep this directory and the access link private. See the [studio instructions](docs/BUILD.md#run-the-local-studio) for an offline demo with interchangeable clips. The editor stops at editorial approval.
 
+### Make a fully animated video
+
+Run `.venv/bin/python -m studio.animate examples/pig_war.json`. It draws and narrates a comic history story, then saves a cut under 60 seconds for YouTube and one over 60 for TikTok in `library/animations/pig_war/`. It needs the [local voice](#local-voice-setup) and FFmpeg, and no footage. Copy the example to write another story. See [how it works](docs/phases/02-studio.md#fully-animated-episodes).
+
 ### Pick today's story
 
 Run `.venv/bin/python -m studio.picker --ideas examples/pilot.json`, then open the studio with the command it prints. The picker ranks viewer questions and your own ideas on this Mac and checks their footage. It needs Apple Intelligence and Xcode, costs nothing and works without an API key. To test whether its choices match your taste, run `.venv/bin/python -m studio.evaluate` and choose **Rate story ideas** in the studio. See [how it works and its limits](docs/phases/02-studio.md#ai-topic-picker).

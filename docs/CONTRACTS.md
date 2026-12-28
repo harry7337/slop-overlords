@@ -61,6 +61,8 @@ Authenticated `POST /api/vertical` accepts `episode_id`, `revision` and `file`. 
 
 Edits supply the expected revision and current approval ID or null. A mismatch returns HTTP 409. The server accepts only editable fields and a verified asset ID for the selected scene. [Editorial validation](../studio/editor.py) rechecks media bytes and computes the subject digest over the ordered decisions and source evidence digests. [The server](../studio/__main__.py) returns `state` as `editorial_approved` only while the saved approval matches the current revision and all checks pass. Other revisions remain `draft`. No approval carries forward in this milestone.
 
+An animated story is a separate JSON file, outside the episode store. It has `title`, `tone`, `sources[]` with HTTPS URLs and `scenes[]`. A scene has `id`, `lines` keyed by `youtube` and `tiktok`, `basis`, `stage` and `items[]`. Item times are a phrase from the line or a share from 0 to 1, and positions run from 0 to 1000 across the canvas. [The animator](../studio/animate.py) holds the full list and validates it. Its cuts have no revision, approval or release record.
+
 ### Private shot receipts and completed ratings
 
 The authenticated local studio adds a private view over the original report. It leaves the files in the Scout library unchanged.

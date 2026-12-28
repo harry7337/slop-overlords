@@ -1,0 +1,223 @@
+{
+  "title": "The war that started with a pig",
+  "tone": "playful",
+  "sources": [
+    {"title": "National Park Service · The Pig War", "url": "https://www.nps.gov/sajh/learn/historyculture/the-pig-war.htm"},
+    {"title": "HistoryLink · Kit Oldham, essay 5037", "url": "https://www.historylink.org/File/5037"}
+  ],
+  "scenes": [
+    {
+      "id": "hook",
+      "lines": {
+        "youtube": "In 1859, America and Britain nearly went to war over a pig.",
+        "tiktok": "In 1859, America and Britain nearly went to war over a pig."
+      },
+      "basis": "Both sources. A standoff with troops and warships, and no battle.",
+      "stamp": "1859",
+      "stage": {"kind": "globe", "from": [-75, 34, 430], "to": [-46, 42, 500], "move": [0, 0.7], "cy": 830},
+      "items": [
+        {"kind": "figure", "look": "usa", "geo": [-92, 38], "size": 0.95, "enter": "none", "then": {"at": "America", "mood": "angry", "pose": "point"}},
+        {"kind": "figure", "look": "uk", "geo": [-3, 50], "size": 0.95, "enter": "none", "flip": true, "then": {"at": "Britain", "mood": "angry", "pose": "point"}},
+        {"kind": "pig", "x": 500, "y": 640, "size": 1.35, "at": "a pig", "sound": "thud"}
+      ]
+    },
+    {
+      "id": "treaty",
+      "lines": {
+        "youtube": "Thirteen years earlier, a treaty ran their border down the middle of the channel.",
+        "tiktok": "Thirteen years earlier, they signed a treaty. The border would run down the middle of the channel, by Vancouver Island."
+      },
+      "basis": "Both sources. The 1846 treaty put the line in the channel between Vancouver Island and the mainland.",
+      "stamp": "1846",
+      "stage": {"kind": "globe", "from": [-60, 42, 500], "to": [-123, 47, 1500], "move": [0, 0.6], "cy": 830},
+      "items": [
+        {"kind": "paper", "x": 500, "y": 600, "size": 1.25, "at": "treaty", "until": "middle", "text": "OREGON\nTREATY", "enter": "top"},
+        {"kind": "bang", "geo": [-123, 48.5], "size": 0.42, "at": "channel", "text": "HERE", "sound": "pop"}
+      ]
+    },
+    {
+      "id": "channels",
+      "lines": {
+        "youtube": "Small problem. There were two channels. And both sides said the island in between was theirs.",
+        "tiktok": "Small problem. There were two channels. And both sides said the island in between was theirs."
+      },
+      "basis": "Both sources. Haro Strait and Rosario Strait, with the San Juan Islands between them.",
+      "stage": {"kind": "map", "land": [
+        [[-60, 90], [150, 120], [260, 210], [300, 300], [330, 395], [300, 470], [180, 500], [-60, 520]],
+        [[1060, 60], [840, 110], [790, 190], [830, 270], [790, 340], [830, 430], [790, 520], [860, 600], [1060, 620]],
+        [[455, 340], [520, 318], [560, 360], [572, 420], [540, 462], [480, 452], [448, 400]],
+        [[590, 270], [650, 262], [672, 300], [640, 330], [596, 315]],
+        [[620, 385], [662, 380], [668, 430], [634, 446]]]},
+      "items": [
+        {"kind": "label", "x": 152, "y": 330, "text": "VANCOUVER", "size": 0.72, "dark": true, "enter": "none"},
+        {"kind": "label", "x": 152, "y": 355, "text": "ISLAND", "size": 0.72, "dark": true, "enter": "none"},
+        {"kind": "label", "x": 905, "y": 200, "text": "MAINLAND", "size": 0.72, "dark": true, "enter": "none"},
+        {"kind": "track", "at": "two channels", "by": "And both", "points": [[560, 150], [440, 250], [385, 370], [400, 490], [330, 570], [60, 600]], "colour": "3D63B8"},
+        {"kind": "track", "at": "channels", "by": "And both", "points": [[560, 150], [700, 230], [728, 340], [730, 470], [620, 570], [330, 600], [60, 612]], "colour": "CF3B33"},
+        {"kind": "label", "x": 250, "y": 555, "text": "HARO STRAIT", "size": 0.85, "at": "channels", "sound": "pop"},
+        {"kind": "label", "x": 700, "y": 632, "text": "ROSARIO STRAIT", "size": 0.85, "at": "And both", "sound": "pop"},
+        {"kind": "flag", "x": 480, "y": 400, "flag": "usa", "size": 0.95, "at": "both sides", "sound": "thud"},
+        {"kind": "flag", "x": 555, "y": 425, "flag": "uk", "size": 0.95, "at": "the island", "sound": "thud"}
+      ]
+    },
+    {
+      "id": "potatoes",
+      "lines": {
+        "youtube": "Then a pig from the British sheep farm helps itself to an American's potatoes.",
+        "tiktok": "Then one day in June, a pig from the British sheep farm helps itself to an American settler's potatoes."
+      },
+      "basis": "Both sources. 15 June 1859. HistoryLink says potatoes. The farm belonged to the Hudson's Bay Company.",
+      "stamp": "SAN JUAN ISLAND",
+      "stage": {"kind": "field"},
+      "items": [
+        {"kind": "crop", "x": 300, "y": 650, "size": 1.15, "enter": "none"},
+        {"kind": "crop", "x": 520, "y": 660, "size": 1.15, "enter": "none"},
+        {"kind": "crop", "x": 720, "y": 650, "size": 1.15, "enter": "none", "then": {"at": "helps itself", "eaten": true}},
+        {"kind": "pig", "x": 1250, "y": 640, "to": [860, 640], "size": 1.35, "at": "a pig", "by": "helps itself", "enter": "none", "then": {"at": "helps itself", "munch": true}},
+        {"kind": "bubble", "x": 760, "y": 540, "text": "Nom.", "tail": 1, "at": "helps itself", "sound": "pop"},
+        {"kind": "figure", "look": "settler", "x": 170, "y": 640, "size": 1.35, "at": 0.62, "enter": "left", "mood": "shock", "pose": "up"}
+      ]
+    },
+    {
+      "id": "shot",
+      "lines": {
+        "youtube": "He shoots the pig. The British threaten to arrest him. So the Americans call in the army.",
+        "tiktok": "He shoots the pig. The British threaten to arrest him. So the Americans call in the army."
+      },
+      "basis": "National Park Service. HistoryLink adds that the settlers asked for military protection.",
+      "stage": {"kind": "field"},
+      "items": [
+        {"kind": "figure", "look": "settler", "x": 180, "y": 640, "size": 1.35, "enter": "none", "mood": "angry", "then": {"at": "The British", "mood": "shock", "pose": "up"}},
+        {"kind": "pig", "x": 700, "y": 640, "size": 1.35, "enter": "none", "until": "shoots", "mood": "shock"},
+        {"kind": "bang", "x": 660, "y": 520, "size": 0.9, "text": "BANG!", "at": "shoots", "until": "The British", "sound": "boom"},
+        {"kind": "pig", "x": 720, "y": 500, "to": [720, -140], "by": "arrest him", "size": 1.1, "at": "the pig", "enter": "pop", "ghost": true},
+        {"kind": "figure", "look": "uk", "x": 820, "y": 645, "size": 1.35, "flip": true, "at": "The British", "until": "So the", "enter": "right", "mood": "angry", "pose": "point", "talk": true},
+        {"kind": "bubble", "x": 760, "y": 440, "text": "You're\nunder arrest!", "tail": 1, "at": "threaten", "until": "So the"},
+        {"kind": "figure", "look": "soldier", "x": 500, "y": 660, "size": 1.35, "at": "Americans", "enter": "left", "mood": "angry", "sound": "thud"},
+        {"kind": "figure", "look": "soldier", "x": 800, "y": 672, "size": 1.35, "at": "So the", "enter": "left", "mood": "angry"}
+      ]
+    },
+    {
+      "id": "escalation",
+      "lines": {
+        "youtube": "Sixty-odd soldiers land. Britain sends three warships. So America sends more men. So Britain sends more ships.",
+        "tiktok": "Sixty-odd soldiers land. Britain sends three warships. So America sends more men. So Britain sends more ships."
+      },
+      "basis": "Landing on 27 July 1859 with 64 men (National Park Service) or 66 (HistoryLink). Both describe the build-up.",
+      "stamp": "JULY 1859",
+      "stage": {"kind": "field", "sea": true},
+      "items": [
+        {"kind": "ship", "x": 780, "y": 490, "size": 0.85, "at": "Britain sends three", "enter": "right"},
+        {"kind": "ship", "x": 300, "y": 500, "size": 0.85, "at": "three warships", "enter": "right"},
+        {"kind": "ship", "x": 540, "y": 560, "size": 1.0, "at": "warships", "enter": "right"},
+        {"kind": "figure", "look": "soldier", "x": 250, "y": 660, "size": 0.75, "mood": "angry", "crowd": [1, 3, 130], "at": 0.02, "by": "land", "sound": "thud"},
+        {"kind": "figure", "look": "soldier", "x": 520, "y": 690, "size": 0.8, "mood": "angry", "crowd": [1, 7, 135], "at": "more men", "by": "So Britain sends more", "sound": "thud"},
+        {"kind": "ship", "x": 160, "y": 440, "size": 0.6, "at": "sends more ships", "enter": "right"},
+        {"kind": "ship", "x": 880, "y": 430, "size": 0.6, "at": "more ships", "enter": "right"}
+      ]
+    },
+    {
+      "id": "peak",
+      "lines": {
+        "youtube": "By the end of August, it's four hundred and sixty-one Americans against five warships and over two thousand British troops.",
+        "tiktok": "By the end of August, it's four hundred and sixty-one Americans against five warships and over two thousand British troops. For one pig."
+      },
+      "basis": "HistoryLink: 461 US soldiers, five warships and 2,140 troops. The National Park Service also gives 461.",
+      "stamp": "AUGUST 1859",
+      "stage": {"kind": "burst", "colours": ["E9C46A", "F0D28A"]},
+      "items": [
+        {"kind": "counter", "x": 265, "y": 190, "text": "AMERICANS", "count": 461, "at": "four hundred", "by": "against", "colour": "31508F"},
+        {"kind": "counter", "x": 735, "y": 190, "text": "BRITISH TROOPS", "count": 2140, "at": "five warships", "by": "troops", "colour": "A32B25"},
+        {"kind": "figure", "look": "soldier", "x": 265, "y": 370, "size": 0.62, "mood": "angry", "crowd": [5, 4, 108], "at": "end of August", "by": "against"},
+        {"kind": "figure", "look": "marine", "x": 735, "y": 370, "size": 0.62, "mood": "angry", "crowd": [5, 4, 108], "at": "five warships", "by": "troops"},
+        {"kind": "ship", "x": 545, "y": 655, "size": 0.5, "crowd": [1, 5, 185], "at": "five warships", "by": "over two"},
+        {"kind": "pig", "x": 510, "y": 470, "size": 1.9, "ghost": true, "at": "For one pig", "cuts": ["tiktok"], "sound": "thud"}
+      ]
+    },
+    {
+      "id": "whisky",
+      "lines": {
+        "tiktok": "Meanwhile, the officers on both sides are going to church together, and sharing whisky at the farm the pig came from."
+      },
+      "basis": "National Park Service: officers attended church together aboard HMS Satellite and shared whisky and cigars at Charles Griffin's home. HistoryLink names Griffin as the farm's manager.",
+      "stage": {"kind": "room"},
+      "items": [
+        {"kind": "figure", "look": "soldier", "x": 270, "y": 660, "size": 1.45, "mood": "happy", "pose": "hold", "enter": "left"},
+        {"kind": "figure", "look": "marine", "x": 730, "y": 660, "size": 1.45, "mood": "happy", "pose": "hold", "flip": true, "at": "both sides", "enter": "right"},
+        {"kind": "glass", "x": 420, "y": 590, "size": 1.0, "at": "whisky", "sound": "pop"},
+        {"kind": "glass", "x": 580, "y": 590, "size": 1.0, "at": "whisky"},
+        {"kind": "bubble", "x": 490, "y": 500, "size": 0.8, "text": "Cheers!", "at": "whisky"},
+        {"kind": "pig", "x": 500, "y": 330, "size": 0.75, "ghost": true, "at": "the pig came"}
+      ]
+    },
+    {
+      "id": "admiral",
+      "lines": {
+        "youtube": "But the British admiral in charge says no. He's not starting a war over a pig.",
+        "tiktok": "But the British admiral in charge says no. He's not starting a war over a pig."
+      },
+      "basis": "National Park Service: Rear Admiral Lambert Baynes refused to involve two nations in a war over a squabble about a pig.",
+      "stage": {"kind": "field", "sea": true},
+      "items": [
+        {"kind": "ship", "x": 780, "y": 500, "size": 1.15, "enter": "right"},
+        {"kind": "figure", "look": "marine", "x": 150, "y": 655, "size": 0.95, "mood": "angry", "enter": "none", "then": {"at": "says no", "mood": "shock"}},
+        {"kind": "figure", "look": "marine", "x": 850, "y": 655, "size": 0.95, "mood": "angry", "enter": "none", "flip": true, "then": {"at": "says no", "mood": "shock"}},
+        {"kind": "figure", "look": "admiral", "x": 500, "y": 675, "size": 1.7, "at": "British admiral", "enter": "bottom", "pose": "hips", "mood": "angry", "talk": "says no", "sound": "thud"},
+        {"kind": "bubble", "x": 500, "y": 330, "text": "No.", "at": "says no", "until": "He's not", "sound": "pop"},
+        {"kind": "bubble", "x": 500, "y": 330, "text": "Over a PIG?", "at": "starting a war"}
+      ]
+    },
+    {
+      "id": "share",
+      "lines": {
+        "tiktok": "So the president sends a general to calm everyone down, and they agree to share. One camp each, for twelve years."
+      },
+      "basis": "Both sources. Buchanan sent Winfield Scott, and the joint occupation lasted 12 years. The camps were at opposite ends of the island.",
+      "stage": {"kind": "map", "land": [
+        [[250, 130], [420, 90], [640, 120], [760, 210], [800, 330], [770, 470], [700, 590], [540, 640], [380, 610], [280, 520], [210, 380], [200, 230]]]},
+      "items": [
+        {"kind": "figure", "look": "general", "x": 500, "y": 480, "size": 1.35, "at": "a general", "until": "One camp", "pose": "up", "talk": true, "sound": "thud"},
+        {"kind": "bubble", "x": 500, "y": 215, "text": "Everybody\ncalm down.", "at": "calm everyone", "until": "One camp"},
+        {"kind": "tent", "x": 400, "y": 290, "size": 1.15, "flag": "uk", "at": "One camp", "sound": "pop"},
+        {"kind": "figure", "look": "marine", "x": 600, "y": 295, "size": 0.75, "mood": "happy", "pose": "up", "at": "One camp"},
+        {"kind": "tent", "x": 400, "y": 606, "size": 1.15, "flag": "usa", "at": "camp each", "sound": "pop"},
+        {"kind": "figure", "look": "soldier", "x": 600, "y": 606, "size": 0.75, "mood": "happy", "pose": "up", "at": "camp each"},
+        {"kind": "counter", "x": 500, "y": 378, "text": "YEARS", "count": 12, "at": "for twelve", "by": "years", "sound": "pop"}
+      ]
+    },
+    {
+      "id": "ruling",
+      "lines": {
+        "youtube": "They share the island for twelve years, until the German emperor picks a winner. America.",
+        "tiktok": "Finally, they ask the German emperor to pick a winner. He hands it to three experts, who take nearly a year. The answer: America."
+      },
+      "basis": "Both sources: Kaiser Wilhelm I ruled for the US on 21 October 1872. The National Park Service adds the three-man commission, which met for nearly a year.",
+      "stamp": "1872",
+      "stage": {"kind": "burst", "colours": ["7C5CA8", "8B6CB6"]},
+      "items": [
+        {"kind": "figure", "look": "emperor", "x": 500, "y": 560, "size": 1.8, "at": 0.04, "pose": "hips", "enter": "top", "cuts": ["youtube"]},
+        {"kind": "figure", "look": "emperor", "x": 500, "y": 540, "size": 1.7, "at": "German", "until": "three experts", "pose": "hips", "enter": "top", "sound": "thud", "cuts": ["tiktok"]},
+        {"kind": "figure", "look": "judge", "x": 220, "y": 530, "size": 1.2, "at": "three experts", "until": "The answer", "talk": true, "sound": "pop", "cuts": ["tiktok"]},
+        {"kind": "figure", "look": "judge", "x": 500, "y": 560, "size": 1.2, "at": "experts", "until": "The answer", "talk": true, "cuts": ["tiktok"]},
+        {"kind": "figure", "look": "judge", "x": 780, "y": 530, "size": 1.2, "at": "who take", "until": "The answer", "talk": true, "flip": true, "cuts": ["tiktok"]},
+        {"kind": "figure", "look": "emperor", "x": 700, "y": 600, "size": 1.35, "at": "The answer", "pose": "up", "cuts": ["tiktok"]},
+        {"kind": "flag", "x": 230, "y": 640, "flag": "usa", "size": 2.0, "at": "America", "sound": "thud"}
+      ]
+    },
+    {
+      "id": "ending",
+      "lines": {
+        "youtube": "Total casualties: one pig. And a border somebody should have drawn properly.",
+        "tiktok": "Total casualties: one pig. Because this was never really about the pig. It was about a line on a map that nobody had finished drawing."
+      },
+      "basis": "Both sources say the pig was the only casualty. The last sentence is Scout's own point about the treaty wording.",
+      "stage": {"kind": "field", "dusk": true},
+      "items": [
+        {"kind": "grave", "x": 500, "y": 640, "size": 1.35, "enter": "none"},
+        {"kind": "figure", "look": "usa", "x": 200, "y": 660, "size": 1.3, "at": 0.03, "enter": "left"},
+        {"kind": "figure", "look": "uk", "x": 800, "y": 660, "size": 1.3, "flip": true, "at": 0.03, "enter": "right"},
+        {"kind": "pig", "x": 500, "y": 390, "size": 1.0, "ghost": true, "at": "one pig", "sound": "pop"}
+      ]
+    }
+  ]
+}

@@ -75,6 +75,28 @@ Cuts share the 24-scene and three-minute limits. They are review files, with no 
 - **Layout.** Labels travel with their piece and can cross another one. Scrub through the whole path before saving.
 - **Approval.** A changed diagram needs fresh editorial approval. The clip's rights decision stays, since the footage is unchanged.
 
+## Fully animated episodes
+
+[The animator](../../studio/animate.py) turns one story file into two private cuts. No footage is involved. [The Pig War](../../examples/pig_war.json) is the worked example.
+
+```sh
+.venv/bin/python -m studio.animate examples/pig_war.json
+```
+
+| Cut | Allowed length | Why |
+| --- | --- | --- |
+| `youtube` | 20–59 seconds | YouTube blocks a Short over one minute that has an active copyright claim |
+| `tiktok` | 61–90 seconds | TikTok's reward programme needs at least one minute |
+
+- **Story file.** Each scene has a line per cut, a `basis` saying what supports it, a stage and items. Leave a cut out of `lines` to drop the scene from it. A length outside the limits stops the render.
+- **Stages.** A turning globe, a sea chart, a field or shore, a room, or a sunburst.
+- **Items.** Nine costumed figures, a pig, ships, tents, flags, crops, speech bubbles, counters, route lines and labels. Figures blink, bob, change mood and talk.
+- **Timing.** An item appears on a phrase from the line, such as `"at": "two channels"`. The time comes from the measured subtitles, so it's close but not word-exact. A phrase missing from the line is an error.
+- **Sound.** Heart narration, small effects made in code, and one loudness pass towards −14 LUFS. Heart says years in pairs, such as "eighteen fifty-nine".
+- **Map accuracy.** The world outline is hand-placed and simplified, with no borders. Local charts are invented plans marked **NOT TO SCALE**.
+
+Files go to `library/animations/<story>/` as MP4 and SRT. They carry no approval. Text uses Arial and Arial Rounded from macOS, so a cloud render needs bundled fonts. The studio can't open these stories yet, and nothing writes the story file automatically.
+
 ## Suggested ownership
 
 Keep new work in `studio/` and `tests/test_studio*.py`. These names are proposals. Preserve the existing Scout CLI, static report and cloud batch entry point.
