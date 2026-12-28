@@ -52,14 +52,16 @@ class AnimateTests(unittest.TestCase):
         self.refuse(lambda s: scene(s).update(basis=" "), "what the line is based on")
         self.refuse(lambda s: scene(s).update(lines={"instagram": "Hi."}), "youtube, tiktok or both")
         self.refuse(lambda s: s["scenes"][2]["items"][0].update(geo=[0, 0]), "need a globe")
+        self.refuse(lambda s: s.pop("charts"), "one of the story's charts")
+        self.refuse(lambda s: s["scenes"][2]["stage"].update(land=[[0, 0]]), "one of the story's charts")
         self.refuse(lambda s: s.update(sources=[{"url": "http://example.com"}]), "https")
 
     def test_each_cut_gets_its_own_lines_scenes_and_items(self):
         short, long = (animate.scenes_for(self.spec, cut) for cut in animate.CUTS)
         self.assertLess(len(short), len(long))
         self.assertNotIn("whisky", [s["id"] for s in short])
-        peak = [next(s for s in cut if s["id"] == "peak") for cut in (short, long)]
-        self.assertEqual([sum(i["kind"] == "pig" for i in s["items"]) for s in peak], [0, 1])
+        share = [next(s for s in cut if s["id"] == "share") for cut in (short, long)]
+        self.assertEqual([sum(i.get("look") == "general" for i in s["items"]) for s in share], [0, 1])
         self.assertLess(animate.CUTS["youtube"][1], 60_000)
         self.assertGreater(animate.CUTS["tiktok"][0], 60_000)
 

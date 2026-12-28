@@ -21,6 +21,7 @@ STEP = heart.RATE // FPS  # Voice samples in one frame.
 # YouTube blocks a Short over a minute with a copyright claim. TikTok rewards need at least a minute.
 CUTS = dict(youtube=(20_000, 59_000), tiktok=(61_000, 90_000))
 HOLD_MS = 900  # Rest on the last picture.
+CAPTION_Y = 1450  # Keeps two lines above the buttons and description on both apps.
 OUT = Path(__file__).resolve().parents[1] / "library" / "animations"
 
 STAGES = dict(globe={"from", "to", "move", "cy"}, map={"land"}, field={"sea", "dusk"}, room=set(), burst={"colours"})
@@ -53,7 +54,10 @@ def scenes_for(spec, cut):
     for scene in spec["scenes"]:
         if cut in scene["lines"]:
             items = [i for i in scene.get("items", []) if cut in i.get("cuts", CUTS)]
-            out.append(dict(scene, line=scene["lines"][cut], items=items))
+            stage = dict(scene["stage"])
+            if stage["kind"] == "map":  # Several scenes can share one of the story's charts.
+                stage["land"] = spec["charts"][stage["land"]]
+            out.append(dict(scene, line=scene["lines"][cut], stage=stage, items=items))
     return out
 
 
@@ -76,6 +80,8 @@ def validate(spec):
         kind = stage.get("kind")
         if kind not in STAGES or not stage.keys() - {"kind"} <= STAGES[kind]:
             fail("unknown stage or stage setting.")
+        if kind == "map" and stage.get("land") not in list(spec.get("charts", {})):
+            fail("name one of the story's charts for the map.")
         for item in scene.get("items", []):
             kind = item.get("kind")
             if kind not in ITEMS or not item.keys() <= ITEMS[kind] | COMMON:
@@ -87,7 +93,7 @@ def validate(spec):
                 fail("unknown entrance or sound.")
             if "geo" in item and stage["kind"] != "globe":
                 fail("geo positions need a globe.")
-            for cut in set(lines) & set(item.get("cuts", CUTS)):
+            for cut in [c for c in CUTS if c in lines and c in item.get("cuts", CUTS)]:
                 for cue in [*_cues(item), *([item["talk"]] if isinstance(item.get("talk"), str) else [])]:
                     if isinstance(cue, str):
                         if _plain(cue) not in _plain(lines[cut]):
@@ -192,7 +198,7 @@ class Scene:
         for item in self.items:
             self._item(p, t, item, view)
         if kind == "map":
-            p.text(540, 1330, 38, toon.WHITE, "NOT TO SCALE", 0, toon.DEEP, 5)
+            p.text(540, 1282, 38, toon.WHITE, "NOT TO SCALE", 0, toon.DEEP, 5)
         if self.stamp:
             toon.stamp(p, self.stamp, toon.pop(t/.3), _literal, _width)
         return p.items
@@ -274,6 +280,8 @@ class Scene:
                 y += 16*sin(t*2.6)
         elif kind == "ship":
             turn, y = 1.6*sin(t*1.7+seed), y + 5*sin(t*2.1+seed)
+        elif kind == "flag":
+            turn = 2.5*sin(t*3+seed)
         m = toon.place(x, y, size, turn, squash, s.get("flip", False))
         if kind == "figure":
             toon.figure(p, m, t, s["look"], s.get("mood", "calm"), s.get("pose", "down"), talking, seed)
@@ -316,7 +324,7 @@ def _script(row):
             close(layer, row["frames"])
     for c in row["captions"]:
         lines.append(f"Dialogue: 9999,{_clock(c['start_ms'], True)},{_clock(c['end_ms'], True)},Caption,,0,0,0,,"
-                     rf"{{\pos(528,1490)\fs{_size(c['text'], 82)}}}" + _literal(c["text"]) + "\n")
+                     rf"{{\pos(528,{CAPTION_Y})\fs{_size(c['text'], 82)}}}" + _literal(c["text"]) + "\n")
     return "".join(lines)
 
 

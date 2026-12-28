@@ -13,6 +13,12 @@ Build a private cloud workflow for **one original movie, TV or comic history vid
 
 ## Current progress
 
+**Fully animated episodes on 28 December 2026.** [The animator](phases/02-studio.md#fully-animated-episodes) turns one story file into a YouTube and a TikTok cut with no footage. The first story, *The Pig War*, runs 56.4 and 78.8 seconds at 1080 × 1920 and 30 fps. Both cuts measured −15.0 LUFS and rendered together in under a minute. A frame check found no black frames and no still picture longer than 0.4 seconds.
+
+A separate reviewer asked for changes to both cuts. Fixed since: a weak first second, a map joke shown on a globe too wide to see it, a static ending, empty stages, overlapping figures, a pig that jumped between scenes, subtitles too low and numbers split across subtitles. The new frames were checked here, without a second independent pass. The figures shown for the August peak come from HistoryLink only, apart from 461 Americans, which the National Park Service also gives.
+
+All 155 offline tests passed. Kokoro read 1859 as a quantity, so [Heart](../studio/heart.py) now says years in pairs for every draft. Older cached previews rebuild on their next play. Provider charges were $0. Still open are the creator's view of the humour, voice and sound effects, a phone check, automatic story drafting and a studio screen for these stories.
+
 **Narration tone and animated diagrams on 28 December 2026.** Drafts now have a [tone](phases/02-studio.md#narration-tone) of Storyteller, Playful or Gen Z that changes the starter lines and the reading pace. The same sentence took 7.1, 6.4 and 6.1 seconds. Any scene can carry a [map or timeline](phases/02-studio.md#animated-diagrams) that moves in the saved 1080 × 1920 cut. Automatic subtitles now follow the actual rests in each take. Across 12 Heart takes, sentence endings that missed their pause fell from 49 of 80 to 1.
 
 A separate reviewer asked for changes to both sample cuts. Fixed since: subtitles out of step with speech, two titles overlapping in a fade, a subtitle touching the plan, a ring behind a label and trail dots inside a figure. The new frames were checked here, without a second independent pass. Not fixed: a moving label can still cross another piece, so check its path. Narration measured −22 LUFS, which the production render should raise. A shot longer than its narration ends in silence.
