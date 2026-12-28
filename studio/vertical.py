@@ -11,9 +11,12 @@ import textwrap
 from . import heart, importer, roughcut
 
 FPS = roughcut.FPS
-VERSION = "portrait-v1"
+VERSION = "portrait-v3"
 DEFAULT = dict(framing="fit", pan_x=500, pan_y=500, position="bottom", captions=None, marks=[])
 INK = "0x10191e"
+HOLD_MS = 200  # Hold the last frame over a gap this short. Longer gaps get a commentary card.
+WEAK = {"a", "an", "and", "but", "for", "he", "i", "in", "is", "it", "of", "or", "she", "that", "the", "they",
+        "to", "we", "with", "you"}
 
 
 def _point(n):
@@ -85,14 +88,17 @@ def _speech(root, scenes, folder):
 
 def _phrases(text):
     # Keep natural clauses together. Balance each caption around its middle word.
-    for sentence in re.split(r"(?<=[.!?]) +", " ".join(text.split())):
+    # Pasted scripts can hide zero-width characters that the caption editor rejects.
+    text = "".join(c for c in " ".join(text.split()) if c.isprintable())
+    for sentence in re.split(r"(?<=[.!?]) +", text):
         parts = textwrap.wrap(sentence, width=42, break_on_hyphens=False)
         if len(parts) > 1 and len(parts[-1]) < 16:
             pair = " ".join(parts[-2:])
             breaks = [i for i, c in enumerate(pair) if c == " " and max(i, len(pair)-i-1) <= 42]
             if breaks:
+                # Prefer a comma. Avoid leaving a small word behind its phrase.
                 i = min(breaks, key=lambda k: abs(k*2-len(pair)) + (
-                    16 if pair[:k].split()[-1].lower() in ("for", "a", "the", "in", "to", "and", "is") else 0))
+                    16 if pair[:k].split()[-1].lower() in WEAK else -12 if pair[k-1] in ",;:" else 0))
                 parts[-2:] = [pair[:i], pair[i+1:]]
         for part in parts:
             if len(part) <= 22:
@@ -103,10 +109,13 @@ def _phrases(text):
                 i = min(spaces, key=lambda n: abs(2*n-len(part)))
                 yield part[:i] + "\n" + part[i+1:]
             else:
-                yield "\n".join(textwrap.wrap(part, width=22))
+                # A very long word leaves no balanced break. Never exceed two lines of 30.
+                lines = textwrap.wrap(part, width=30)
+                for i in range(0, len(lines), 2):
+                    yield "\n".join(lines[i:i+2])
 
 
-def _auto(line, pcm):
+def _auto(line, pcm, limit):
     """Estimate phrase breaks near quiet 10 ms windows within this actual take."""
     samples = array("h", pcm.read_bytes())
     if sys.byteorder != "little":
@@ -135,7 +144,7 @@ def _auto(line, pcm):
                 return sum(energy[max(0, k-3):k+4]) / 7 + 0.004*(k*10-target)**2
             end = min(options, key=score)*10 if options else target
         else:
-            end = length
+            end = min(length, limit)
         captions.append(dict(start_ms=start, end_ms=end, text=text))
         start = end
     return captions
@@ -163,14 +172,17 @@ def plan(root, episode, folder):
         if frames > heart.MAX_SECONDS*FPS:
             raise ValueError("Shorten narration or trims to fit a three-minute review.")
         end = round(frames*1000/FPS)
+        # Rounding start and end on the episode clock can move their gap by 1 ms when an
+        # earlier scene changes. Cues use the scene's own length so saved ones stay valid.
+        duration = count*1000//FPS
         settings = scene.get("vertical", DEFAULT)
-        validate(settings, end-start, shot)
-        auto = _auto(scene["narration"], pcm)
+        validate(settings, duration, shot)
+        auto = _auto(scene["narration"], pcm, duration)
         cues = auto if settings["captions"] is None else settings["captions"]
         for cue in cues:
             a, b = _clock(start+cue["start_ms"]), _clock(start+cue["end_ms"])
             srt.append(f"{len(srt)+1}\n{a} --> {b}\n{cue['text']}\n\n")
-        rows.append(dict(scene_id=scene["scene_id"], start_ms=start, end_ms=end, frames=count,
+        rows.append(dict(scene_id=scene["scene_id"], start_ms=start, end_ms=end, duration_ms=duration, frames=count,
                          shot_ms=shot, auto_captions=auto, captions=cues))
     return dict(duration_ms=end, scenes=rows, srt="".join(srt)), paths, characters
 
@@ -242,7 +254,7 @@ def _overlays(episode, timeline):
             add(0, "Mark", t, end, r"{\pos(492,278)\bord0\shad0\p1}m 0 0 l 96 0 96 6 0 6")
         # If the line outlasts the shot, visibly separate commentary from evidence.
         tail = t + row["shot_ms"]
-        if end-tail > 200:
+        if row["duration_ms"]-row["shot_ms"] > HOLD_MS:
             add(0, "Title", tail, end, r"{\pos(540,828)\fs58\fad(90,60)}Commentary")
             add(0, "Mark", tail, end, rf"{{\pos(290,918)\bord0\shad0\fscx0\t(0,{end-tail},\fscx100)\p1}}"
                 "m 0 0 l 500 0 500 7 0 7")
@@ -256,13 +268,29 @@ def _overlays(episode, timeline):
     return "".join(lines)
 
 
-def _layout(settings):
+def _matrix(source):
+    """Name the source colours. Players read an untagged HD file as BT.709 and SD as BT.601."""
+    info = roughcut._run([*source, "-map", "0:v:0", "-frames:v", "1", "-f", "null", "-"],
+                         "Couldn't read the original clip.").stderr
+    video = re.search(r"Stream #0:\S+ Video: (.*)", info)
+    size = video and re.search(r"\b\d{2,5}x(\d{2,5})\b", video[1])
+    if not size:
+        raise ValueError("Couldn't read the original clip.")
+    if re.search(r"\b(bt709|bt470bg|smpte170m|smpte240m|fcc|bt2020)", video[1]):
+        return "auto"
+    return "bt709" if int(size[1]) >= 720 else "bt601"
+
+
+def _layout(settings, matrix):
+    # The default rounding dims the picture slightly when it converts between matrices.
+    colour = (f"in_color_matrix={matrix}:out_color_matrix=bt709:out_range=tv:"
+              "flags=bicubic+accurate_rnd+full_chroma_int")
     if settings["framing"] == "fit":
-        return ("scale='2*round(540*min(1,dar))':'2*round(540*min(1,1/dar))',"
+        return (f"scale='2*round(540*min(1,dar))':'2*round(540*min(1,1/dar))':{colour},"
                 f"setsar=1,pad=1080:1920:(ow-iw)/2:270+(1080-ih)/2:color={INK}")
     x, y = settings["pan_x"], settings["pan_y"]
     return ("crop='iw*min(1,9/16/dar)':'ih*min(1,dar*16/9)':"
-            f"(iw-ow)*{x}/1000:(ih-oh)*{y}/1000,scale=1080:1920,setsar=1")
+            f"(iw-ow)*{x}/1000:(ih-oh)*{y}/1000,scale=1080:1920:{colour},setsar=1")
 
 
 def render(root, episode, timeline, audio, folder):
@@ -284,19 +312,25 @@ def render(root, episode, timeline, audio, folder):
         for i, (s, row, pcm) in enumerate(zip(scenes, timeline["scenes"], audio)):
             original = root / s["visual"]["private_ref"]
             demux = {".mp4": "mov", ".ogv": "ogg", ".webm": "matroska"}[original.suffix]
-            inputs.extend(["-protocol_whitelist", "file", "-threads", "1", "-f", demux,
-                           "-ss", f"{s['source_in_ms']/1000:.3f}", "-t", f"{row['shot_ms']/1000:.3f}",
-                           "-i", str(original.absolute()), "-f", "s16le", "-ar", str(heart.RATE),
+            source = ["-protocol_whitelist", "file", "-threads", "1", "-f", demux]
+            clip = ["-i", str(original.absolute())]
+            inputs.extend([*source, "-ss", f"{s['source_in_ms']/1000:.3f}", "-t", f"{row['shot_ms']/1000:.3f}",
+                           *clip, "-f", "s16le", "-ar", str(heart.RATE),
                            "-ac", "1", "-i", str(pcm.absolute())])
             count = row["frames"]
-            layout = _layout(s.get("vertical", DEFAULT))
+            # Hold the last frame over a short gap. A blank flash between shots looks like a fault.
+            shown = (min(count, (row["shot_ms"]*FPS+999)//1000)
+                     if row["duration_ms"]-row["shot_ms"] > HOLD_MS else count)
+            layout = _layout(s.get("vertical", DEFAULT), _matrix(source + clip))
             filters += [
                 f"[{2*i}:v]fps={FPS}:start_time=0:round=up,{layout},format=yuv420p,"
-                f"tpad=stop_mode=add:color={INK}:stop={count},trim=end_frame={count},setpts=N/({FPS}*TB)[v{i}]",
+                f"tpad=stop_mode=clone:stop={shown},trim=end_frame={shown},setpts=N/({FPS}*TB),"
+                f"tpad=stop_mode=add:color={INK}:stop={count-shown},setpts=N/({FPS}*TB)[v{i}]",
                 f"[{2*i+1}:a]apad=whole_len={count*roughcut.SAMPLES_PER_FRAME},asetpts=PTS-STARTPTS[a{i}]"]
             merge.append(f"[v{i}][a{i}]")
         filters.append("".join(merge) + f"concat=n={len(scenes)}:v=1:a=1[base][audio];"
-                       "[base]ass=edit.ass[video]")
+                       "[base]setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709,"
+                       "ass=edit.ass[video]")
         roughcut._run([*inputs, "-filter_complex_threads", "2", "-filter_complex", ";".join(filters),
                        "-map", "[video]", "-map", "[audio]", "-map_metadata", "-1", "-c:v", "libx264",
                        "-threads", "4", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p",

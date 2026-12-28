@@ -11,6 +11,15 @@ function verticalSummary(v) {
     ${v.marks.map(m => `<p>${time(m)} · ${esc(m.kind)} · (${m.x/10}%, ${m.y/10}%) → (${m.to_x/10}%, ${m.to_y/10}%)</p>`).join("")}</details>`;
 }
 
+const HOLD_MS = 200;  // Keep in step with vertical.py.
+
+// Match the renderer's lettering so the guide shows what a subtitle would cover.
+function captionSize(text) {
+  const width = line => [...line].reduce((n,c) => n + (c.codePointAt(0) >= 0x2e80 || "WM@".includes(c) ? 1 :
+    c !== c.toLowerCase() ? .75 : "il .,!:;'".includes(c) ? .32 : .59), 0);
+  return Math.min(82, Math.floor(855/Math.max(1,...text.split("\n").map(width))));
+}
+
 // The scene canvas is a quick positioning aid. Only the saved cut contains the
 // actual voice, source pixels, lettering and composited animation.
 function openVertical(ep, selected, done) {
@@ -69,7 +78,8 @@ function openVertical(ep, selected, done) {
   let saving = false, placing, request, frame, current = 0, playing = false;
   let renderStatus;
   const initialRevision = ep.revision;
-  const duration = () => timing.end_ms - timing.start_ms;
+  const duration = () => timing.duration_ms;
+  const card = () => duration() - timing.shot_ms > HOLD_MS && current >= timing.shot_ms;
 
   function replaceFile(key, blob) {
     if (files.has(key)) URL.revokeObjectURL(files.get(key));
@@ -178,7 +188,7 @@ function openVertical(ep, selected, done) {
     scrub.max = duration();
     find("#vLength").textContent = `Shot ${seconds(timing.shot_ms)} s · Scene ${seconds(duration())} s`;
     const short = duration() - timing.shot_ms;
-    find("#vShort").hidden = short <= 200;
+    find("#vShort").hidden = short <= HOLD_MS;
     find("#vShort").textContent = `Footage ends ${seconds(short)} s early. A commentary card covers the remaining time.`;
     source.pause();
     source.removeAttribute("src");
@@ -212,7 +222,7 @@ function openVertical(ep, selected, done) {
   function draw() {
     if (!timing || canvas.hidden) return;
     const {width:w, height:h} = canvas;
-    if (current < timing.shot_ms && source.seeking && source.readyState < 2) return;
+    if (!card() && source.seeking && source.readyState < 2) return;
     ctx.fillStyle = "#10191e";
     ctx.fillRect(0,0,w,h);
     ctx.textAlign = "center";
@@ -225,14 +235,11 @@ function openVertical(ep, selected, done) {
       ctx.fillStyle = "#fff8ef";
     }
     ctx.font = "italic 27px Georgia, serif";
-    if (current >= timing.shot_ms) {
-      const tail = duration()-timing.shot_ms;
-      if (tail > 200) {
-        ctx.fillText("Commentary",w/2,422);
-        ctx.fillStyle = "#ffcd38";
-        ctx.fillRect(145,459,250*(current-timing.shot_ms)/tail,4);
-        ctx.fillStyle = "#fff8ef";
-      }
+    if (card()) {
+      ctx.fillText("Commentary",w/2,422);
+      ctx.fillStyle = "#ffcd38";
+      ctx.fillRect(145,459,250*(current-timing.shot_ms)/(duration()-timing.shot_ms),4);
+      ctx.fillStyle = "#fff8ef";
     }
     else if (source.readyState >= 2 && source.videoWidth && source.videoHeight) {
       const sw = source.videoWidth, sh = source.videoHeight;
@@ -246,13 +253,14 @@ function openVertical(ep, selected, done) {
     const cap = captions.find(active);
     if (cap) {
       const lines = cap.text.split("\n").slice(0,2);
-      ctx.font = "bold 31px sans-serif";
-      ctx.lineWidth = 6;
+      const size = captionSize(cap.text)/2;
+      ctx.font = `bold ${size*.87}px Arial, sans-serif`;
+      ctx.lineWidth = 5;
       ctx.strokeStyle = "#101413";
       lines.forEach((t,i) => {
-        const y = (fields.position === "top" ? 95 : 745) + 10 + (i-(lines.length-1)/2)*38;
-        ctx.strokeText(t,w/2,y,w*.83);
-        ctx.fillText(t,w/2,y,w*.83);
+        const y = (fields.position === "top" ? 95 : 745) + size*.3 + (i-(lines.length-1)/2)*size;
+        ctx.strokeText(t,264,y);
+        ctx.fillText(t,264,y);
       });
     }
     const m = fields.marks.find(active);
@@ -280,8 +288,8 @@ function openVertical(ep, selected, done) {
     if (!playing || !source.seeking) syncSource();
   }
   function syncSource() {
-    if (source.readyState && current < timing.shot_ms) {
-      const target = (ep.scenes[index].source_in_ms+current)/1000;
+    if (source.readyState && !card()) {
+      const target = (ep.scenes[index].source_in_ms+Math.min(current,timing.shot_ms-1))/1000;
       if (Math.abs(source.currentTime-target) > 0.001) source.currentTime = target;
     }
     draw();

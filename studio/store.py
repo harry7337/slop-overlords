@@ -348,7 +348,7 @@ class Store:
             row = next((s for s in timeline["scenes"] if s["scene_id"] == scene_id), None)
             if not row:
                 raise ValueError("Unknown scene.")
-            vertical.validate(fields, row["end_ms"] - row["start_ms"], row["shot_ms"])
+            vertical.validate(fields, row["duration_ms"], row["shot_ms"])
         with self.transaction() as db:
             episode, approval = self.latest(db, episode_id)
             if (type(revision) is not int or revision != episode["revision"]
