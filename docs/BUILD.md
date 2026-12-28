@@ -13,14 +13,22 @@ Build a private cloud workflow for **one original 65–90 second movie or TV ana
 
 ## Current progress
 
+**Vertical editing verified on 28 December 2026.** The private editor now has a **Vertical edit** window with full-shot and portrait framing, automatic or custom subtitles, and rings and arrows that move between two points. It renders the verified originals to a private 1080 × 1920 MP4 with Heart narration and a matching SRT. The landscape draft stays available. See [how it works](phases/02-studio.md#vertical-editor).
+
+All 132 offline tests passed, including real miniature portrait renders. Headless Helium at 1440 × 1000 and 390 × 844 verified framing, subtitle and annotation edits, saving, playback with sound, both downloads and reopening after another scene changed. A 13.3-second cut of *Arrival of a Train* rendered in both framings and its sampled frames were checked. Provider charges were $0.
+
+These checks fixed three faults. A subtitle ending with its scene could stop the editor opening after an earlier scene changed. Narration running up to 0.2 seconds past a shot flashed the background. Untagged low-resolution footage shifted in colour when scaled to HD.
+
+Still open are a creator review of a real episode on a phone, an independent QA pass on an integrated cut, original diagrams in the editor and a bundled font. Subtitles currently use Arial from macOS. No modern or commercial footage was tested. Next, make one full episode and review it.
+
 **Private clips and creator selection verified on 28 December 2026.** All 118 offline tests passed. The four-topic replay still had two ready and two blocked topics with zero bytes transferred. The offline picker sample kept editorial rank separate from coverage. A read-only check of the completed round found all 30 creator choices available. The ratings, original report and picker file were unchanged.
 
-In temporary libraries, headless Helium at 1440 × 1000 and 390 × 844 verified selecting and correcting a rated story, attaching a synthetic silent 1080p clip, reloading, playing the narrated draft with Heart, pending rights, detaching and reopening the draft. No commercial excerpt was tested. Provider charges were $0. Next, bring editable vertical framing and captions into the private editor.
+In temporary libraries, headless Helium at 1440 × 1000 and 390 × 844 verified selecting and correcting a rated story, attaching a synthetic silent 1080p clip, reloading, playing the narrated draft with Heart, pending rights, detaching and reopening the draft. No commercial excerpt was tested. Provider charges were $0.
 
 | Phase | Last verified state | Next action |
 | --- | --- | --- |
 | [1 · Media sourcing](phases/01-media.md) | Working locally. Four pilot topics, three imported silent videos, two topics ready for review. Cloud package prepared, deployment unverified. | [Private imports](phases/01-media.md#private-clip-imports) work locally. Test framing with a documented high-resolution scene when available. |
-| [2 · Production studio](phases/02-studio.md) | Local editor with prefilled fan theories, Kokoro Heart narration, optional edits and combined clip rights review. On-device topic picker and blind rating round. | Creator selection from completed ratings works locally. Bring the [reviewed vertical sample](../examples/eye_trace/README.md) into the editor with editable cues. Production rendering and final approval remain open. |
+| [2 · Production studio](phases/02-studio.md) | Local editor with prefilled fan theories, Kokoro Heart narration, optional edits, vertical review cuts and combined clip rights review. On-device topic picker and blind rating round. | Review one full episode in the [vertical editor](phases/02-studio.md#vertical-editor), then add original diagrams following the [reviewed sample](../examples/eye_trace/README.md). Production rendering and final approval remain open. |
 | [3 · Distribution](phases/03-distribution.md) | Planned. No connected social accounts or scheduler. | Build against a simulated approved release until Phase 2 can export a real one. |
 | [4 · Optimisation](phases/04-optimisation.md) | Planned. No live viewing data collected. | Use sample delivery records, scene timings and retention data until a post exists. |
 
@@ -69,7 +77,7 @@ Open the same project root. Copy the line for the work you want to start. Each p
 
 **Phase 2 quality pilot**
 
-> Read AGENTS.md, docs/CONTRACTS.md and docs/phases/02-studio.md. Use examples/eye_trace as a reference for adding editable captions, visual cues and original diagram timing to the private preview. Verify that mandatory evidence stays required. Assign a separate reviewer using docs/visual-qa.md. Keep both approvals, the existing Commons checks and private drafts intact. Leave paid services and publishing disconnected.
+> Read AGENTS.md, docs/CONTRACTS.md and docs/phases/02-studio.md. The vertical editor already handles framing, subtitles, rings and arrows. Use examples/eye_trace as a reference for adding original diagrams timed to the narration. Verify that mandatory evidence stays required. Assign a separate reviewer using docs/visual-qa.md. Keep both approvals, the existing Commons checks and private drafts intact. Leave paid services and publishing disconnected.
 
 **Phase 2 topic picker improvements**
 

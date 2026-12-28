@@ -1,6 +1,6 @@
 # Scout · Working in this repository
 
-Scout is a private production tool for a daily movie and TV analysis channel. Read [the build guide](docs/BUILD.md) for current progress, then [the shared contracts](docs/CONTRACTS.md) and the brief for the phase the user requested. These files carry context between chats.
+Scout is a private production tool for a daily movie and TV analysis channel. Read the [work log](#work-log) for the latest changes and [the build guide](docs/BUILD.md) for current progress, then [the shared contracts](docs/CONTRACTS.md) and the brief for the phase the user requested. These files carry context between chats.
 
 ## What we are building
 
@@ -13,12 +13,15 @@ Scout is a private production tool for a daily movie and TV analysis channel. Re
 | Scene editor | Drafts, narrates and edits an episode up to editorial approval | Working locally |
 | AI topic picker | Collects viewer questions and creator ideas, keeps those with a real on-screen moment, ranks them on-device and sends them to Scout | Working locally on request. No schedule yet |
 | Topic evaluation | Blind creator ratings of Scout's picks against random ideas, to test whether it consistently finds good stories | First round rated on 28 December 2026. The ideas are good. The ranking is not proven better than random |
-| Video quality | Vertical framing, captions, arrows and diagrams in the editor, following [The Second Look](examples/eye_trace/README.md) | In progress. The sample is a standalone render |
+| Vertical editing | Full-shot or portrait framing, editable subtitles, moving rings and arrows for each scene, rendered to a private 1080 × 1920 review cut | Working locally in the studio. Creator review of a real episode is still open |
+| Animated diagrams | Original explanatory animation in the editor, following [The Second Look](examples/eye_trace/README.md) | Planned. The sample is a standalone render |
 | Production render and final approval | Exports the finished vertical cut and records approval of that exact file | Planned |
 | AI quality assurance | Watches and listens to each finished cut and reports time-coded fixes | Planned |
 | Distribution | Schedules approved posts and recovers failed deliveries | Planned |
 | Optimisation | Measures retention and cost, then suggests one change at a time | Planned |
 | Daily cloud run | Runs the workflow on a schedule | Planned. Only the Phase 1 pilot is packaged |
+
+**Vertical editing files.** `studio/vertical.py`, `studio/web/vertical.js`, the `.vertical` styles in `studio/web/studio.css` and `tests/test_studio_vertical.py`. It also uses `portrait` and the `compose` action in `studio/store.py`, and `/api/vertical` in `studio/__main__.py`.
 
 **Topic picker files.** `studio/picker.py`, `studio/questions.py`, `studio/headlines.py`, `studio/evaluate.py`, `studio/TopicModel.swift`, `studio/web/rate.*`, `examples/topic_picker.json` and their tests. It also uses the shortlist in `studio/store.py` and `studio/web/studio.js`, and to the routes in `studio/__main__.py`. Check these for recent changes before editing them from another window. Never reveal which ideas in an unfinished `library/picks/evaluation.json` are the picker's, because that spoils the blind test. Update this section when a piece changes status.
 
@@ -29,6 +32,22 @@ Scout is a private production tool for a daily movie and TV analysis channel. Re
 | Schedule approved posts and recover failed deliveries | [3 · Distribution](docs/phases/03-distribution.md) |
 | Measure retention, costs and editorial experiments | [4 · Optimisation](docs/phases/04-optimisation.md) |
 
+## Work log
+
+Newest first. This is how one chat picks up where another stopped, including when an agent runs out of tokens.
+
+1. **Starting.** Add an **In progress** entry before the first edit. Name the goal and the files.
+2. **During long work.** Update the entry at each milestone with what works and what is left.
+3. **Finishing or stopping.** Change it to **Done** or **Paused**. Record what changed, how it was checked, what is unverified and the next step. Update the status table above in the same commit.
+
+Keep entries short and factual. Leave out secrets, private ideas and blind-test answers. Keep the ten newest here and move older ones to [current progress](docs/BUILD.md#current-progress).
+
+| Date | Work | State | Result and next step |
+| --- | --- | --- | --- |
+| 28 Dec 2026 | Vertical editing, subtitles and animated annotations | Done | **Vertical edit** in the studio sets framing, subtitles and moving marks per scene, then renders a private MP4 and SRT. Finishing it fixed an editor lockout after changing another scene, background flashes between shots and shifted colours on low-resolution clips. 132 tests and a browser check at desktop and phone widths passed, with synthetic clips and *Arrival of a Train*. Next, the creator reviews a real episode on a phone. Diagrams are separate work. |
+| 28 Dec 2026 | Git repository | Paused | Local repository on `main` with a baseline commit. `origin` points to `Harry7337/slop-overlords`. Nothing is pushed until the creator sets up a private GitHub repository. |
+| 28 Dec 2026 | Finding clips for suggested ideas | Done | [Trial notes](docs/clip-discovery.md). Three viewing references found, none with an editable file or checked timecodes. The proposed **Find this shot** action is not built. |
+
 ## Working agreements
 
 - Check the current code, tests and working files before editing. Preserve changes from other windows. The guide records the last verified state, and the code may have moved on.
@@ -37,4 +56,5 @@ Scout is a private production tool for a daily movie and TV analysis channel. Re
 - Keep both creator approvals. A film marked ready by Scout still needs editorial and rights review. Keep source media, credentials and review drafts private.
 - Aim for free services. The optional $5–10 monthly allowance is shared across the entire project. Use offline fixtures for routine tests.
 - From the project root, run `.venv/bin/python -m unittest discover -v` and the checks for the affected phase. See [setup](README.md#run-the-pilot) if the environment is absent. Use a separate output directory when trying new briefs.
-- When handing off, update [current progress](docs/BUILD.md#current-progress) with the verified result, remaining gap and next task. Update the phase brief and contracts when behavior changes. Keep proposals distinct from working features.
+- Commit each finished, tested piece of work to Git. Stage only the files you changed, since other windows may have unfinished edits. Never commit `.studio/`, `library/`, source media or credentials. Git does not back these up. Push only when the creator has asked for it.
+- Keep the [work log](#work-log) current from the first edit. When handing off, also update [current progress](docs/BUILD.md#current-progress) with the verified result, remaining gap and next task. Update the phase brief and contracts when behavior changes. Keep proposals distinct from working features.
