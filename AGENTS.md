@@ -45,7 +45,7 @@ Keep entries short and factual. Leave out secrets, private ideas and blind-test 
 | Date | Work | State | Result and next step |
 | --- | --- | --- | --- |
 | 28 Dec 2026 | Vertical editing, subtitles and animated annotations | Done | **Vertical edit** in the studio sets framing, subtitles and moving marks per scene, then renders a private MP4 and SRT. Finishing it fixed an editor lockout after changing another scene, background flashes between shots and shifted colours on low-resolution clips. 132 tests and a browser check at desktop and phone widths passed, with synthetic clips and *Arrival of a Train*. Next, the creator reviews a real episode on a phone. Diagrams are separate work. |
-| 28 Dec 2026 | Git repository | Paused | Local repository on `main` with a baseline commit. `origin` points to `Harry7337/slop-overlords`. Nothing is pushed until the creator sets up a private GitHub repository. |
+| 28 Dec 2026 | Git repository | In progress | The creator pushed `main` to `Harry7337/slop-overlords`, and it matched the local commits. The repository was public when checked. Next, the creator makes it private. Confirm that before pushing again. |
 | 28 Dec 2026 | Finding clips for suggested ideas | Done | [Trial notes](docs/clip-discovery.md). Three viewing references found, none with an editable file or checked timecodes. The proposed **Find this shot** action is not built. |
 
 ## Working agreements
