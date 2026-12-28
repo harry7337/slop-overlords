@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scout · Production studio</title>
+  <link rel="stylesheet" href="/studio.css">
+  <script defer src="/studio.js"></script>
+  <script defer src="/vertical.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap row">
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M2 10V3h7m10 0h7v7M2 18v7h7m10 0h7v-7"/>
+        <path d="M11 9l8 5-8 5z" fill="currentColor"/>
+      </svg>
+      <strong>Scout</strong><span class="kicker">Production studio</span>
+      <span class="local">Private · Local</span>
+    </div>
+  </header>
+  <div id="error" role="alert" hidden></div>
+  <main class="wrap">Opening studio…</main>
+  <div id="toast" role="status"></div>
+  <dialog>
+    <h2>Review script and clips</h2>
+    <p>The finished cut will still need your final approval.</p>
+    <form method="dialog">
+      <div id="rights"></div>
+      <div class="row">
+        <button value="cancel" formnovalidate>Cancel</button>
+        <button value="approve" class="primary">Approve editorial</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

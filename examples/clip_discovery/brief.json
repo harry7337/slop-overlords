@@ -1,0 +1,74 @@
+{
+  "topics": [
+    {
+      "id": "docking",
+      "work": "Interstellar · 2014",
+      "title": "What the actors do differently during docking",
+      "needs": [{
+        "kind": "scene",
+        "label": "Cooper and Brand in the spinning spacecraft",
+        "links": [{
+          "type": "reference",
+          "title": "Docking Scene · Paramount Movies",
+          "url": "https://www.youtube.com/watch?v=v2H1s9gj5DA",
+          "note": "Check whether the intended reactions are visible in this cut. Timing is unverified."
+        }]
+      }]
+    },
+    {
+      "id": "gus",
+      "work": "Breaking Bad · 2008–2013",
+      "title": "Why Walter White feared Gus Fring",
+      "needs": [{
+        "kind": "scene",
+        "label": "Walt reacting to Gus in the lab",
+        "links": [{
+          "type": "reference",
+          "title": "Gus Visits The Lab · Box Cutter · Breaking Bad",
+          "url": "https://www.youtube.com/watch?v=4opruAIE4l0",
+          "note": "Season 4, episode 1. Check Walt’s reaction before the confrontation. Timing is unverified."
+        }, {
+          "type": "request",
+          "title": "Sony Pictures · Clip and still licensing",
+          "url": "https://www.sonypicturesstudios.com/filmclipandstilllicensing.php",
+          "note": "Contact route only. No request sent or fee quoted."
+        }]
+      }]
+    },
+    {
+      "id": "hamlet",
+      "work": "Hamlet · Royal Shakespeare Company",
+      "title": "How does a soliloquy feel like a conversation?",
+      "needs": [{
+        "kind": "scene",
+        "label": "Paapa Essiedu speaking in Act 3, Scene 1",
+        "links": [{
+          "type": "reference",
+          "title": "Hamlet · Act 3 Scene 1 · Royal Shakespeare Company",
+          "url": "https://www.youtube.com/watch?v=--tWffBTyqM",
+          "note": "Check the production and the actor’s eyeline in this recording. Timing is unverified."
+        }, {
+          "type": "request",
+          "title": "Royal Shakespeare Company · Clip licensing",
+          "url": "https://www.rsc.org.uk/commercial/image-film-licensing/clip-licensing",
+          "note": "Confirm availability for this specific production before assuming coverage. No request sent."
+        }]
+      }]
+    },
+    {
+      "id": "factory",
+      "work": "Workers Leaving the Lumière Factory · 1895",
+      "title": "Where does the crowd draw your eye?",
+      "needs": [{
+        "kind": "scene",
+        "label": "Workers moving out through the factory gates",
+        "start": 3,
+        "end": 14,
+        "searches": [{
+          "provider": "commons",
+          "query": "File:La Sortie de l'Usine Lumière à Lyon (le Premier Film) (1895).webm"
+        }]
+      }]
+    }
+  ]
+}

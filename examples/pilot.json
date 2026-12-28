@@ -1,0 +1,103 @@
+{
+  "topics": [
+    {
+      "id": "docking",
+      "work": "Interstellar · 2014",
+      "title": "What the actors do differently during docking",
+      "needs": [
+        {
+          "label": "Cooper and Brand in the spinning spacecraft",
+          "kind": "scene",
+          "links": [
+            {
+              "type": "reference",
+              "title": "Docking scene · Paramount Movies",
+              "url": "https://www.youtube.com/watch?v=v2H1s9gj5DA",
+              "note": "Official viewing reference. The performance requires this scene. A recording of a real docking cannot replace it."
+            }
+          ],
+          "searches": [{"provider": "commons", "query": "Interstellar 2014 docking scene", "limit": 3}]
+        },
+        {
+          "label": "Real docking footage for comparison",
+          "kind": "context",
+          "required": false,
+          "searches": [{"provider": "nasa", "query": "svs:30624"}, {"provider": "nasa", "query": "ISS docking", "limit": 2}]
+        }
+      ]
+    },
+    {
+      "id": "gus",
+      "work": "Breaking Bad · 2008–2013",
+      "title": "Why Walter White feared Gus Fring",
+      "needs": [
+        {
+          "label": "Walt reacting to Gus in the lab",
+          "kind": "scene",
+          "searches": [{"provider": "commons", "query": "Breaking Bad", "limit": 4}],
+          "links": [
+            {
+              "type": "request",
+              "title": "Sony Pictures · Film clip and still licensing",
+              "url": "https://www.sonypicturesstudios.com/filmclipandstilllicensing.php",
+              "note": "The studio lists Breaking Bad. A request would need the episode, scene, length, proposed crop, platforms and intended use. No request has been sent or fee quoted."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "movement",
+      "work": "Lumière & Le Prince · 1888–1895",
+      "title": "How early filmmakers directed your eye without a cut",
+      "needs": [
+        {
+          "label": "Workers moving out through the factory gates",
+          "kind": "scene",
+          "start": 3,
+          "end": 14,
+          "searches": [
+            {"provider": "commons", "query": "File:La Sortie de l'Usine Lumière à Lyon (le Premier Film) (1895).webm"}
+          ]
+        },
+        {
+          "label": "A crossing movement in Roundhay Garden Scene",
+          "kind": "scene",
+          "start": 0,
+          "end": 2,
+          "searches": [
+            {"provider": "commons", "query": "Roundhay Garden Scene", "title_contains": "Roundhay Garden Scene.ogv", "limit": 5},
+            {"provider": "commons", "query": "File:Roundhay Garden Scene.ogv"}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "orbit",
+      "work": "Interstellar · Real-world companion",
+      "title": "What could Cooper see from low Earth orbit?",
+      "needs": [
+        {
+          "label": "Earth’s aurora from orbit, photographed aboard the ISS",
+          "kind": "context",
+          "searches": [
+            {"provider": "commons", "query": "File:Aurora Australis from ISS 2011 - 1.ogv"}
+          ]
+        },
+        {
+          "label": "Optional movie reference for the premise",
+          "kind": "scene",
+          "required": false,
+          "links": [
+            {
+              "type": "reference",
+              "title": "Paramount Movies · Interstellar",
+              "url": "https://www.youtube.com/watch?v=v2H1s9gj5DA",
+              "note": "Research link only. Label the visual as real ISS footage. It illustrates a view from orbit and cannot substantiate claims about the film’s performances."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

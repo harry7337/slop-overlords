@@ -1,0 +1,16 @@
+*
+!.dockerignore
+!Dockerfile
+!requirements.txt
+!cloud_entry.py
+!scout/
+scout/*
+!scout/*.py
+!scout/web/
+scout/web/*
+!scout/web/*.html
+!scout/web/*.css
+!scout/web/*.js
+!examples/
+examples/*
+!examples/pilot.json

@@ -1,0 +1,2 @@
+# A system FFmpeg with libx264 also works without this wheel.
+imageio-ffmpeg==0.6.0

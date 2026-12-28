@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src 'self' file:; base-uri 'none'; form-action 'none'">
+<title>Footage shortlist · Scout</title>
+<style>
+  :root {
+    --paper: #f6f5ef; --ink: #21231f; --muted: #60625b; --line: #d9d9cf;
+    --red: #ba3c21; --green: #166649; --green-bg: #e0f0e7;
+    --amber: #865317; --amber-bg: #f7ebd7;
+    --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+    --serif: Georgia, "Times New Roman", serif;
+    color-scheme: light;
+  }
+  * {box-sizing: border-box}
+  body {margin: 0; color: var(--ink); background: var(--paper); font: 15px/1.48 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif}
+  body, h1, h2, h3, p, dl, dd {margin: 0}
+  button, select {font: inherit; color: inherit; cursor: pointer}
+  button {background: none; border: 0; padding: 0; text-align: inherit}
+  a {color: var(--green); font-weight: 600; text-underline-offset: 3px}
+  :focus-visible {outline: 3px solid #3167b3; outline-offset: 3px}
+  [hidden] {display: none !important}
+  .wrap {max-width: 1490px; margin-inline: auto; padding-inline: clamp(18px,4vw,68px)}
+  header {color: white; background: #1b211f}
+  .bar, .row {display: flex; align-items: center; flex-wrap: wrap; gap: 10px}
+  .bar {min-height: 66px; padding-block: 12px}
+  .brand {font-size: 24px; font-weight: 730; letter-spacing: -.9px}
+  .label, .date, dt {font: 600 11px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .09em; color: var(--muted)}
+  .bar .label {border-left: 1px solid #525a55; padding-left: 18px; margin-left: 8px; color: #c8cec6}
+  .date {margin-left: auto; color: #cad0c8; font-weight: 400; letter-spacing: .04em}
+  .mast {padding: 30px 0 26px; gap: 15px 32px; justify-content: space-between}
+  h1 {font: normal clamp(32px,3.5vw,52px)/1.04 var(--serif); letter-spacing: -.045em}
+  .summary {gap: 8px 24px; color: var(--muted); font-size: 14px}
+  .summary strong {font: 500 19px/1 var(--mono); color: var(--ink)}
+  .summary span {display: inline-flex; gap: 7px; align-items: baseline}
+  .desk {display: grid; grid-template-columns: minmax(270px,27%) minmax(0,1fr); gap: clamp(24px,3.4vw,56px); align-items: start}
+  .desk > * {min-width: 0; overflow-wrap: anywhere}
+  .rail, .detail {border-top: 2px solid var(--ink)}
+  .rail-head {justify-content: space-between; padding-block: 15px}
+  .rail-head h2 {font-size: 15px; font-weight: 650}
+  .rail-head select {border: 1px solid #cecec3; border-radius: 6px; font-size: 13px; background: transparent; padding: 6px 8px}
+  .topics {display: grid; gap: 10px}
+  .topic {padding: 16px 18px; width: 100%; border-radius: 8px; border: 1px solid var(--line); background: #fbfbf7; transition: background-color .13s}
+  .topic:hover {background: white; border-color: #8d9088}
+  .topic[aria-pressed=true] {background: white; border-color: #b9bbb0; box-shadow: inset 4px 0 var(--red), 0 2px 6px #20261a09}
+  .topic .row {justify-content: space-between; gap: 7px}
+  .topic strong {display: block; font-size: 16px; line-height: 1.32; letter-spacing: -.016em; margin-block: 12px}
+  .topic .num {font: 600 13px var(--mono); color: var(--muted)}
+  .topic[aria-pressed=true] .num {color: var(--red)}
+  .sub {color: var(--muted); font-size: 13px}
+  .chip {display: inline-block; width: fit-content; font-size: 12px; line-height: 1.45; padding: 3px 9px; font-weight: 620; border-radius: 5px; color: #55594f; background: #eaece5}
+  .good {background: var(--green-bg); color: var(--green)}
+  .wait {background: var(--amber-bg); color: var(--amber)}
+  .fail {background: #fae5de; color: #98331c}
+  .detail {padding-top: 20px}
+  .detail .work {color: var(--red)}
+  .detail h2 {font: normal clamp(25px,2.3vw,36px)/1.1 var(--serif); letter-spacing: -.035em; margin: 10px 0}
+  .reason {color: #545951; max-width: 80ch}
+  .needs {display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,220px),1fr)); gap: 8px; margin: 20px 0 12px}
+  .need {border: 1px solid var(--line); background: transparent; border-radius: 6px; padding: 11px 14px; min-width: 0}
+  button.need:hover {border-color: var(--ink)}
+  button.need[aria-pressed=true] {border-color: var(--ink); background: white; box-shadow: inset 0 -2px var(--ink)}
+  .need strong {font-size: 14px; margin-top: 4px; display: block}
+  .need .label {font-size: 10.5px; letter-spacing: .05em}
+  .present {color: var(--green)} .missing {color: var(--amber)}
+  .panel {background: white; border: 1px solid var(--line); border-radius: 9px; padding: clamp(14px,1.5vw,24px); min-width: 0}
+  .choose {display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 16px}
+  .choose select {background: white; border: 1px solid #c7cbc4; font-size: 14px; border-radius: 6px; padding: 9px; flex: 1 1 240px; min-width: 0; width: 100%; text-overflow: ellipsis}
+  .viewer {display: grid; grid-template-columns: minmax(0,1.6fr) minmax(210px,1fr); gap: 20px; align-items: start}
+  .screen {display: grid; place-items: center; background: #171c1a; overflow: hidden; aspect-ratio: 16/10; position: relative; border-radius: 5px}
+  .screen video {width: 100%; height: 100%; object-fit: contain; position: absolute; inset: 0}
+  .placeholder {text-align: center; color: #dce1dc; padding: 12px; font-size: 14px}
+  .placeholder svg {display: block; margin: 0 auto 12px}
+  .placeholder .label {color: #b0bbb2; display: block; margin-top: 8px}
+  .meta {padding-top: 10px; color: var(--muted); font: 12px/1.45 var(--mono); gap: 6px 14px}
+  .source-info h3 {font-size: 18px; letter-spacing: -.02em; line-height: 1.3; margin: 9px 0}
+  .source-info a {font-size: 14px}
+  .facts {display: grid; grid-template-columns: minmax(0,1.5fr) minmax(0,1fr) minmax(0,.75fr); gap: 16px; padding-top: 17px; margin-top: 18px; border-top: 1px solid var(--line)}
+  dd {font-size: 14px; margin-top: 4px}
+  .notice {padding: 11px 14px; border-radius: 6px; margin-top: 12px; font-size: 14px}
+  .note {font-size: 14px; color: #51564e; margin-top: 14px; white-space: pre-line}
+  details {border-top: 1px solid var(--line); margin-top: 16px; padding-top: 14px; font-size: 14px}
+  summary {cursor: pointer; font-weight: 600}
+  .empty {color: var(--muted); padding-block: 24px}
+  footer {font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); margin: 36px 0; padding: 18px 0}
+  footer strong {color: var(--ink)}
+  @media (max-width: 1050px) {
+    .viewer {grid-template-columns: minmax(0,1fr); gap: 16px}
+    .screen {aspect-ratio: 16/9}
+  }
+  @media (max-width: 780px) {
+    .desk {grid-template-columns: minmax(0,1fr); gap: 22px}
+    .rail {border-top: 1px solid var(--line)}
+    .topics {display: flex; overflow-x: auto; padding: 6px; margin: -6px; scroll-snap-type: x proximity}
+    .topic {flex: 0 0 min(80%,310px); scroll-snap-align: center; padding: 13px}
+    .topic:only-child {flex-basis: 100%}
+    .topic strong {font-size: 15px; margin: 8px 0}
+    .mast {padding: 22px 0 17px}
+    .bar .label {display: none}
+    .facts {grid-template-columns: 1fr 1fr}
+    .facts > :first-child {grid-column: 1/-1}
+    .summary {gap: 8px 14px}
+    .date {font-size: 10px; letter-spacing: 0}
+    .summary strong {font-size: 16px}
+  }
+  @media (pointer: coarse) {select,summary {min-height: 44px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap bar">
+    <svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32" fill="none">
+      <path d="M2 12V4h9m10 0h9v8M2 20v8h9m10 0h9v-8" stroke="#f66a49" stroke-width="3"/>
+      <path d="M12 9v14l11-7z" fill="#f6f5ef"/>
+    </svg>
+    <span class="brand">Scout</span>
+    <span class="label">Media research</span>
+    <time id="stamp" class="date"></time>
+  </div>
+</header>
+<main class="wrap">
+  <div class="row mast">
+    <h1>Footage shortlist</h1>
+    <div id="summary" class="row summary"></div>
+  </div>
+  <div class="desk">
+    <nav class="rail" aria-label="Ranked topics">
+      <div class="row rail-head">
+        <h2>Ranked topics</h2>
+        <select id="filter" aria-label="Filter topics by readiness">
+          <option value="all">All topics</option>
+          <option value="ready">Ready</option>
+          <option value="blocked">Blocked</option>
+        </select>
+      </div>
+      <div id="topics" class="topics"></div>
+    </nav>
+    <section class="detail" id="detail" aria-label="Topic details" aria-live="polite"></section>
+  </div>
+  <footer><strong>Research snapshot.</strong> Ready means the footage requirements are met. Editorial approval and rights checks are still required before release.</footer>
+</main>
+<script id="data" type="application/json">__SCOUT_JSON__</script>
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const list = value => Array.isArray(value) ? value.filter(Boolean) : [];
+  const numeric = value => Number.isFinite(value) && value >= 0;
+  const providers = {commons: 'Wikimedia Commons', nasa: 'NASA', youtube: 'YouTube'};
+  const statuses = {
+    imported: 'Imported', available: 'Available', review: 'Review needed',
+    reference: 'Viewing only', request: 'Request needed', failed: 'Import failed', skipped: 'Skipped'
+  };
+  const terms = {open: 'Open', review: 'Check rights', request: 'Request required', reference: 'Reference only'};
+  function element(tag, css = '', text) {
+    const node = document.createElement(tag);
+    if (css) node.className = css;
+    if (text !== undefined && text !== null) node.textContent = text;
+    return node;
+  }
+  function link(label, address) {
+    const node = element('a', '', label + ' ↗');
+    try {
+      const url = new URL(address);
+      if (url.protocol !== 'https:' || url.username || url.password) return null;
+      node.href = url.href;
+    } catch { return null; }
+    node.target = '_blank';
+    node.rel = 'noopener noreferrer';
+    return node;
+  }
+  function clock(s) {
+    const millis = Math.round(s * 1000);
+    const total = Math.floor(millis / 1000);
+    const pad = v => String(v).padStart(2, '0');
+    const fraction = String(millis % 1000).padStart(3, '0').replace(/0+$/, '');
+    return (total >= 3600 ? pad(Math.floor(total / 3600)) + ':' : '') +
+      pad(Math.floor(total / 60) % 60) + ':' + pad(total % 60) + (fraction ? '.' + fraction : '');
+  }
+  function badge(status) {
+    const style = ['ready','imported'].includes(status) ? 'good' : status === 'failed' ? 'fail' : 'wait';
+    return element('span','chip ' + style,status === 'ready' ? 'Ready' : status === 'blocked' ? 'Blocked' : statuses[status] || 'Review needed');
+  }
+  function selectButton(container, selected) {
+    for (const btn of container.querySelectorAll('button')) {
+      btn.setAttribute('aria-pressed', String(btn === selected));
+    }
+  }
+  function errors(container, messages) {
+    for (const msg of [...new Set(list(messages))]) {
+      container.append(element('p','notice fail',msg));
+    }
+  }
+  function preview(source, container) {
+    const screen = element('div','screen');
+    const meta = element('div','row meta');
+    container.append(screen,meta);
+    const path = source.local_path;
+    const valid = typeof path === 'string' && /^media\/(?:[\w-]+\/)*[\w.-]+\.mp4$/i.test(path);
+    function placeholder(text) {
+      const box = element('div','placeholder');
+      const icon = document.createElementNS('http://www.w3.org/2000/svg','svg');
+      icon.setAttribute('width','40');
+      icon.setAttribute('height','32');
+      icon.setAttribute('aria-hidden','true');
+      const drawing = document.createElementNS(icon.namespaceURI,'path');
+      drawing.setAttribute('fill','none');
+      drawing.setAttribute('stroke','#9fa9a1');
+      drawing.setAttribute('stroke-width','1.5');
+      drawing.setAttribute('d','M1 9V2h8m22 0h8v7M1 23v7h8m22 0h8v-7M16 10v12l10-6Z');
+      icon.append(drawing);
+      box.append(icon,element('strong','',text),element('span','label','No local preview'));
+      screen.replaceChildren(box);
+    }
+    if (valid && source.status === 'imported') {
+      const player = element('video');
+      player.setAttribute('aria-label',source.title || 'Imported clip');
+      player.controls = true;
+      player.playsInline = true;
+      player.preload = 'metadata';
+      player.addEventListener('error', () => placeholder('Check the local media file'), {once:true});
+      player.src = path;
+      screen.append(player);
+      const local = element('a','','Open MP4 ↗');
+      local.href = path;
+      local.target = '_blank';
+      local.rel = 'noopener';
+      meta.append(local);
+    } else {
+      placeholder(source.status === 'imported' ? 'File unavailable' : statuses[source.status] || 'Awaiting import');
+    }
+    if (numeric(source.duration)) meta.append(element('span','',clock(source.duration) + ' duration'));
+    if (numeric(source.size_bytes)) meta.append(element('span','',(source.size_bytes / 1e6).toLocaleString(undefined,{maximumFractionDigits:2}) + ' MB'));
+    if (source.silent === true) meta.append(element('span','','Silent'));
+    if (numeric(source.start) || numeric(source.end)) {
+      meta.append(element('span','','Range ' + clock(source.start || 0) + ' – ' + (numeric(source.end) ? clock(source.end) : 'end')));
+    }
+  }
+  function showSource(target, source) {
+    const viewer = element('div','viewer');
+    const frame = element('div');
+    preview(source,frame);
+    const info = element('div','source-info');
+    const tags = element('div','row');
+    tags.append(badge(source.status),element('span','sub',providers[source.provider] || source.provider));
+    info.append(tags,element('h3','',source.title || 'Untitled source'));
+    const origin = link('View source',source.page_url);
+    if (origin) info.append(origin);
+    if (source.retrieved_at) {
+      const when = new Date(source.retrieved_at);
+      if (Number.isFinite(when.getTime())) {
+        info.append(element('p','note','Catalog checked ' + when.toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'})));
+      }
+    }
+    if (source.issue) info.append(element('p','notice ' + (source.status === 'failed' ? 'fail' : 'wait'), source.issue));
+    viewer.append(frame,info);
+    const facts = element('dl','facts');
+    function fact(label, value) {
+      const field = element('div');
+      const entry = element('dd');
+      entry.append(value);
+      field.append(element('dt','',label),entry);
+      facts.append(field);
+    }
+    const license = source.license || 'Terms unavailable';
+    fact(terms[source.rights] || 'Usage terms',link(license,source.license_url) || String(license));
+    fact('Credit',String(source.credit || 'Unspecified'));
+    fact('Clip cost',numeric(source.cost_usd) ? '$' + source.cost_usd.toFixed(2) + ' USD' : 'Unknown');
+    target.replaceChildren(viewer,facts);
+    if (source.note) target.append(element('p','note',source.note));
+    if (source.description) {
+      const more = element('details');
+      more.append(element('summary','','Source description'),element('p','note',source.description));
+      target.append(more);
+    }
+  }
+  function showNeed(target, need) {
+    target.replaceChildren();
+    const sources = list(need.sources);
+    if (sources.length) {
+      const output = element('div');
+      if (sources.length > 1) {
+        const choice = element('label','choose');
+        const select = element('select');
+        sources.forEach((s,i) => select.add(new Option((i+1) + '. ' + (statuses[s.status] || 'Review') + ' · ' + (s.title || s.provider), i)));
+        const first = sources.findIndex(s => s.status === 'imported');
+        select.selectedIndex = Math.max(0,first);
+        select.addEventListener('change', () => showSource(output, sources[select.selectedIndex]));
+        choice.append(element('span','label',sources.length + ' sources'),select);
+        target.append(choice);
+        showSource(output,sources[select.selectedIndex]);
+      } else showSource(output,sources[0]);
+      target.append(output);
+    } else {
+      target.append(element('strong','','No sources returned'),
+        element('p','note','Check the discovery results or try a more specific search on the next run.'));
+    }
+    errors(target,need.errors);
+  }
+  function showTopic(topic) {
+    const detail = $('detail');
+    const top = element('div','row');
+    top.append(element('span','label work',topic.work || 'Topic'),badge(topic.status));
+    detail.replaceChildren(top,element('h2','',topic.title || topic.work || 'Untitled topic'));
+    if (topic.reason) detail.append(element('p','reason',topic.reason));
+    errors(detail,topic.errors);
+    const needs = list(topic.needs);
+    if (!needs.length) {
+      detail.append(element('p','empty','No footage requirements recorded.'));
+      return;
+    }
+    const buttons = element('div','needs');
+    const target = element('section','panel');
+    target.setAttribute('aria-label','Selected source');
+    const initial = Math.max(0,needs.findIndex(n => n.required && !n.covered));
+    needs.forEach((need,i) => {
+      const many = needs.length > 1;
+      const button = element(many ? 'button' : 'div','need');
+      const state = need.covered ? 'Covered' : need.required ? 'Missing' : 'Optional';
+      const kind = need.kind === 'scene' ? 'Scene' : 'Context';
+      button.append(element('span','label ' + (need.covered ? 'present' : 'missing'),kind + ' / ' + state),
+        element('strong','',need.label || 'Footage ' + (i+1)));
+      if (many) {
+        button.setAttribute('aria-pressed',String(i === initial));
+        button.addEventListener('click',() => {
+          selectButton(buttons,button);
+          showNeed(target,need);
+        });
+      }
+      buttons.append(button);
+    });
+    detail.append(buttons,target);
+    showNeed(target,needs[initial]);
+  }
+  let report;
+  try {report = JSON.parse($('data').textContent);} catch {report = null;}
+  const topics = list(report && report.topics);
+  const ready = topics.filter(t => t.status === 'ready').length;
+  function stat(count,label) {
+    const item = element('span');
+    item.append(element('strong','',count),label);
+    $('summary').append(item);
+  }
+  stat(topics.length,topics.length === 1 ? 'topic' : 'topics');
+  stat(ready,'ready');
+  stat(topics.length - ready,'blocked');
+  if (report && report.generated_at) {
+    const stamp = new Date(report.generated_at);
+    if (Number.isFinite(stamp.getTime())) {
+      $('stamp').dateTime = stamp.toISOString();
+      $('stamp').textContent = (report.offline ? 'Offline · ' : '') + stamp.toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'});
+    }
+  }
+  function renderList() {
+    const rail = $('topics');
+    const filter = $('filter').value;
+    rail.replaceChildren();
+    topics.forEach((topic,index) => {
+      const state = topic.status === 'ready' ? 'ready' : 'blocked';
+      if (filter !== 'all' && filter !== state) return;
+      const item = element('button','topic');
+      const row = element('span','row');
+      row.append(element('span','num',String(index+1).padStart(2,'0')),badge(state));
+      const covered = numeric(topic.covered) && numeric(topic.required)
+        ? topic.covered + '/' + topic.required + ' required ' + (topic.required === 1 ? 'shot' : 'shots') + ' covered' : topic.work;
+      item.append(row,element('strong','',topic.title || topic.work || 'Untitled topic'),element('span','sub',covered));
+      item.setAttribute('aria-pressed',String(!rail.childElementCount));
+      item.addEventListener('click',() => {
+        selectButton(rail,item);
+        showTopic(topic);
+      });
+      if (!rail.childElementCount) showTopic(topic);
+      rail.append(item);
+    });
+    if (!rail.childElementCount) {
+      const msg = topics.length ? 'No ' + filter + ' topics. Choose another filter.' :
+        report ? 'No topics in this run.' : 'Report data unavailable. Regenerate the report.';
+      $('detail').replaceChildren(element('p','empty',msg));
+      errors($('detail'),report && report.errors);
+    }
+  }
+  $('filter').addEventListener('change',renderList);
+  renderList();
+})();
+</script>
+</body>
+</html>

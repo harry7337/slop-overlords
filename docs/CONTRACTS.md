@@ -1,0 +1,154 @@
+# Data shared between phases
+
+[Build guide](BUILD.md) · [Media](phases/01-media.md) · [Studio](phases/02-studio.md) · [Distribution](phases/03-distribution.md) · [Optimisation](phases/04-optimisation.md)
+
+**Scout and the local editor through editorial approval are implemented.** Production renders, final approvals and downstream interfaces remain proposed. Use the same field names in test fixtures and adapters. If an interface changes, update both consumers, their examples and this document together.
+
+## Existing interface · Scout to studio
+
+[The pilot](../examples/pilot.json) is a valid input. [The engine](../scout/engine.py) validates it and [the CLI](../scout/__main__.py) writes a new snapshot. Use `report.json` programmatically. The HTML report is a viewer.
+
+| Location | Meaning |
+| --- | --- |
+| Report root | `generated_at`, `offline`, `destinations`, `downloaded_bytes`, ranked `topics[]` |
+| Topic | `id`, `title`, `work`, `status`, `reason`, counts `covered` and `required`, `needs[]`, `errors[]` |
+| Need | `label`, `kind` (scene or context), booleans `required` and `covered`, `sources[]`, `errors[]` |
+| Source | `provider`, `title`, `page_url`, `media_url`, `rights`, `license`, `license_url`, `credit`, `note`, `retrieved_at`, `cost_usd`, `status`, `eligible`, `issue`, `start`, `end`, `duration` |
+| Imported source | Also carries `original_path`, `local_path`, `size_bytes`, `sha256` and `imported_at`. Both paths are relative to the report directory. |
+| Receipt | `receipts/<media URL digest>.json` contains the source URL, original and preview paths, rights evidence and separate `sha256` and `preview_sha256` checksums. See [storage](../scout/storage.py). |
+
+Import an episode from a `ready` topic. Require an eligible `imported` source for each mandatory shot. Check both files against the receipt. Keep paths inside the selected library. Copy the evidence and retain stable access to selected files before another run replaces the report. Show reference, request and review results separately. An unknown price is `null`.
+
+**Unit boundary.** Scout times are seconds relative to the source. Convert them to integer milliseconds once on import, rounding to the nearest millisecond. A missing start means zero and a missing end means the source duration. Source trim boundaries and final video timings are different fields.
+
+## Studio records
+
+Use UTC timestamps with a zone, such as `2026-12-27T15:00:00Z`. Use stable opaque IDs and increasing integer revisions. The three destination keys are `youtube`, `instagram` and `tiktok`. Map them from Scout’s display labels. Keep account credentials outside every record and fixture.
+
+| Record | Required contents |
+| --- | --- |
+| Episode | `episode_id`, `topic_id`, `revision`, `title`, `work`, `state`, ordered `scenes[]` and a snapshot of the chosen Scout topic |
+| Scene | Stable `scene_id`, `narration`, `claims[]`, `visual`, `source_in_ms`, `source_out_ms`, `usage_decision_id` for third-party material |
+| Claim | `text`, `kind` (theory, interpretation, observation or fact), `sources[]` with optional inspiration for creative lines, and `review_status` |
+| Visual | `kind` (source or original), `asset_id`, `sha256`, `private_ref` and the source receipt or original graphic specification. Trim fields may be null for graphics. |
+| Usage decision | `usage_decision_id`, asset digest, documented basis, supporting evidence, intended purpose, allowed destinations, any expiry, credits, edit or storage constraints and reviewer. Hold unresolved uses. |
+| Render | `render_id`, `render_sha256`, `episode_id`, `revision`, `private_ref`, measured `duration_ms`, and `scenes[]` with `scene_id`, `start_ms`, `end_ms` relative to the export |
+| Approval | `approval_id`, `stage` (editorial or final), `episode_id`, `revision`, `subject_sha256`, authenticated `reviewer_id`, `approved_at`, optional `revoked_at` |
+
+Use half-open playback intervals. A cut at 12,000 ms belongs to the next scene. No scene may extend beyond the measured export. Retain the original timing map for every published version.
+
+**Editorial approval** covers the ordered narration, evidence, visual selections, trims and usage decisions. **Final approval** covers the exact release manifest below. The approval record lives separately from the data it approves. Never trust a client-supplied approval flag.
+
+### Local implementation
+
+[Store](../studio/store.py) saves append-only JSON revisions in SQLite. Each episode has a `topic` snapshot and mapped `destinations`. A scene uses `need_index` to identify the shot in that snapshot. Its `alternatives` include the selected visual. Both `private_ref` and `preview_ref` point inside the private studio directory. Each visual includes the original `source` and `receipt`. An uncovered optional need remains in the topic snapshot.
+
+A prefilled scene uses `kind=theory`, `review_status=creative` and an empty `sources` array. Theories and interpretations accept optional inspiration. Observations and facts require a checked HTTPS source and note for `verified` status. Accepting a generated alternative creates a theory and clears old citations. An untouched blank first revision can be filled once via `prefill`. Existing edits and approvals are preserved.
+
+A pending `usage` record carries proposed terms with no decision ID. The view returns `pending_rights` separately from blocking `problems`. The `approve_with_rights` action requires the exact ordered list of pending scene IDs in `confirmed_scenes`. It records the creator’s decisions, new revision and approval in one transaction after rechecking coverage and media. Ordinary `approve` still requires existing decisions. Only uses covering all episode destinations without expiry are supported. The reviewer is the local account running the server, with access controlled by its private link.
+
+Episode views include the server-supplied `draft_voice` display name, currently Kokoro Heart. This is preview metadata outside the stored revision and approval subject. Changing the draft voice does not change the script, rights or approvals.
+
+Authenticated `POST /api/narrated` accepts `episode_id` and `revision`. It verifies media and returns a private review MP4 for the current saved lines, including before editorial approval. The cache key includes the worker version, model and voice file hashes, voice ID, speed, language, pause length, episode ID, ordered preview hashes, trims and text. This keeps existing Samantha previews separate. A failed build leaves earlier files intact. A stale revision returns HTTP 409. Preview files under `reviews/` carry no release authority or production render ID.
+
+Edits supply the expected revision and current approval ID or null. A mismatch returns HTTP 409. The server accepts only editable fields and a verified asset ID for the selected scene. [Editorial validation](../studio/editor.py) rechecks media bytes and computes the subject digest over the ordered decisions and source evidence digests. [The server](../studio/__main__.py) returns `state` as `editorial_approved` only while the saved approval matches the current revision and all checks pass. Other revisions remain `draft`. No approval carries forward in this milestone.
+
+### Private shot receipts and completed ratings
+
+The authenticated local studio adds a private view over the original report. It leaves the files in the Scout library unchanged.
+
+- `GET /api` returns `favourites[]` from a completed rating round only. Both groups contribute items rated `make`, excluding ideas already listed. `POST /api/choose` accepts `evaluation_id`, `item_id` and `shot`. It builds a reference-only topic from the saved question and stores the result in SQLite. These topics have `chosen=true` and stay outside the picker ranking. `POST /api/unchoose` returns a selection without an attached clip to the list.
+- The studio supplies `shot_key` on each missing required need. It binds the topic ID, work, title, zero-based need index, kind and label. Submit `topic_id`, `need_index` and `shot_key` for each clip action and for unchoose. A stale target fails.
+- `POST /api/excerpt` also takes `file` (base64, 40 MB decoded limit), `title`, `page_url`, `basis`, `credit`, `constraints`, `cost_usd` (decimal text, blank for unknown) and `confirmed=true`. [Private receipts](../studio/excerpts.py) bind those terms to the reviewer, timestamp, destinations, no expiry, duration, size, asset ID and original and preview hashes. The studio stores the receipt and checksum in SQLite and the files under private `assets/`. Only the studio receipt can supply a `private` source. A report claiming one is insufficient.
+- The shortlist recalculates coverage and the best ready picker choice. A draft snapshots the receipt and starts with pending rights. `POST /api/detach` also requires the current `asset_id`. It removes the shortlist association. Existing drafts retain their own evidence and files.
+
+### Planned render and release behavior
+
+For the [vertical composition pilot](phases/02-studio.md#proposed-pilot--vertical-composition), keep the current Scout report unchanged. Verify creator-supplied excerpts against a separate private receipt and usage evidence. Record framing against the original asset. For an original animation store the versioned graphic specification, input digests, layout and timing cues. Include those choices in the editorial subject so a changed crop or graphic requires review. Only a verified matching source can satisfy a mandatory footage need. An original scene contributes no source coverage. Editable framing and original graphics remain proposed.
+
+When the creator changes an approved version, create a new revision. Reuse the editorial decision by recording its lineage only if its entire subject is unchanged. For a metadata-only edit, create a new render record with a new `render_id` for the new revision. It can reference the same file digest and timing map. Any changed export, caption, destination, account or scheduled time needs fresh final approval. Reconcile existing schedules before sending a replacement.
+
+## Topic picker records
+
+**Implemented.** [The picker](../studio/picker.py) writes `picker.json` beside the Scout `report.json` from the same run, plus a copy under `runs/`. The Scout brief and report formats are unchanged.
+
+| Field | Meaning |
+| --- | --- |
+| Run | `schema_version`, `run_id`, `as_of`, `mode` (`on_device` or `fixture`), `created_at`, `errors[]` and `usage` |
+| `report_sha256` | Digest of the matching `report.json`. The studio ignores a picker record if the digest or topic IDs differ. |
+| `leading_topic_id`, `ready_topic_id` | The top editorial pick, and the highest-ranked pick with all required footage. The second may be null. |
+| `pitches[]` | `topic_id`, `source` (`creator` or `question`), `editorial_rank`, `work`, `title`, `shot`, `hook`, `rationale`, `inspiration_urls[]`, `timely`, `wins` and `compared_with` |
+| `skipped[]` | `topic_id`, `title`, `url` and `reason` for every idea left out |
+
+Editorial rank never changes Scout coverage. `GET /api` returns the matching record as `picker`, or null. Only the creator can confirm the intended uses.
+
+[The rating round](../studio/evaluate.py) is `evaluation.json` in the same directory, with `days[]` (`picks` and `random` IDs), `items`, a shuffled `order` and `ratings` of `make`, `maybe` or `skip`. `GET /api/evaluation` and `POST /api/rate` never reveal the groups until every idea is rated. A finished round rejects changes.
+
+## Proposed agent records
+
+Keep this record private to the studio. The existing Scout validator accepts only the [brief fields](../examples/pilot.json). Leave that input, the Scout report and the release manifest unchanged.
+
+- **[QA report](phases/02-studio.md#ai-quality-assurance).** Save `run_id`, `episode_id`, `revision`, `render_id`, `render_sha256`, `status` (pass, revise or incomplete), `findings[]` and `limitations[]`. For each finding record the affected `scene_id` when applicable, export-relative `start_ms` and `end_ms`, the check, the observed problem and a suggested fix. Use the full interval for a file-wide issue.
+
+Only a complete pass for the current render can advance to final review. A failed check needs revision. A missing check, unavailable model or stale result leaves QA incomplete. Preserve earlier reports for comparison. A pass grants neither creator approval.
+
+## Proposed interface · Studio to distribution
+
+One immutable release manifest per `(episode_id, revision)`. Supply `final_approval_id` alongside it. Look up the approval and verify the manifest digest on the server. Use deterministic UTF-8 JSON with sorted keys, no insignificant whitespace and no floats for the approved payload. Keep expiring access URLs out of that payload. Use a SHA-256 digest of the actual file bytes for `render_sha256`.
+
+This abbreviated example shows one destination. IDs and digests are illustrative. Fixtures must compute real digests and create corresponding test approvals.
+
+```json
+{
+  "schema_version": 1,
+  "episode_id": "ep-orbit",
+  "revision": 3,
+  "editorial_approval_id": "review-3",
+  "render_id": "cut-3",
+  "render_sha256": "<file digest>",
+  "private_ref": "renders/ep-orbit/3/master.mp4",
+  "duration_ms": 75000,
+  "usage_decision_ids": ["usage-iss-3"],
+  "destinations": {
+    "youtube": {
+      "account_id": "fixture-channel",
+      "title": "Illustrative title",
+      "caption": "Illustrative caption",
+      "cover": {"frame_ms": 1200},
+      "visibility": "public",
+      "credits": ["Crew Earth Observations team at Johnson Space Center"],
+      "disclosures": {},
+      "scheduled_at": "2027-01-15T14:00:00Z"
+    }
+  }
+}
+```
+
+Resolve usage decisions as immutable versions. Recheck restrictions and revocations at delivery. A release may contain fewer destinations when the creator explicitly approves a subset. Never silently drop a blocked destination or change metadata to make an upload pass.
+
+## Proposed interface · Distribution to analytics
+
+- Key each delivery by `episode_id + revision + destination`. Keep a stable `delivery_id`, `render_id`, `final_approval_id`, `account_id`, `route`, `scheduled_at`, `state`, attempt history and any safe error message.
+- Use `draft`, `queued`, `sending`, `uncertain`, `manual_required`, `failed`, `published` or `cancelled`. The [recovery rules](phases/03-distribution.md#recovery-and-duplicate-prevention) govern retries. Do not start a second route for an uncertain send.
+- Keep `provider_post_id` separate from `platform_post_id`. Only a confirmed `published` record with the platform ID, `permalink` and `published_at` enters live analytics. Use the actual publication time for measurement windows.
+- Join via `render_id` to the final scene timing map and duration. Never attach an earlier post’s metrics to the latest edit.
+
+## Proposed interface · Analytics to the next draft
+
+Store each observation by `destination + platform_post_id + checkpoint + source + metric`. Keep `source` as `api` or `manual`, plus `value`, `unit`, `observed_at`, `period_start`, `period_end` and `status`. A value can be a number or an ordered curve. Use `null` with an explicit reason when missing.
+
+Return a suggestion with `suggestion_id`, `destination`, `evidence`, `proposed_change` and `status` (proposed, accepted or rejected). Only accepted suggestions may influence a **future** draft. Send them to the Phase 2 topic picker. Scout still ranks the resulting candidates by usable footage. Suggestions cannot change approved content or automatically authorize a post.
+
+## Proposed interface · Production events and costs
+
+The editor logs topic screening and missing required shots at startup, review starts and ends, and editorial approvals. The browser samples focused interaction time, stopping after ten seconds without input. It checkpoints cumulative activity every 15 seconds. A session interrupted before the end event may be incomplete. Local usage records count the media bytes referenced by each new draft and characters per suggestion and draft voice build, all at zero provider cost. Multiple snapshots can share the same files on disk. Future providers and downstream components will extend these records.
+
+Each component owns the facts about work it performs. The Phase 2 runner records Scout results and studio events. Phase 3 records delivery attempts. Phase 4 records collection work and summarises all three. This avoids requiring the existing Scout report to contain fields it does not collect.
+
+| Record | Required fields and rules |
+| --- | --- |
+| Event | `event_id`, `producer` (studio, distribution or analytics), `event_type`, `occurred_at`, `run_id` and relevant IDs. Use `topic_id` before an episode exists. Include `episode_id`, `revision`, `delivery_id` and `attempt_id` where applicable. |
+| Event detail | Use `topic_screened`, `shot_missing`, `review_started`, `review_ended`, `approved`, `attempt_finished`, `published` or `release_skipped`. Record `reason` on failures and skips. For reviews, include `stage`, `session_id` and measured `active_ms` at session end. Never infer active editing time from elapsed wait time. |
+| Usage | Key by `attempt_id` and `unit`. Record `provider`, `operation`, `occurred_at`, `quantity`, `unit`, `estimated_usd` and `billed_usd`. Express charges as decimal strings or null if unknown. Record separate units for search calls, input tokens, output tokens, characters, compute and storage where available. |
+
+Replaying a log entry preserves its ID. A genuine new attempt receives a new ID, even after a failure. Reconcile estimates with actual charges on the same usage row. Never add both together. Count an export reused for three posts once.

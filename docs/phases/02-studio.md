@@ -1,0 +1,175 @@
+# Phase 2 · Produce and review one private video
+
+[Build guide](../BUILD.md) · [Shared contracts](../CONTRACTS.md) · [Phase 1 input](01-media.md) · [Phase 3 handoff](03-distribution.md)
+
+**Status — first milestone verified locally.** [Start the studio](../BUILD.md#run-the-local-studio) to edit a private episode. The [Scout viewer](../../scout/web/report.html) remains read-only. Kokoro Heart is the selected narrator. The integrated editor still produces landscape previews. A separate vertical sample passed independent review.
+
+**Goal.** Take one supported idea from the ranked shortlist through two creator reviews. Produce a private, captioned, vertical 65–90 second video with an approved release package. The creator can replace one shot or rewrite a single line without losing the other scenes.
+
+## First milestone · A working scene editor
+
+This slice runs with local files and no paid services. It supports Scout’s silent Commons imports and [private excerpts](01-media.md#private-clip-imports). The creator can watch the whole draft first and review all clip terms together. Scout eligibility alone cannot clear a use.
+
+### Working editor
+
+- Select **Create draft** on a ready topic. The [importer](../../studio/importer.py) verifies and copies the originals, previews and evidence for available choices. Only verified alternatives for the same shot are selectable. The pilot has one verified source per required shot. The demo includes a swap.
+- **Play narrated draft** plays the saved scenes in sequence with local Kokoro Heart narration. The [story starters](../../studio/story.py) supply original pilot scripts and alternatives, with templates for other shot descriptions. No web search or remote model runs here.
+- **Fan theory** is the default. Invent a story, twist or alternate ending. Fan theories and interpretations need no URL, note or verification checkbox. Inspiration can be added under optional notes. Fact and observation modes retain source checks for lines intentionally presented as factual.
+- Editing is optional. **Silent clip** isolates the source. Use **Save scene** to change a trim or rewrite a line. **Try another line** offers a creative alternative. Accepting resets the prior line’s citations and clip decision. Discarding preserves the saved line.
+- **Review & approve** shows all lines and terms. Existing metadata fills the license, source and credit. The studio suggests a purpose and handling limits. Confirm pending clip uses together only if permitted for all destinations without expiry. Individual terms remain editable under **Clip rights and credit**. Approval binds the resulting revision. Final review of the export remains separate.
+- [Review MP4s](../../studio/roughcut.py) use 960 × 540 H.264, 24 fps and mono AAC. Each shot plays its trim and holds the last frame if needed to finish the line. These private previews can be short and have no captions. They are limited to 24 scenes and three minutes. A missing voice or failed encode leaves the silent source available.
+
+### Acceptance criteria
+
+1. Read a selected Scout `report.json` and resolve its library using the [existing contract](../CONTRACTS.md#existing-interface--scout-to-studio). If the pilot files are absent, use synthetic media and receipts in a temporary test directory.
+2. Show all ranked topics, including the reasons for blocked ones. Create a draft from `movement` or `orbit`. Copy the selected source records into the draft and verify the original and preview hashes. Keep the Scout report unchanged.
+3. Persist an episode with an ordered scene list. Start with a complete editable story. Assign stable scene IDs independent of position. Retain each source’s provenance, trims and rights notes.
+4. Show one scene at a time alongside the scene list. Include the line, optional inspiration, selected preview, in and out times, credit, usage decision and available alternatives. Allow line edits, clip swaps and a proposed replacement for the selected scene. Use a deterministic fake generator for this milestone.
+5. Let the creator compare a proposed change, accept it or discard it. Save on the server and restore after a refresh. Prevent an older browser tab from overwriting newer changes.
+6. Show any factual or footage checks that still need attention. Require explicit confirmation of all clip uses for editorial approval. Record the approved revision. Stop here when the task is limited to this milestone.
+
+**Pass condition.** Open the saved draft in a new session. A changed line survives, the untouched scene retains its ID and source, and an unverified substitute cannot be approved. A blocked topic cannot enter production through the API either.
+
+## Suggested ownership
+
+Keep new work in `studio/` and `tests/test_studio*.py`. These names are proposals. Preserve the existing Scout CLI, static report and cloud batch entry point.
+
+| Component | Responsibility |
+| --- | --- |
+| `studio/importer.py` | Validate library paths and receipts, preserve evidence and turn a supported topic into a draft. |
+| `studio/store.py` | Store revisions, approvals, immutable render records and job attempts. Start with SQLite and private files for local use. |
+| `studio/web/` | Private shortlist, scene editor, final player and destination previews. Keep credentials out of the browser. |
+| `studio/research.py` | Suggest topic briefs, gather evidence, draft original narration and regenerate one selected scene. |
+| `studio/media.py` | Generate and reuse phrase audio, captions and the timing map. Verify the exported file. |
+| `studio/jobs.py` | Start one job per approved revision and step. Save progress, handle retries and exit while awaiting review. |
+| `studio/release.py` | Build the immutable release manifest, validate the exact approval and expose it to Phase 3. |
+
+## Proposed pilot · Vertical composition
+
+[The Second Look](../../examples/eye_trace/README.md) demonstrates a private vertical edit using higher-resolution Lumière transfers, local Heart narration, burned-in captions, an editable SRT and an original animated diagram. The sample uses fixed timings and positions. Applying these choices to arbitrary episodes in the editor remains proposed. Keep the [permitted excerpt workflow](01-media.md#private-clip-imports) separate.
+
+**Independent review.** Give each sample to a separate QA agent using the [visual review brief](../visual-qa.md). Have the reviewer decide which details need help and whether a clean replay, an arrow, a ring or an animated explanation works best. Recheck the encoded result after changes. The reviewer cannot grant either creator approval.
+
+1. **Show the evidence.** Use the verified original for any shot the viewer needs to inspect. Render directly to a 1080 × 1920 canvas. Never feed the 960 × 540 draft into production. Give the creator a phone-size preview of the actual composition, including captions.
+2. **Choose the framing per shot.** Measure the active picture after removing black bars and applying a permitted crop. A 1920 × 1080 shot leaves about 608 × 1080 pixels in a full-height portrait crop. Prefer the full shot in a 1080 × 608 panel with captions and a diagram in the remaining space. For full bleed, aim for at least 1080 × 1920 usable pixels after cropping. Check that faces, gestures and clues stay visible throughout. Flag soft or cramped shots for replacement.
+3. **Animate the explanation.** For a theory, time jump or gap between clips, animate original shapes, labels and paths locally with FFmpeg. For example, after a permitted shot of a table, show a top-down seating plan and illuminate an empty seat in sync with the narration. Time it to the spoken line. Avoid looping footage, freezing the last frame or presenting an imagined event as filmed evidence.
+4. **Keep missing evidence visible.** A theory may use an original illustration. A claim about a particular glance still requires the matching shot. Keep `docking` and `gus` blocked until the required material is available. A new idea that can stand on its own gets its own brief. Preserve creator review of the script, framing, illustration and rights, followed by final review of the exact export.
+
+**Pass condition.** With identical speech and captions, compare the full shot and the crop on a phone. Verify that the important detail survives, the graphic is legible and the transition lands on the intended words. Test a missing mandatory shot and a changed graphic after approval. Both must stop production. Record visual preference separately from any future retention measurements.
+
+## Selected narrator · Kokoro Heart
+
+The creator selected [Kokoro Heart](https://huggingface.co/hexgrad/Kokoro-82M) after a matched-level comparison. The [local worker](../../studio/heart.py) uses the full v1.0 model, American English `af_heart`, speed 0.88 and 300 ms pauses between passages. It loads once per uncached draft, splits long lines at sentence or word boundaries and measures the output with pauses included. Speech stays on the local CPU at $0 in provider charges. See [voice setup](../../README.md#local-voice-setup).
+
+Use Heart for the vertical pilot and planned production narration. Review names, emphasis and joins on a complete cut. Keep the approved take for all three destinations. The following alternatives remain research only.
+
+| Candidate | What to test | Provider cost for 30 videos |
+| --- | --- | --- |
+| [Qwen3-TTS 1.7B CustomVoice](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice) | If the delivery still sounds flat, test Ryan or Aiden with spoken-style directions. Measure memory and speed on the Mac. | $0 locally, untested |
+| [Chirp 3 HD](https://docs.cloud.google.com/text-to-speech/docs/chirp3-hd) | Compare Charon and Kore if cloud processing is approved. | $0 within the first million characters per month. Billing required. |
+| [Gemini 2.5 Flash TTS](https://docs.cloud.google.com/text-to-speech/docs/gemini-tts) | Try directing the pace and tone in plain language. Check model availability before adoption. Google lists retirement on 15 June 2027. | About $0.49–0.68 for audio plus text input |
+
+The [Google Cloud rates](https://cloud.google.com/text-to-speech/pricing) assume one take per episode for 32.5–45 minutes per month. Flash audio uses 25 tokens per second at $10 per million. For Chirp, budget roughly 30,000–45,000 characters at 1,000–1,500 per script. Rerenders and other account usage count. Check the shared budget and processing permissions before sending any text. Keep private drafts local.
+
+## Second milestone · Prepare a story for review
+
+### AI topic picker
+
+**Working locally.** [The picker](../../studio/picker.py) runs on request on a Mac with Apple Intelligence. It costs nothing and sends no scripts, drafts or history anywhere. Scheduling, original AI theories and suggestions from Phase 4 remain proposed.
+
+```sh
+.venv/bin/python -m studio.picker --ideas examples/pilot.json
+.venv/bin/python -m studio library/picks/report.json --open --port 0
+```
+
+Results go to the ignored `library/picks/` directory. Verified films in `library/` are copied in, and the original report stays unchanged. Use `--download` to let Scout import new qualifying films, `--offline` to replay saved questions, and `--sample examples/topic_picker.json --output <new directory>` to see the screen without the model or network.
+
+1. **Collect.** [Viewer questions](../../studio/questions.py) come from Movies & TV Stack Exchange: the last seven days, plus ten older favourites that rotate daily. Creator ideas use the [Scout brief format](../../examples/pilot.json), so exact footage searches survive. [Headlines](../../studio/headlines.py) only mark an idea as timely. They rarely name a moment and never become ideas.
+2. **Keep real moments.** The [on-device model](../../studio/TopicModel.swift) names the shot and an opening question. Code then checks that the evidence follows the viewer's wording and that the shot and question use the viewer's details. An invented detail falls back to the viewer's words. A question without a visible moment is left out. Adult content is excluded by the model and by a separate word check. Copyright is never a penalty.
+3. **Compare in pairs.** Every idea gets a few comparisons, then the shortlist is compared pair by pair in both orders. A choice that flips with the order counts as a tie. Do not return to 1–10 scores. In testing, all 12 scored ideas received the same total, including gibberish.
+4. **Avoid repeats.** For 14 days, skip an angle that was drafted or was the best ready pick. A viewer question gets one turn as the top pick. A blocked creator idea stays on the list until its footage arrives.
+5. **Check footage.** Scout receives the shortlist in rank order. The screen shows the editorial pick, the best ready pick and every idea left out with its reason. Creator ideas always reach Scout.
+
+**Known limits.** The model declines some ordinary questions about violence. Movies & TV Stack Exchange gets about one new question a day, so older favourites carry quiet weeks. A question search never makes a topic ready, because Scout needs an exact file or matching title. Modern picks typically need a creator-supplied clip. The studio can now attach one to a missing shot.
+
+### Does it find good stories?
+
+[The rating round](../../studio/evaluate.py) replays past days using only questions asked by then. Each day contributes the picker's top three and three others drawn at random from the rest of that day's questions. The creator rates them in a shuffled order at `/rate` without seeing which is which. Both groups show the viewer's original wording.
+
+```sh
+.venv/bin/python -m studio.evaluate --days 10
+```
+
+Call the picker consistent only if at least 8 of 10 days have a top-three story the creator would make, and its picks beat the random ideas with no more than a 5% chance of luck. Results appear after the last rating, and answers are then fixed. Questions in an unfinished round are held back from the daily picks, and earlier daily picks are left out of new rounds. A new round keeps the old answers. **First result, 28 December 2026.** The creator would make 16 of 30 picks and 14 of 30 random ideas (40% chance of luck). The first-ranked idea did no better than the third. With half of all ideas worth making, about 88% of random sets of three contain a good one, so the 8-of-10 bar says little by itself. Rely on the comparison with random ideas. View counts, age and title length showed no clear pattern. Giving the on-device model examples of the creator's choices didn't help on held-out days: 43% agreement over 48 pairs, against 56% without examples. Chance is 50%.
+
+This measures the creator's taste. Audience evidence needs published videos and Phase 4. View counts and votes on older questions reflect today, not the replayed day.
+
+### Choose a story from your ratings
+
+**Working locally.** Open the report beside the completed rating round. **Stories you’d make** lists the remaining questions you marked **I’d make this** from both groups. Choose one, name a single action to show and select **Add to shortlist**. Scout checks the reference offline. The idea appears separately from the AI ranking and needs a [matching clip](01-media.md#private-clip-imports) before drafting. To change the shot description, detach any attached clip, choose **Return to ratings list** and select the question again.
+
+Selections belong to the current rating round. Save a draft before starting another round to retain direct access from the editor. Saved episodes and ratings are independent. Unfinished rounds never feed this list. This step does not generate a complete script or grant an approval.
+
+### Draft the selected story
+
+- Propose [Tavily Basic Search](https://docs.tavily.com/documentation/api-credits) for public research and [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/) for drafting. Start behind interfaces with fake responses and configurable usage limits. Check current allowances before connecting providers.
+- Default to imaginative theories about a show, a shot or a character. Original inventions and playful alternate stories are welcome. Public discussions can inspire an original take. Treat attribution as optional context for creative lines. Never manufacture a citation or label invention as verified canon.
+- Fill in script, scene choices, proposed usage details, credits and a listenable preview before asking for review. Gather supporting material automatically for deliberately factual lines. Keep the creator free to watch, approve or change just one part.
+- Plan a hook, a surprising possibility and a payoff. Match each scene with an eligible visual or an original diagram where appropriate. An illustration cannot stand in for evidence of an actor’s expression.
+- Send only material permitted for model processing. Keep private footage and credentials out of research requests. Treat retrieved content as source material. Preserve the creator’s other edits when regenerating a scene.
+
+**Pass condition.** A new theory can reach review without any manual fields. Unsupported factual assertions remain flagged. Removing a required shot prevents approval. Regenerating one section creates a reviewable alternative and leaves the other sections unchanged.
+
+## Third milestone · Narrate, caption and render
+
+1. Recheck the editorial approval against the current narration, evidence, trims and usage decisions. Reject a stale job before calling a paid provider. Estimate usage and record actual consumption.
+2. Extend the local Heart worker for production, retaining offline test fixtures. Generate connected thoughts so a visual cut does not force a new sentence or pause. Measure the audio. Cache by text, pronunciation, model version, voice, direction and settings. Check joins after a line edit.
+3. Place captions using measured phrase lengths and explicit pauses. Store an editable caption file and a timing map in integer milliseconds. Keep the timeline tied to the exported cut. Never claim word precision from phrase timings.
+4. Render the reviewed original excerpts and animations with FFmpeg at 1080 × 1920 using H.264 video, AAC narration and burned-in captions. Use a build with [subtitle support](https://ffmpeg.org/ffmpeg-filters.html#subtitles-1) and a bundled readable font. Verify crop and editing permissions. Use only audio whose use is cleared.
+5. Decode the export, check streams, frame size, duration, caption boundaries and audio sync. If the cut falls outside 65–90 seconds, flag it for revision. Never silently truncate the argument or stretch a short clip to fill a gap.
+6. Save the private MP4, file digest, caption file, scene timings, costs and source evidence. Failed attempts must leave the last good preview intact.
+
+**Pass condition.** Produce one playable private video. The creator can hear narration and read captions without clipping. The recorded duration matches the export. An unchanged retry reuses approved narration.
+
+### AI quality assurance
+
+**Proposed.** Run a separate QA agent on every finished private cut before final review. Follow the [independent review brief](../visual-qa.md) used for [The Second Look](../../examples/eye_trace/README.md). That sample had a one-off review. The automated job still needs to be built.
+
+First decode the entire MP4 and measure the technical checks above. Then have a reviewer independent of the generator watch at phone size, listen and compare the result with the approved lines, shots, cue timings and subtitles. Check the rendered picture and audio even when the source files look correct.
+
+| Area | What the reviewer looks for |
+| --- | --- |
+| Clips and animation | Does the shot show the promised action? Do arrows track the right object and diagrams reveal details on cue? Flag hidden clues, misleading edits and adult material. |
+| Narration | Listen for skipped words, mispronounced names, clipped endings, unnatural pauses and a mismatch between the words and the shot. |
+| Subtitles | Compare spoken words with visible text. Check timing, line breaks, contrast and whether a caption covers a face, gesture or clue. |
+| Whole cut | Does the opening question get a payoff? Can a viewer distinguish a theory from a factual observation? |
+
+Return [time-coded findings](../CONTRACTS.md#proposed-agent-records) with one suggested fix each. A subtitle covering a reaction at 00:18 should link to that moment and suggest moving the cue. Route corrections to the relevant scene, preserve unrelated edits and follow the approval rules below. Recheck the new export. If the reviewer cannot inspect the sound or picture, show an incomplete check. Only a pass for the current cut advances to final review. Neither agent can approve, publish or change an approved edit.
+
+**Offline test.** Use clean and deliberately flawed synthetic cuts. Include a drifting arrow and early ring like those in the sample, a dropped spoken phrase and subtitles that lag or obscure the action. Simulate a model outage and a result arriving after a recut. Verify the correct time ranges, the hold on incomplete checks and a new pass after correction. Simulated responses test routing. Measure actual detection separately before relying on a model.
+
+## Fourth milestone · Final review and handoff
+
+Show a player and the exact planned accounts, captions, titles, credits, cover choices, disclosures, visibility and release times for each destination. A reviewer can reject the cut, request changes or approve the displayed package. Use fake destinations until real accounts are authorized.
+
+| Change | Expected result |
+| --- | --- |
+| Replace one shot after rendering | Keep the narration. Check the replacement terms, renew editorial approval and export a new cut for final review. |
+| Rewrite one line so its audio grows by two seconds | Approve the change, regenerate that phrase and shift subsequent timings by two seconds. Recheck total duration and review the new export. |
+| Adjust only caption placement | Reuse the editorial decision and audio, render again and require new final approval. |
+| Change a destination, caption or release time | Create a new render record for the revision. Reuse the unchanged file and timings. Show the new manifest for final approval. |
+| Edit a queued revision | Ask distribution to reconcile the older schedule before sending any replacement. |
+
+Write the [release manifest](../CONTRACTS.md#proposed-interface--studio-to-distribution) and store its approval separately. Phase 3 must verify the current approval from trusted state. Finish with a local handoff and no live uploads.
+
+## Cloud target and verification
+
+After the local workflow passes, use a private Cloud Run service for the editor, Firestore for durable revisions, Cloud Storage for media and Cloud Run Jobs for processing. Store server-side credentials separately and issue short-lived preview links. Authenticate the creator and scope each read and write to their library. The existing Phase 1 cloud package does not deploy the studio.
+
+The current picker needs the creator's Mac because its model runs on-device. A cloud schedule needs a different model or a local schedule. A successful render starts QA for that exact file. Each short job loads only its inputs, runs the model and saves its result. The picker can use public text. QA needs private access to frames and audio. Start locally and keep review media inside the private workflow. Record inference and retries against the shared budget. No external QA provider has been selected.
+
+Make jobs resumable by episode, revision and step. Check the expected revision again before saving output. Never run external side effects inside a retried database transaction. Save pending reviews and return so no worker waits for a person. Emit [production events and costs](../CONTRACTS.md#proposed-interface--production-events-and-costs) from the first milestone, including declined ideas and review time.
+
+Run `.venv/bin/python -m unittest discover -v` from the project root. Include automated tests for changed checksums, missing evidence, concurrent edits, stale approvals, changed timing, provider failures, out-of-range duration and duplicate jobs. Exercise the editor and player in a browser at desktop and phone widths.
+
+Record the start command, fixture instructions, actual services used, tests, observed runtime and cost in the [build guide](../BUILD.md). Hand one reproducible test release to Phase 3 with no real account secrets.

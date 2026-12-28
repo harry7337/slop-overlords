@@ -1,0 +1,13 @@
+.rate {max-width:760px;padding-top:36px;padding-bottom:60px}
+.rate h1 {margin:8px 0 14px}
+.rate .idea {min-height:250px}
+.rate .choices {display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:26px 0 14px}
+.rate .choices button {padding:16px 8px}
+.rate .choices [aria-pressed=true] {background:#edf4ec;border-color:var(--green)}
+.rate .choices small {margin-left:4px}
+.rate progress {width:100%;height:6px;margin-bottom:26px;accent-color:var(--ink)}
+.rate table {width:100%;border-collapse:collapse;margin:22px 0}
+.rate th,.rate td {text-align:left;padding:10px 12px 10px 0;border-bottom:1px solid #0002;vertical-align:top}
+.rate h2 {margin-top:28px}
+.rate table:first-of-type td,.rate td:first-child {white-space:nowrap}
+@media(max-width:760px){.rate {padding-top:20px}}

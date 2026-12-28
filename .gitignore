@@ -1,0 +1,12 @@
+.venv/
+.venv-heart/
+__pycache__/
+*.pyc
+.DS_Store
+.env
+library/
+searches/
+.cache/
+*.local.json
+
+.studio/

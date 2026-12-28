@@ -1,0 +1,119 @@
+# Scout build guide
+
+Build a private cloud workflow for **one original 65–90 second movie or TV analysis video per day**. The creator watches a narrated preview before approving the script and footage for production and approves the finished cut before release on YouTube Shorts, Instagram Reels and TikTok.
+
+**Real clips first.** The AI topic picker can consider any non-adult subject, including copyrighted movies, TV shows, YouTube videos and recorded theatre. Look for a moment people will replay, debate or want to see explained. Give ideas equal consideration regardless of public licensing or possible copyright claims. Build around the actual excerpt. Animation is optional.
+
+## Where AI fits in the proposed daily run
+
+1. **The [AI topic picker](phases/02-studio.md#ai-topic-picker) finds the story.** It works locally on request. It collects viewer questions and creator ideas, then recommends a hook, the exact shot to look for and backup ideas. A daily schedule remains proposed.
+2. **Scout checks the footage.** Keep the most interesting pitch visible even if a shot is missing. Start the narrated draft with the highest-ranked idea that has the required footage. The creator reviews the script, clips and intended uses before production.
+3. **The studio makes the cut.** Combine the chosen clips, any animation, Heart narration and subtitles. Save the private export.
+4. **The [AI QA agent](phases/02-studio.md#ai-quality-assurance) watches and listens.** It flags problems with timestamps and suggests fixes. Check the corrected cut again. The creator approves the exact video and posts before scheduling.
+
+## Current progress
+
+**Private clips and creator selection verified on 28 December 2026.** All 118 offline tests passed. The four-topic replay still had two ready and two blocked topics with zero bytes transferred. The offline picker sample kept editorial rank separate from coverage. A read-only check of the completed round found all 30 creator choices available. The ratings, original report and picker file were unchanged.
+
+In temporary libraries, headless Helium at 1440 × 1000 and 390 × 844 verified selecting and correcting a rated story, attaching a synthetic silent 1080p clip, reloading, playing the narrated draft with Heart, pending rights, detaching and reopening the draft. No commercial excerpt was tested. Provider charges were $0. Next, bring editable vertical framing and captions into the private editor.
+
+| Phase | Last verified state | Next action |
+| --- | --- | --- |
+| [1 · Media sourcing](phases/01-media.md) | Working locally. Four pilot topics, three imported silent videos, two topics ready for review. Cloud package prepared, deployment unverified. | [Private imports](phases/01-media.md#private-clip-imports) work locally. Test framing with a documented high-resolution scene when available. |
+| [2 · Production studio](phases/02-studio.md) | Local editor with prefilled fan theories, Kokoro Heart narration, optional edits and combined clip rights review. On-device topic picker and blind rating round. | Creator selection from completed ratings works locally. Bring the [reviewed vertical sample](../examples/eye_trace/README.md) into the editor with editable cues. Production rendering and final approval remain open. |
+| [3 · Distribution](phases/03-distribution.md) | Planned. No connected social accounts or scheduler. | Build against a simulated approved release until Phase 2 can export a real one. |
+| [4 · Optimisation](phases/04-optimisation.md) | Planned. No live viewing data collected. | Use sample delivery records, scene timings and retention data until a post exists. |
+
+**Checked on 28 December 2026.** All 69 offline tests passed. The creator selected Kokoro Heart. Local CPU synthesis at speed 0.88 matched the opening of the full-length audition after adjusting for volume. Two fresh private pilot drafts measured 13.1 and 33.3 seconds, with audible 24 kHz mono AAC. They took about 4 and 10 seconds to build and reused the cached files on replay. The three original videos and Scout clips stay silent. Provider charges were $0. No cloud synthesis ran.
+
+Headless Helium at 1440 × 1000 and 390 × 844 verified unmuted playback, silent clip inspection and regenerated narration after editing a synthetic draft. The review workflow and existing approvals remain unchanged.
+
+**Topic picker on 28 December 2026.** All 109 offline tests passed. Live runs read public viewer questions and headlines, ranked ideas with Apple's on-device model and checked footage at $0. A full run took 41–54 seconds. The earlier 1–10 scoring gave all 12 scored test ideas the same total, so it was replaced with pairwise comparison. In a small trial that chose the stronger idea 23 of 24 times against junk, 8 of 8 between shots from the same work and 11 of 16 against weak headlines. The expected answers were chosen by the agent. A browser check covered the picker at desktop and phone widths, a complete synthetic rating round and a draft from the ready pick. The creator then rated 60 real questions from 10 past days. They would make 30 of them, including 16 of 30 picks and 14 of 30 random ideas. The 40% chance of that gap from luck means the ranking is unproven. Every day had a pick they would make, and so did 8 of 10 random sets. Treat the picker as a source of good ideas for the creator to choose from. At the time of the trial, all 30 lacked verified modern clips. The new private import can fill these gaps when matching files are available.
+
+**Vertical sample on 28 December 2026.** A separate two-film brief imported 145,610,922 bytes of silent footage and replayed offline with zero transferred bytes. The original four-topic library is unchanged. [The Second Look](../examples/eye_trace/README.md) is a private standalone render with 1,724 frames at 1080 × 1920 and 24 fps, 71.84 seconds of local Heart narration including pauses, 36 matched captions, timed arrows and rings, and an illustrated motion sequence. Decoded audio measured −17.3 LUFS and −1.8 dBTP. The [independent review](visual-qa.md) passed the revised cut. All 69 offline tests passed. Provider charges were $0. The review was performed by a separate agent for this sample. Automatic review, editable vertical scenes, creator approvals for this cut and measured retention remain open.
+
+The local pilot includes playable footage from two early films and the ISS. The acting analysis for *Interstellar* and the *Breaking Bad* idea remain blocked because the exact scenes are unavailable. The ISS video supports a separate science angle. It cannot establish what an actor did.
+
+The [pilot input](../examples/pilot.json) ships with the code. The generated `library/` directory is local and ignored. Another checkout can reproduce the pilot using [the Phase 1 instructions](phases/01-media.md) or use synthetic data for offline development. Catalog availability may change.
+
+## Run the local studio
+
+For the existing rating round, use `.venv/bin/python -m studio library/picks/report.json --open --port 0`. Choose an idea in **Stories you’d make**, describe the shot and select **Add to shortlist**. Choose **+ Add clip** for a missing shot. See [the walkthrough](../README.md#use-an-idea-you-rated).
+
+After [setup](../README.md#run-the-pilot), use an existing report from the project root.
+
+```sh
+.venv/bin/python -m studio library/report.json
+```
+
+Open the private link printed in the terminal. The server binds to 127.0.0.1 on port 8765. Use `--port 0` for an available port. Each launch generates a fresh access key. Keep the link private and use it again to open another tab. Ctrl+C stops the server. Restart to pick up a replacement report. The default `.studio/` directory retains previous episodes independently of the selected report.
+
+For a one-command launch on an available port, run `.venv/bin/python -m studio --open --port 0`. Open a saved episode or choose **Create draft**, then **Play narrated draft**. Narration needs the [one-time Heart setup](../README.md#local-voice-setup) and FFmpeg with AAC and H.264. Restart any pre-Heart server to pick up the new voice. Saved episodes regenerate their review MP4 on first playback without an edit. The source footage stays silent. Theory narration and proposed usage details are prefilled. Edits are optional. Review the terms with **Review & approve** and only confirm if the use is permitted.
+
+For a fully offline demo, install the Python requirements and the local voice first, then run these commands without downloading the pilot. The first command requires a new directory. Reuse the second command to reopen the demo.
+
+```sh
+.venv/bin/python -m studio.demo .studio/demo-library
+.venv/bin/python -m studio .studio/demo-library/report.json --data .studio/demo-drafts
+```
+
+Choose **Create draft** on the screen direction topic. Swap the first shot under **Verified clips**, write a line, save and reload. Check that scene two is unchanged. Choose **Try another line** and compare before accepting or discarding. Try editorial approval only with synthetic evidence in this demo. The links in the fixture are placeholders.
+
+## How to start another window
+
+Open the same project root. Copy the line for the work you want to start. Each prompt assumes the agent will inspect the current files and avoid duplicating finished work.
+
+**Phase 1 maintenance**
+
+> Read AGENTS.md and docs/phases/01-media.md. Verify the pilot in a separate directory. Preserve the difference between downloadable files and reference links. Report any regressions against the four sample topics.
+
+**Phase 2 quality pilot**
+
+> Read AGENTS.md, docs/CONTRACTS.md and docs/phases/02-studio.md. Use examples/eye_trace as a reference for adding editable captions, visual cues and original diagram timing to the private preview. Verify that mandatory evidence stays required. Assign a separate reviewer using docs/visual-qa.md. Keep both approvals, the existing Commons checks and private drafts intact. Leave paid services and publishing disconnected.
+
+**Phase 2 topic picker improvements**
+
+> Read AGENTS.md, docs/CONTRACTS.md and docs/phases/02-studio.md. Read the finished rating round in library/picks/evaluation.json before changing the picker, and ignore an unfinished one. Test changes with examples/topic_picker.json. Keep pairwise comparison, the invented-detail checks and editorial rank separate from Scout coverage. Preserve manual imports. Leave paid services and publishing disconnected.
+
+**Phase 2 QA after rendering**
+
+> Read AGENTS.md, docs/CONTRACTS.md, docs/visual-qa.md and docs/phases/02-studio.md. Test the AI QA agent with private synthetic exports and simulated model responses. Check the actual cut, report time-coded fixes and reject stale or incomplete results. Preserve both creator approvals.
+
+**Phase 3 independent work**
+
+> Read AGENTS.md and docs/phases/03-distribution.md. Implement the offline delivery flow using the shared release contract. Simulate three destinations and test retries without creating any live posts.
+
+**Phase 4 independent work**
+
+> Read AGENTS.md and docs/phases/04-optimisation.md. Implement the offline analytics flow. Map sample retention data to scene timings and demonstrate how missing data stays distinct from zero.
+
+## Product decisions
+
+- **Footage first.** Prefer sharp excerpts that retain the key detail on a phone. Use original animation to explain a theory or bridge a gap. Keep claims requiring a missing scene blocked.
+- **Story first.** Start with a watchable draft. Invent twists, fan theories and alternate stories freely. Use optional inspiration notes. Reserve source checks for lines presented as factual.
+- **Two approvals.** Let the creator edit individual lines, swap clips and regenerate selected scenes. Let the creator hear a local draft voice before approving the script and footage for production. Watch and approve the exact export and destination posts before scheduling.
+- **A daily target.** Aim for 30 originals and up to 90 posts in 30 days. Hold a release if required footage, rights, factual support or approval is missing. A proposed reserve of three approved cuts can cover slow days.
+- **One budget.** Aim for $0 in a typical month. Allow $5–10 per month if needed across research, narration, media, storage, transfer, compute and distribution combined. Proposed controls alert at $5 and pause new paid work if projected spend would exceed $10. Record actual charges and incomplete estimates separately.
+- **Feedback.** Compare retention within each platform. Suggest changes for future scripts and keep the creator in control of edits.
+- **Deferred.** Geographic audience targeting belongs in a later conversation. Any territory limits on source rights still apply.
+
+## How the parts fit
+
+| Producer | Output | Consumer |
+| --- | --- | --- |
+| AI topic picker in Phase 2 | Ideas in editorial order with required shots in the Phase 1 brief format | Scout |
+| Scout | Ranked report, verified originals, previews and receipts | Studio |
+| AI QA agent in Phase 2 | Findings tied to the exact private export | Studio and creator |
+| Studio | Approved release, media file, credits and scene timings | Distribution |
+| Distribution | One delivery record per platform, including the real platform post ID when known | Analytics |
+| Analytics | Results tied to a version and a proposed experiment | Next topic and script review |
+
+The [shared contracts](CONTRACTS.md) define these handoffs. Start with a local, testable workflow. The proposed cloud design uses Cloud Scheduler for daily work, a private Cloud Run web service, short Cloud Run Jobs, Firestore for state and private Cloud Storage for media. Save state and exit while waiting for an approval. Reconsider Spot only if measured costs justify interruption recovery.
+
+The [existing cloud package](../CLOUD.md) runs the Phase 1 pilot only. The [planning brief](https://chatgpt.com/space/page_dd11cf394b2c81918c2832681df4d15b) and [research notes](https://chatgpt.com/space/page_b2691ab63fc08191b612d8d80d655a51) contain background, channel examples and cost assumptions. The local guides are sufficient if those Pages are unavailable.
+
+## Parallel work and handoff
+
+Proposed ownership keeps changes from separate windows easy to combine. The Phase 1 window owns `scout/` and the current pilot. Other windows can own `studio/`, `distribution/` and `analytics/` respectively, with matching test names. The current packages are `scout/` and `studio/`. Coordinate changes to shared files, dependency lists, cloud packaging and contract fields before merging them.
+
+One integrating window should update the progress table after checking the combined result. Record the date, what passed, which services were simulated or live, and the smallest useful next task. Keep secrets, account IDs and media files out of these notes.

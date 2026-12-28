@@ -1,0 +1,38 @@
+{
+  "topics": [
+    {
+      "id": "factory",
+      "work": "Workers Leaving the Factory",
+      "title": "Where does your eye go?",
+      "needs": [
+        {
+          "kind": "scene",
+          "label": "Workers Leaving the Factory",
+          "searches": [
+            {
+              "provider": "commons",
+              "query": "File:La Sortie de l'Usine Lumière à Lyon I 1895.webm"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "train",
+      "work": "Arrival of a Train",
+      "title": "Where does your eye go?",
+      "needs": [
+        {
+          "kind": "scene",
+          "label": "Arrival of a Train",
+          "searches": [
+            {
+              "provider": "commons",
+              "query": "File:L'Arrivée d'un train en gare de La Ciotat (1897) par les frères Lumière.webm"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,314 @@
+"""Private 9:16 review cuts, with editable scene-relative cues and measured Heart audio."""
+from array import array
+import hashlib
+import json
+from pathlib import Path
+import re
+import sys
+import tempfile
+import textwrap
+
+from . import heart, importer, roughcut
+
+FPS = roughcut.FPS
+VERSION = "portrait-v1"
+DEFAULT = dict(framing="fit", pan_x=500, pan_y=500, position="bottom", captions=None, marks=[])
+INK = "0x10191e"
+
+
+def _point(n):
+    return type(n) is int and 0 <= n <= 1000
+
+
+def validate(settings, duration_ms, shot_ms):
+    """Check the complete edit before saving. All times are local to the scene."""
+    if (not isinstance(settings, dict) or settings.keys() != DEFAULT.keys()
+            or settings["framing"] not in ("fit", "fill") or settings["position"] not in ("top", "bottom")
+            or not _point(settings["pan_x"]) or not _point(settings["pan_y"])):
+        raise ValueError("Choose a framing, valid crop position and subtitle position.")
+    for name, limit, bound in (("captions", 100, duration_ms), ("marks", 12, shot_ms)):
+        cues = settings[name]
+        if name == "captions" and cues is None:
+            continue
+        if not isinstance(cues, list) or len(cues) > limit:
+            raise ValueError(f"Use up to {limit} {name} per scene.")
+        last = 0
+        for cue in cues:
+            if not isinstance(cue, dict):
+                raise ValueError("Invalid vertical cue.")
+            start, end = cue.get("start_ms"), cue.get("end_ms")
+            if (type(start) is not int or type(end) is not int
+                    or not last <= start < end <= bound or end - start < min(50, bound)):
+                raise ValueError(f"Keep {name} in order, at least 0.05 s long, within the available time.")
+            last = end
+            if name == "captions":
+                text = cue.get("text")
+                if (cue.keys() != {"start_ms", "end_ms", "text"} or not isinstance(text, str)
+                        or text.count("\n") > 1 or any(not line.strip() or len(line) > 30
+                        or not line.isprintable() for line in text.split("\n"))):
+                    raise ValueError("Use one or two nonempty subtitle lines of up to 30 characters each.")
+            elif (cue.keys() != {"start_ms", "end_ms", "kind", "x", "y", "to_x", "to_y"}
+                  or cue["kind"] not in ("ring", "arrow")
+                  or not all(_point(cue[k]) for k in ("x", "y", "to_x", "to_y"))):
+                raise ValueError("Use a ring or arrow with positions inside the canvas.")
+
+
+def _digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
+
+
+def _speech(root, scenes, folder):
+    """Cache PCM by the exact voice, settings and line. Batch misses into one model load."""
+    missing, paths = {}, []
+    for i, scene in enumerate(scenes):
+        importer.verify(root, scene["visual"])
+        if not 0 <= scene["source_in_ms"] < scene["source_out_ms"] <= scene["visual"]["duration_ms"]:
+            raise ValueError(f"Check the trim in scene {i + 1}.")
+        text = scene["narration"]
+        if not text.strip():
+            raise ValueError(f"Write a line for scene {i + 1} first.")
+        path = folder / (_digest([heart.cache_key(), text]) + ".pcm")
+        if path.is_symlink():
+            raise ValueError("Unsafe speech cache.")
+        if not path.is_file():
+            missing[path] = text
+        paths.append(path)
+    if missing:
+        with tempfile.TemporaryDirectory(dir=folder) as temp:
+            work = Path(temp)
+            heart.synthesize(list(missing.values()), work)
+            for i, path in enumerate(missing):
+                pcm, _ = roughcut._voice(work, i)
+                pcm.replace(path)
+    return paths, sum(map(len, missing.values()))
+
+
+def _phrases(text):
+    # Keep natural clauses together. Balance each caption around its middle word.
+    for sentence in re.split(r"(?<=[.!?]) +", " ".join(text.split())):
+        parts = textwrap.wrap(sentence, width=42, break_on_hyphens=False)
+        if len(parts) > 1 and len(parts[-1]) < 16:
+            pair = " ".join(parts[-2:])
+            breaks = [i for i, c in enumerate(pair) if c == " " and max(i, len(pair)-i-1) <= 42]
+            if breaks:
+                i = min(breaks, key=lambda k: abs(k*2-len(pair)) + (
+                    16 if pair[:k].split()[-1].lower() in ("for", "a", "the", "in", "to", "and", "is") else 0))
+                parts[-2:] = [pair[:i], pair[i+1:]]
+        for part in parts:
+            if len(part) <= 22:
+                yield part
+                continue
+            spaces = [i for i, c in enumerate(part) if c == " " and max(i, len(part)-i-1) <= 30]
+            if spaces:
+                i = min(spaces, key=lambda n: abs(2*n-len(part)))
+                yield part[:i] + "\n" + part[i+1:]
+            else:
+                yield "\n".join(textwrap.wrap(part, width=22))
+
+
+def _auto(line, pcm):
+    """Estimate phrase breaks near quiet 10 ms windows within this actual take."""
+    samples = array("h", pcm.read_bytes())
+    if sys.byteorder != "little":
+        samples.byteswap()
+    window = heart.RATE // 100
+    energy = [sum(map(abs, samples[i:i+window])) / window for i in range(0, len(samples), window)]
+    phrases = list(_phrases(line))
+    if len(phrases) > 100:
+        raise ValueError("Shorten the scene to fit 100 subtitle cues.")
+    length = round(len(samples)*1000/heart.RATE)
+    speech = max(length - heart.PAUSE_MS, length // 2)
+    total = sum(map(len, phrases))
+    minimum = min(480, speech // len(phrases))
+    if minimum < 50:
+        raise ValueError("Too many captions for this take.")
+    captions, start, chars = [], 0, 0
+    for i, text in enumerate(phrases):
+        chars += len(text)
+        left = len(phrases) - i - 1
+        if left:
+            ideal = round(speech * chars / total)
+            low, high = start + minimum, speech - left*minimum
+            target = min(high, max(low, ideal))
+            options = range((max(low, target-380)+9)//10, min(high, target+380)//10+1)
+            def score(k):
+                return sum(energy[max(0, k-3):k+4]) / 7 + 0.004*(k*10-target)**2
+            end = min(options, key=score)*10 if options else target
+        else:
+            end = length
+        captions.append(dict(start_ms=start, end_ms=end, text=text))
+        start = end
+    return captions
+
+
+def _clock(ms, ass=False):
+    if ass:
+        ms = ((ms+5)//10)*10
+        return f"{ms//3600000}:{ms//60000%60:02}:{ms//1000%60:02}.{ms%1000//10:02}"
+    return f"{ms//3600000:02}:{ms//60000%60:02}:{ms//1000%60:02},{ms%1000:03}"
+
+
+def plan(root, episode, folder):
+    scenes = episode["scenes"]
+    if not 1 <= len(scenes) <= 24:
+        raise ValueError("A review cut needs between 1 and 24 scenes.")
+    paths, characters = _speech(root, scenes, folder)
+    frames, rows, srt = 0, [], []
+    for scene, pcm in zip(scenes, paths):
+        shot = scene["source_out_ms"] - scene["source_in_ms"]
+        count = max((shot*FPS+999)//1000, (pcm.stat().st_size//2+roughcut.SAMPLES_PER_FRAME-1)
+                    // roughcut.SAMPLES_PER_FRAME)
+        start = round(frames*1000/FPS)
+        frames += count
+        if frames > heart.MAX_SECONDS*FPS:
+            raise ValueError("Shorten narration or trims to fit a three-minute review.")
+        end = round(frames*1000/FPS)
+        settings = scene.get("vertical", DEFAULT)
+        validate(settings, end-start, shot)
+        auto = _auto(scene["narration"], pcm)
+        cues = auto if settings["captions"] is None else settings["captions"]
+        for cue in cues:
+            a, b = _clock(start+cue["start_ms"]), _clock(start+cue["end_ms"])
+            srt.append(f"{len(srt)+1}\n{a} --> {b}\n{cue['text']}\n\n")
+        rows.append(dict(scene_id=scene["scene_id"], start_ms=start, end_ms=end, frames=count,
+                         shot_ms=shot, auto_captions=auto, captions=cues))
+    return dict(duration_ms=end, scenes=rows, srt="".join(srt)), paths, characters
+
+
+# ASS uses BGR colours. Shapes use the same canvas coordinates as the editor.
+_HEADER = """[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+ScaledBorderAndShadow: yes
+WrapStyle: 2
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Caption,Arial,78,&H00EFF8FF,&H00EFF8FF,&H0018100B,&H6018100B,-1,0,0,0,100,100,0,0,1,5,2,5,0,0,0,1
+Style: Title,Georgia,48,&H00EFF8FF,&H00EFF8FF,&H0018100B,&H0018100B,0,-1,0,0,100,100,0,0,1,0,0,5,0,0,0,1
+Style: Mark,Arial,20,&H0038CDFF,&H0038CDFF,&H0018100B,&H5018100B,0,0,0,0,100,100,0,0,1,4,2,7,0,0,0,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
+
+
+def _literal(text):
+    # Never allow text from the script or a provider to become ASS override syntax.
+    return text.translate(str.maketrans({"\\": "＼", "{": "｛", "}": "｝", "\n": r"\N"}))
+
+
+def _size(text, maximum):
+    # Reserve the right-hand strip for social player controls.
+    def width(line):
+        return sum(1 if ord(c) >= 0x2e80 or c in "WM@" else .75 if c.isupper()
+                   else .32 if c in "il .,!:;'" else .59 for c in line)
+    return min(maximum, int(855/max(1, max(map(width, text.splitlines()), default=1))))
+
+
+def _shape(mark):
+    # Coordinates measured in tenths of a percent from the top left corner.
+    a, b = round(mark["x"]*1.08), round(mark["y"]*1.92)
+    c, d = round(mark["to_x"]*1.08), round(mark["to_y"]*1.92)
+    if mark["kind"] == "ring":
+        x, y = 77, 77
+        path = ("m 0 77 b 0 34 34 0 77 0 120 0 154 34 154 77 154 120 120 154 77 154 34 154 0 120 0 77 "
+                "m 12 77 b 12 113 41 142 77 142 113 142 142 113 142 77 142 41 113 12 77 12 41 12 12 41 12 77")
+    else:
+        # Keep the shaft on the visible side of the target when near a corner.
+        right, down = min(a, c) < 154, min(b, d) < 154
+        points = [(0, 12), (12, 0), (111, 99), (109, 57), (126, 56), (132, 132), (56, 126),
+                  (57, 109), (99, 111)]
+        coords = [(132-i if right else i, 132-j if down else j) for i, j in points]
+        x, y = coords[5]
+        path = "m %s %s l " % coords[0] + " ".join(f"{i} {j}" for i, j in coords[1:])
+    fade = min(100, (mark["end_ms"]-mark["start_ms"])//4)
+    return rf"{{\move({a-x},{b-y},{c-x},{d-y})\fad({fade},{fade})\p1}}" + path
+
+
+def _overlays(episode, timeline):
+    lines = [_HEADER]
+    def add(layer, style, start, end, content):
+        lines.append(f"Dialogue: {layer},{_clock(start,True)},{_clock(end,True)},{style},,0,0,0,,{content}\n")
+
+    work = " ".join(episode["work"].split()).split(" · ")[0][:55]
+    for scene, row in zip(episode["scenes"], timeline["scenes"]):
+        settings = scene.get("vertical", DEFAULT)
+        t, end = row["start_ms"], row["end_ms"]
+        bottom = settings["position"] == "bottom"
+        if settings["framing"] == "fit" and bottom:
+            add(0, "Title", t, end, rf"{{\pos(540,208)\fs{_size(work,52)}}}" + _literal(work))
+            add(0, "Mark", t, end, r"{\pos(492,278)\bord0\shad0\p1}m 0 0 l 96 0 96 6 0 6")
+        # If the line outlasts the shot, visibly separate commentary from evidence.
+        tail = t + row["shot_ms"]
+        if end-tail > 200:
+            add(0, "Title", tail, end, r"{\pos(540,828)\fs58\fad(90,60)}Commentary")
+            add(0, "Mark", tail, end, rf"{{\pos(290,918)\bord0\shad0\fscx0\t(0,{end-tail},\fscx100)\p1}}"
+                "m 0 0 l 500 0 500 7 0 7")
+        for mark in settings["marks"]:
+            add(1, "Mark", t+mark["start_ms"], t+mark["end_ms"], _shape(mark))
+        for cue in row["captions"]:
+            text = cue["text"]
+            pos = 1490 if bottom else 190
+            add(2, "Caption", t+cue["start_ms"], t+cue["end_ms"],
+                rf"{{\pos(528,{pos})\fs{_size(text,82)}}}" + _literal(text))
+    return "".join(lines)
+
+
+def _layout(settings):
+    if settings["framing"] == "fit":
+        return ("scale='2*round(540*min(1,dar))':'2*round(540*min(1,1/dar))',"
+                f"setsar=1,pad=1080:1920:(ow-iw)/2:270+(1080-ih)/2:color={INK}")
+    x, y = settings["pan_x"], settings["pan_y"]
+    return ("crop='iw*min(1,9/16/dar)':'ih*min(1,dar*16/9)':"
+            f"(iw-ow)*{x}/1000:(ih-oh)*{y}/1000,scale=1080:1920,setsar=1")
+
+
+def render(root, episode, timeline, audio, folder):
+    """Only locally verified originals enter the filter graph. User text stays in a private file."""
+    scenes = episode["scenes"]
+    key = _digest([VERSION, episode["episode_id"], episode["work"], timeline,
+                   [[s["visual"]["sha256"], s["source_in_ms"], s.get("vertical"), pcm.name]
+                    for s, pcm in zip(scenes, audio)]])
+    output = folder / (key + ".mp4")
+    if output.is_symlink():
+        raise ValueError("Unsafe review path.")
+    if output.is_file():
+        return output
+    with tempfile.TemporaryDirectory(dir=folder) as tmp:
+        work = Path(tmp)
+        (work / "edit.ass").write_text(_overlays(episode, timeline), encoding="utf-8")
+        target = work / "cut.mp4"
+        inputs, filters, merge = [], [], []
+        for i, (s, row, pcm) in enumerate(zip(scenes, timeline["scenes"], audio)):
+            original = root / s["visual"]["private_ref"]
+            demux = {".mp4": "mov", ".ogv": "ogg", ".webm": "matroska"}[original.suffix]
+            inputs.extend(["-protocol_whitelist", "file", "-threads", "1", "-f", demux,
+                           "-ss", f"{s['source_in_ms']/1000:.3f}", "-t", f"{row['shot_ms']/1000:.3f}",
+                           "-i", str(original.absolute()), "-f", "s16le", "-ar", str(heart.RATE),
+                           "-ac", "1", "-i", str(pcm.absolute())])
+            count = row["frames"]
+            layout = _layout(s.get("vertical", DEFAULT))
+            filters += [
+                f"[{2*i}:v]fps={FPS}:start_time=0:round=up,{layout},format=yuv420p,"
+                f"tpad=stop_mode=add:color={INK}:stop={count},trim=end_frame={count},setpts=N/({FPS}*TB)[v{i}]",
+                f"[{2*i+1}:a]apad=whole_len={count*roughcut.SAMPLES_PER_FRAME},asetpts=PTS-STARTPTS[a{i}]"]
+            merge.append(f"[v{i}][a{i}]")
+        filters.append("".join(merge) + f"concat=n={len(scenes)}:v=1:a=1[base][audio];"
+                       "[base]ass=edit.ass[video]")
+        roughcut._run([*inputs, "-filter_complex_threads", "2", "-filter_complex", ";".join(filters),
+                       "-map", "[video]", "-map", "[audio]", "-map_metadata", "-1", "-c:v", "libx264",
+                       "-threads", "4", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p",
+                       "-r", str(FPS), "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", "cut.mp4"],
+                      "Vertical encode failed. Check trims and FFmpeg support for libass and H.264.",
+                      cwd=work, timeout=240)
+        check = roughcut._run(["-progress", "pipe:1", "-i", str(target), "-map", "0:v:0", "-map", "0:a:0",
+                               "-af", "volumedetect", "-f", "null", "-"],
+                              "Couldn't decode the portrait cut.", timeout=120)
+        roughcut._check_audio(check)
+        frames = re.findall(r"^frame=(\d+)", check.stdout, re.M)
+        if not frames or int(frames[-1]) != sum(r["frames"] for r in timeline["scenes"]):
+            raise ValueError("Missing vertical frames. Check the source trims.")
+        target.replace(output)
+    return output

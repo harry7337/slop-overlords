@@ -1,0 +1,62 @@
+{
+  "as_of": "2026-12-28",
+  "ideas": {
+    "topics": [
+      {
+        "id": "gus",
+        "work": "Breaking Bad · 2008–2013",
+        "title": "What does Walt notice about Gus in the lab?",
+        "needs": [{
+          "label": "Walt reacting to Gus in the lab",
+          "kind": "scene",
+          "links": [{"type": "request", "title": "Sony Pictures · Film clip and still licensing",
+                     "url": "https://www.sonypicturesstudios.com/filmclipandstilllicensing.php",
+                     "note": "Licensing route only. No request has been sent."}]
+        }]
+      },
+      {
+        "id": "movement",
+        "work": "Lumière & Le Prince · 1888–1895",
+        "title": "How early filmmakers directed your eye without a cut",
+        "needs": [
+          {"label": "Workers moving out through the factory gates", "kind": "scene", "start": 3, "end": 14,
+           "searches": [{"provider": "commons", "query": "File:La Sortie de l'Usine Lumière à Lyon (le Premier Film) (1895).webm"}]},
+          {"label": "A crossing movement in Roundhay Garden Scene", "kind": "scene", "start": 0, "end": 2,
+           "searches": [{"provider": "commons", "query": "File:Roundhay Garden Scene.ogv"}]}
+        ]
+      }
+    ]
+  },
+  "questions": [
+    {"lead_id": "q-1", "source": "question", "title": "Why does the captain fold the map twice in Harbour Lights?",
+     "tags": ["plot-explanation", "harbour-lights"], "views": 900, "date": "2026-12-27", "url": "https://example.org/questions/1",
+     "text": "In the final scene of Harbour Lights the captain folds the map twice and slides it under the lamp. Nobody mentions it again. Was that a signal?"},
+    {"lead_id": "q-2", "source": "question", "title": "What is the stage manager holding in the Glass Orchard recording?",
+     "tags": ["theatre", "glass-orchard"], "views": 300, "date": "2026-12-26", "url": "https://example.org/questions/2",
+     "text": "In the recorded stage version of Glass Orchard the stage manager walks past the piano holding a red glove. Is the glove part of the story?"},
+    {"lead_id": "q-3", "source": "question", "title": "Did the YouTube short Night Bus change its last shot?",
+     "tags": ["youtube", "night-bus"], "views": 250, "date": "2026-12-25", "url": "https://example.org/questions/3",
+     "text": "At the end of the YouTube short Night Bus the driver looks into the mirror and the back seat is empty. I remember a passenger there."},
+    {"lead_id": "q-4", "source": "question", "title": "How much did Harbour Lights cost to make?",
+     "tags": ["production", "harbour-lights"], "views": 120, "date": "2026-12-25", "url": "https://example.org/questions/4",
+     "text": "I read two different budgets for this film. Which one is right?"},
+    {"lead_id": "q-5", "source": "question", "title": "Which nude scene was cut from Velvet Room?",
+     "tags": ["velvet-room"], "views": 5000, "date": "2026-12-24", "url": "https://example.org/questions/5",
+     "text": "I heard the nude scene in Velvet Room was longer in the first release."}
+  ],
+  "headlines": [
+    {"title": "Harbour Lights returns to cinemas for its anniversary", "url": "https://example.org/news/1", "date": "2026-12-27"}
+  ],
+  "replies": {
+    "q-1": {"adult": false, "evidence": "the captain folds the map twice and slides it under the lamp", "work": "Harbour Lights",
+            "shot": "The captain folds the map twice and slides it under the lamp.", "hook": "Why does the captain fold the map twice?"},
+    "q-2": {"adult": false, "evidence": "the stage manager walks past the piano holding a red glove", "work": "Glass Orchard",
+            "shot": "The stage manager walks past the piano holding a red glove.", "hook": "Whose red glove is the stage manager holding?"},
+    "q-3": {"adult": false, "evidence": "the driver looks into the mirror and the back seat is empty", "work": "Night Bus",
+            "shot": "The driver looks into the mirror and the back seat is empty.", "hook": "Who was on the back seat of the Night Bus?"},
+    "q-4": {"adult": false, "evidence": "", "work": "Harbour Lights", "shot": "", "hook": "How much did Harbour Lights cost?"},
+    "q-5": {"adult": false, "evidence": "the nude scene in Velvet Room was longer", "work": "Velvet Room",
+            "shot": "The nude scene in Velvet Room.", "hook": "Which scene was cut from Velvet Room?"}
+  },
+  "preference": ["gus", "q-1", "q-3", "movement", "q-2"]
+}
