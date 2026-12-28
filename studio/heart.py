@@ -22,7 +22,7 @@ SETUP_ERROR = "Kokoro Heart is unavailable. Check the local voice setup in READM
 
 
 def cache_key(speed=None):
-    return ["kokoro-onnx-0.5.0-v2", FILES, VOICE, speed or SPEED, LANGUAGE, PAUSE_MS]
+    return ["kokoro-onnx-0.5.0-v3", FILES, VOICE, speed or SPEED, LANGUAGE, PAUSE_MS]
 
 
 def synthesize(lines, folder, speed=None):
@@ -61,9 +61,18 @@ def _year(match):
     return f"{_pair(n//100)} {last}"
 
 
+def _money(match):
+    article, sign, amount, scale = match.groups()
+    unit = {"$": "dollar", "£": "pound", "€": "euro"}[sign]
+    return f"{article or ''}{amount}{scale or ''} {unit}{'' if article or amount == '1' and not scale else 's'}"
+
+
 def spoken(line):
-    """Say years in pairs. Left alone, Kokoro reads 1859 as "one thousand eight hundred fifty-nine"."""
-    return re.sub(r"(?<![\w$£€.,-])(1[1-9]\d\d|20[1-9]\d)(s?)(?!\w|[.,]\d)", _year, line)
+    """Spell out what Kokoro misreads. It says 1859 as a plain number, 10,000 as "ten, zero zero zero"
+    and $5 as "dollar five"."""
+    line = re.sub(r"(?<![\w$£€.,-])(1[1-9]\d\d|20[1-9]\d)(s?)(?!\w|[.,]\d)", _year, line)
+    line = re.sub(r"(\b[Aa]n? )?([$£€])(\d+(?:[.,]\d+)*)( (?:hundred|thousand|million|billion|trillion)\b)?", _money, line)
+    return re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", line)
 
 
 def passages(line):

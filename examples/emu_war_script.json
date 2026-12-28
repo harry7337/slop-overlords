@@ -1,0 +1,934 @@
+{
+ "title": "The time Australia fought the emus",
+ "tone": "playful",
+ "scenes": [
+  {
+   "id": "hook",
+   "stamp": "1932",
+   "youtube": "In 1932, Australia sent the army to fight emus. The emus did very well.",
+   "tiktok": "In 1932, Australia sent the army to fight emus. The emus did very well.",
+   "uses": [
+    1,
+    5,
+    90,
+    98
+   ],
+   "basis": "All three sources. The army ran the operation in late 1932, and it went badly. The second sentence is a dry summary.",
+   "set": "globe",
+   "place": [
+    121,
+    -27
+   ],
+   "zoom": "region",
+   "from": [
+    100,
+    -10
+   ],
+   "cast": [
+    {
+     "who": "digger",
+     "slot": "left",
+     "size": 1.25,
+     "mood": "angry",
+     "pose": "point",
+     "then": {
+      "at": "The emus did",
+      "mood": "shock",
+      "pose": "up"
+     }
+    },
+    {
+     "who": "emu",
+     "slot": "right",
+     "size": 1.25,
+     "says": [
+      [
+       "very well",
+       "We did."
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wheat",
+   "youtube": "Twenty thousand of them have found the wheat farms. And they love it there.",
+   "tiktok": "Twenty thousand of them have found the wheat farms. And they love it there.",
+   "uses": [
+    12,
+    14,
+    15,
+    87,
+    126
+   ],
+   "basis": "All three sources give about 20,000 emus. Wikipedia says the cleared land and water made good habitat, and that they ate the crops.",
+   "set": "field",
+   "cast": [
+    {
+     "who": "emu",
+     "slot": 235,
+     "back": true,
+     "size": 1.2
+    },
+    {
+     "who": "emu",
+     "slot": 480,
+     "back": true,
+     "size": 1.2,
+     "facing": "right"
+    },
+    {
+     "who": "emu",
+     "slot": 800,
+     "back": true,
+     "size": 1.2
+    },
+    {
+     "who": "wheat",
+     "slot": 350,
+     "size": 1.2,
+     "then": {
+      "at": "love it",
+      "eaten": true
+     }
+    },
+    {
+     "who": "wheat",
+     "slot": 480,
+     "size": 1.2,
+     "then": {
+      "at": "it there",
+      "eaten": true
+     }
+    },
+    {
+     "who": "wheat",
+     "slot": 610,
+     "size": 1.2,
+     "then": {
+      "at": "And they",
+      "eaten": true
+     }
+    },
+    {
+     "who": "emu",
+     "slot": 800,
+     "size": 1.25,
+     "then": {
+      "at": "And they",
+      "munch": true
+     }
+    },
+    {
+     "who": "settler",
+     "slot": "left",
+     "size": 1.3,
+     "mood": "happy",
+     "pose": "hips",
+     "then": {
+      "at": "wheat farms",
+      "mood": "shock",
+      "pose": "up"
+     }
+    }
+   ],
+   "numbers": [
+    {
+     "label": "EMUS",
+     "count": 20000,
+     "at": 0.02,
+     "by": "found"
+    }
+   ]
+  },
+  {
+   "id": "ask",
+   "youtube": "Lots of the farmers are ex-soldiers. So they ask the government for machine guns. And the government says yes.",
+   "tiktok": "Lots of the farmers are ex-soldiers. So they ask the government for machine guns. And the minister says yes. He thinks the birds will make good target practice. And somebody brings a film camera.",
+   "uses": [
+    16,
+    17,
+    19,
+    20,
+    21,
+    88
+   ],
+   "basis": "Wikipedia and Australian Geographic. The deputation of ex-soldiers met the Minister of Defence, Sir George Pearce, who agreed. Target practice and the newsreel cameraman are from Wikipedia.",
+   "set": "room",
+   "cast": [
+    {
+     "who": "settler",
+     "slot": "left",
+     "says": [
+      [
+       "machine guns",
+       "Big ones,\nplease."
+      ]
+     ],
+     "talks": "So they ask",
+     "cuts": [
+      "youtube"
+     ]
+    },
+    {
+     "who": "settler",
+     "slot": "left",
+     "says": [
+      [
+       "machine guns",
+       "Big ones,\nplease.",
+       "says yes"
+      ]
+     ],
+     "talks": "So they ask",
+     "cuts": [
+      "tiktok"
+     ]
+    },
+    {
+     "who": "minister",
+     "slot": "right",
+     "pose": "hips",
+     "says": [
+      [
+       "says yes",
+       "Sure."
+      ]
+     ],
+     "then": {
+      "at": "says yes",
+      "mood": "happy",
+      "pose": "up"
+     },
+     "cuts": [
+      "youtube"
+     ]
+    },
+    {
+     "who": "minister",
+     "slot": "right",
+     "pose": "hips",
+     "says": [
+      [
+       "says yes",
+       "Sure.",
+       "He thinks"
+      ]
+     ],
+     "then": {
+      "at": "says yes",
+      "mood": "happy",
+      "pose": "up"
+     },
+     "cuts": [
+      "tiktok"
+     ]
+    },
+    {
+     "who": "emu",
+     "slot": "centre",
+     "size": 0.8,
+     "at": "the birds",
+     "until": "And somebody",
+     "enter": "bottom",
+     "mood": "shock",
+     "cuts": [
+      "tiktok"
+     ]
+    },
+    {
+     "who": "camera",
+     "slot": "centre",
+     "size": 1.5,
+     "at": "film camera",
+     "facing": "right",
+     "cuts": [
+      "tiktok"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sums",
+   "youtube": "In goes Major Meredith, with two soldiers, two machine guns and 10,000 bullets. For 20,000 emus. That's half a bullet each.",
+   "tiktok": "In goes Major Meredith, with two soldiers, two machine guns and 10,000 bullets. For 20,000 emus. That's half a bullet each.",
+   "uses": [
+    12,
+    23,
+    81,
+    84,
+    87
+   ],
+   "basis": "Wikipedia names the two soldiers. Wikipedia and Australian Geographic both give two Lewis guns and 10,000 rounds.",
+   "note": "10,000 bullets shared between 20,000 emus is half a bullet each.",
+   "set": "field",
+   "stamp": "NOVEMBER 1932",
+   "cast": [
+    {
+     "who": "officer",
+     "slot": 165,
+     "size": 1.35,
+     "mood": "happy",
+     "pose": "hips",
+     "then": {
+      "at": "half a bullet",
+      "mood": "shock",
+      "pose": "up"
+     }
+    },
+    {
+     "who": "digger",
+     "slot": 335,
+     "size": 1.0,
+     "at": "with two",
+     "enter": "left"
+    },
+    {
+     "who": "digger",
+     "slot": 440,
+     "size": 1.0,
+     "at": "two soldiers",
+     "enter": "left"
+    },
+    {
+     "who": "gun",
+     "slot": 350,
+     "size": 0.85,
+     "at": "two machine",
+     "sound": "thud"
+    },
+    {
+     "who": "gun",
+     "slot": 470,
+     "size": 0.85,
+     "at": "guns",
+     "sound": "thud"
+    },
+    {
+     "who": "emu",
+     "slot": "right",
+     "crowd": 9,
+     "at": "For 20,000",
+     "by": "That's half"
+    }
+   ],
+   "numbers": [
+    {
+     "label": "BULLETS",
+     "count": 10000,
+     "at": "10,000",
+     "by": "For 20,000"
+    },
+    {
+     "label": "EMUS",
+     "count": 20000,
+     "at": "For 20,000",
+     "by": "That's half"
+    }
+   ]
+  },
+  {
+   "id": "ambush",
+   "stamp": "4 NOVEMBER",
+   "youtube": "A thousand emus walk straight into an ambush. The soldiers wait. They fire. They get twelve. Then the gun jams.",
+   "tiktok": "A thousand emus walk straight into an ambush. The soldiers wait. They fire. They get twelve. Then the gun jams.",
+   "uses": [
+    30,
+    31,
+    32,
+    33,
+    93,
+    133,
+    134,
+    135,
+    136
+   ],
+   "basis": "All three sources, 4 November 1932. Wikipedia says more than 1,000 birds and 12 killed. Scientific American says maybe 10 to 12.",
+   "set": "field",
+   "cast": [
+    {
+     "who": "digger",
+     "slot": 130,
+     "size": 1.25,
+     "mood": "angry",
+     "says": [
+      [
+       "wait",
+       "Wait…",
+       "They fire"
+      ]
+     ],
+     "then": {
+      "at": "gun jams",
+      "mood": "shock",
+      "pose": "up"
+     }
+    },
+    {
+     "who": "gun",
+     "slot": 330,
+     "size": 1.05
+    },
+    {
+     "who": "emu",
+     "slot": 1100,
+     "size": 1.2,
+     "goes": {
+      "to": 640,
+      "at": 0.03,
+      "by": "The soldiers"
+     },
+     "until": "They fire"
+    },
+    {
+     "who": "emu",
+     "slot": 1260,
+     "size": 1.2,
+     "goes": {
+      "to": 830,
+      "at": 0.03,
+      "by": "The soldiers"
+     },
+     "until": "They fire"
+    },
+    {
+     "who": "emu",
+     "slot": 1180,
+     "back": true,
+     "size": 1.25,
+     "goes": {
+      "to": 740,
+      "at": 0.03,
+      "by": "The soldiers"
+     },
+     "until": "They fire"
+    },
+    {
+     "who": "emu",
+     "slot": 640,
+     "size": 1.2,
+     "at": "They fire",
+     "enter": "none",
+     "mood": "shock",
+     "goes": {
+      "to": "off_right",
+      "by": "They get"
+     }
+    },
+    {
+     "who": "emu",
+     "slot": 830,
+     "size": 1.2,
+     "at": "They fire",
+     "enter": "none",
+     "mood": "shock",
+     "goes": {
+      "to": "off_right",
+      "by": "They get"
+     }
+    },
+    {
+     "who": "emu",
+     "slot": 740,
+     "back": true,
+     "size": 1.25,
+     "at": "Then the",
+     "enter": "right",
+     "says": [
+      [
+       "gun jams",
+       "Ha."
+      ]
+     ]
+    },
+    {
+     "who": "smoke",
+     "slot": 330,
+     "up": 62,
+     "size": 1.2,
+     "at": "gun jams",
+     "enter": "none"
+    }
+   ],
+   "bang": [
+    "BANG!",
+    "They fire",
+    "They get"
+   ],
+   "numbers": [
+    {
+     "label": "EMUS",
+     "count": 1000,
+     "at": "thousand emus",
+     "by": "straight"
+    },
+    {
+     "label": "HIT",
+     "count": 12,
+     "at": "twelve",
+     "by": "Then"
+    }
+   ]
+  },
+  {
+   "id": "truck",
+   "youtube": "So they put a gun on a truck. The truck can't catch the emus. And it's too bumpy to shoot.",
+   "tiktok": "So they put a gun on a truck. The truck can't catch the emus. And it's too bumpy to shoot.",
+   "uses": [
+    37,
+    94,
+    142
+   ],
+   "basis": "All three sources. The truck couldn't gain on the birds, and Wikipedia says the ride was too rough to fire.",
+   "set": "field",
+   "cast": [
+    {
+     "who": "digger",
+     "slot": 150,
+     "up": 62,
+     "size": 0.8,
+     "mood": "angry",
+     "goes": {
+      "to": 235,
+      "at": 0.02,
+      "by": 0.98
+     },
+     "then": {
+      "at": "too bumpy",
+      "mood": "shock",
+      "pose": "up"
+     },
+     "says": [
+      [
+       "bumpy",
+       "W-w-wait"
+      ]
+     ]
+    },
+    {
+     "who": "gun",
+     "slot": 230,
+     "up": 62,
+     "size": 0.62,
+     "goes": {
+      "to": 315,
+      "at": 0.02,
+      "by": 0.98
+     }
+    },
+    {
+     "who": "truck",
+     "slot": 260,
+     "size": 1.25,
+     "goes": {
+      "to": 345,
+      "at": 0.02,
+      "by": 0.98
+     }
+    },
+    {
+     "who": "emu",
+     "slot": 560,
+     "back": true,
+     "size": 1.35,
+     "facing": "right",
+     "goes": {
+      "to": "off_right",
+      "at": 0.02,
+      "by": "And it's"
+     }
+    },
+    {
+     "who": "emu",
+     "slot": 620,
+     "size": 1.25,
+     "facing": "right",
+     "goes": {
+      "to": 870,
+      "at": 0.02,
+      "by": 0.98
+     }
+    }
+   ]
+  },
+  {
+   "id": "officers",
+   "tiktok": "Army observers notice each pack has a leader. A big one, who keeps watch while the others eat. The emus have officers.",
+   "uses": [
+    36,
+    139
+   ],
+   "basis": "Wikipedia and Scientific American both carry the 1932 observer's account of a tall, black-plumed bird keeping watch for each mob.",
+   "note": "The last sentence is Scout's joke.",
+   "set": "dusk",
+   "cast": [
+    {
+     "who": "digger",
+     "slot": "far_left",
+     "back": true,
+     "size": 1.3,
+     "then": {
+      "at": "The emus have",
+      "mood": "shock",
+      "pose": "up"
+     }
+    },
+    {
+     "who": "wheat",
+     "slot": 265,
+     "size": 1.0,
+     "eaten": true
+    },
+    {
+     "who": "wheat",
+     "slot": 430,
+     "size": 1.0,
+     "eaten": true
+    },
+    {
+     "who": "emu",
+     "slot": 375,
+     "size": 1.0,
+     "munch": true
+    },
+    {
+     "who": "emu",
+     "slot": 520,
+     "back": true,
+     "size": 1.1,
+     "munch": true
+    },
+    {
+     "who": "emu",
+     "slot": 745,
+     "size": 1.65,
+     "mood": "angry",
+     "at": "a leader",
+     "until": "The emus have",
+     "sound": "thud"
+    },
+    {
+     "who": "emu",
+     "slot": 745,
+     "size": 1.65,
+     "mood": "angry",
+     "hat": "bicorne",
+     "at": "The emus have",
+     "enter": "none",
+     "says": [
+      [
+       "officers",
+       "At ease."
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "score",
+   "youtube": "After six days, they've fired 2,500 bullets, for as few as fifty birds.",
+   "tiktok": "After six days, they've fired 2,500 bullets, for as few as fifty birds.",
+   "uses": [
+    38,
+    39,
+    96,
+    144
+   ],
+   "basis": "All three sources give 2,500 rounds. Counts of birds killed run from 50 to 200 or more, and settlers said 500, so the line says as few as.",
+   "set": "burst",
+   "stamp": "8 NOVEMBER",
+   "cast": [
+    {
+     "who": "officer",
+     "slot": "left",
+     "size": 1.6,
+     "pose": "hips",
+     "then": {
+      "at": "as few as",
+      "mood": "shock",
+      "pose": "up"
+     }
+    },
+    {
+     "who": "emu",
+     "slot": "right",
+     "size": 1.5
+    }
+   ],
+   "numbers": [
+    {
+     "label": "BULLETS FIRED",
+     "count": 2500,
+     "at": 0.05,
+     "by": "bullets"
+    },
+    {
+     "label": "LOWEST COUNT",
+     "count": 50,
+     "at": "as few as",
+     "by": "birds"
+    }
+   ]
+  },
+  {
+   "id": "report",
+   "youtube": "The major reports no casualties. Dignity not included. And they're sent home. For now.",
+   "tiktok": "The major reports no casualties. Dignity not included. And they're sent home. For now.",
+   "uses": [
+    40,
+    45,
+    57,
+    95,
+    97
+   ],
+   "basis": "Australian Geographic and Wikipedia both say there were no casualties and that the troops were recalled. Wikipedia adds the remark about dignity. They returned on 13 November.",
+   "set": "room",
+   "cast": [
+    {
+     "who": "officer",
+     "slot": "left",
+     "size": 1.45,
+     "pose": "down",
+     "says": [
+      [
+       "Dignity",
+       "Skip that bit."
+      ]
+     ],
+     "talks": 0.02,
+     "then": {
+      "at": "Dignity",
+      "mood": "shock"
+     }
+    },
+    {
+     "who": "minister",
+     "slot": "right",
+     "size": 1.45,
+     "mood": "happy",
+     "pose": "hips",
+     "then": {
+      "at": "sent home",
+      "mood": "angry",
+      "pose": "point"
+     }
+    }
+   ]
+  },
+  {
+   "id": "medal",
+   "youtube": "One politician asks if anyone gets a medal. Another says it should go to the emus. They'd “won every round so far”.",
+   "tiktok": "One politician asks if anyone gets a medal. Another says it should go to the emus. They'd “won every round so far”.",
+   "uses": [
+    98,
+    145
+   ],
+   "basis": "Australian Geographic and Scientific American. A.E. Green, a federal Labor member, gave the reply.",
+   "set": "burst",
+   "colours": [
+    "7C5CA8",
+    "8B6CB6"
+   ],
+   "cast": [
+    {
+     "who": "politician",
+     "slot": 165,
+     "size": 1.25,
+     "talks": 0.02,
+     "pose": "up"
+    },
+    {
+     "who": "senator",
+     "slot": 850,
+     "size": 1.25,
+     "talks": "Another says",
+     "then": {
+      "at": "Another says",
+      "pose": "point",
+      "mood": "happy"
+     }
+    },
+    {
+     "who": "medal",
+     "slot": "centre",
+     "size": 2.4,
+     "at": "a medal",
+     "until": "the emus"
+    },
+    {
+     "who": "emu",
+     "slot": 520,
+     "size": 1.75,
+     "hat": "bicorne",
+     "at": "the emus",
+     "enter": "bottom",
+     "sound": "thud",
+     "says": [
+      [
+       "every round",
+       "Correct."
+      ]
+     ]
+    },
+    {
+     "who": "medal",
+     "slot": 430,
+     "up": 90,
+     "size": 0.8,
+     "at": "They'd"
+    }
+   ]
+  },
+  {
+   "id": "again",
+   "tiktok": "The farmers ask again. So back goes the army. This time the major claims 986 emus, from 9,860 bullets. Exactly ten each. Very tidy.",
+   "uses": [
+    51,
+    54,
+    57,
+    59,
+    61,
+    146
+   ],
+   "basis": "Wikipedia. Farmers asked again and the minister approved a second attempt, which ran from 13 November to 10 December. The claim is the major's own, and a historian Wikipedia quotes calls the totals disputed.",
+   "note": "9,860 divided by 986 is ten. Very tidy is Scout's comment.",
+   "set": "field",
+   "stamp": "ROUND TWO",
+   "cast": [
+    {
+     "who": "settler",
+     "slot": "left",
+     "size": 1.4,
+     "until": "So back",
+     "enter": "none",
+     "mood": "angry",
+     "pose": "up",
+     "talks": 0.02
+    },
+    {
+     "who": "officer",
+     "slot": 150,
+     "size": 1.3,
+     "at": "So back",
+     "enter": "left",
+     "mood": "happy",
+     "pose": "hips",
+     "talks": "This time"
+    },
+    {
+     "who": "gun",
+     "slot": 345,
+     "size": 1.0,
+     "at": "back goes",
+     "enter": "left"
+    },
+    {
+     "who": "emu",
+     "slot": 818,
+     "size": 1.35,
+     "facing": "left",
+     "goes": {
+      "to": 850,
+      "at": "goes the",
+      "by": "This time"
+     },
+     "then": {
+      "at": "Very tidy",
+      "mood": "angry"
+     },
+     "says": [
+      [
+       "Very tidy",
+       "Hmm."
+      ]
+     ]
+    }
+   ],
+   "numbers": [
+    {
+     "label": "EMUS, HE SAYS",
+     "count": 986,
+     "at": "986",
+     "by": "from"
+    },
+    {
+     "label": "BULLETS",
+     "count": 9860,
+     "at": "9,860",
+     "by": "Exactly"
+    }
+   ],
+   "bang": [
+    "BANG!",
+    "goes the",
+    "major claims"
+   ]
+  },
+  {
+   "id": "today",
+   "tiktok": "Today there are more than 600,000 emus. And one's been on the coat of arms since 1908.",
+   "uses": [
+    102,
+    151,
+    152,
+    169,
+    171,
+    195,
+    196
+   ],
+   "basis": "Scientific American gives about 600,000 to over 700,000. Australian Geographic calls the population stable. Wikipedia's coat of arms article says the 1908 arms already had an emu.",
+   "set": "burst",
+   "stamp": "TODAY",
+   "cast": [
+    {
+     "who": "flag",
+     "flag": "australia",
+     "slot": 90,
+     "size": 1.7,
+     "until": "And one's"
+    },
+    {
+     "who": "flag",
+     "flag": "australia",
+     "slot": 760,
+     "size": 1.7,
+     "until": "And one's"
+    },
+    {
+     "who": "shield",
+     "slot": 330,
+     "size": 2.0,
+     "at": "And one's",
+     "sound": "thud"
+    },
+    {
+     "who": "emu",
+     "slot": 500,
+     "size": 1.55,
+     "hat": "crown",
+     "facing": "left",
+     "goes": {
+      "to": 690,
+      "at": "And one's",
+      "by": "been on"
+     },
+     "says": [
+      [
+       "1908",
+       "No hard\nfeelings."
+      ]
+     ]
+    }
+   ],
+   "numbers": [
+    {
+     "label": "EMUS",
+     "count": 600000,
+     "at": 0.05,
+     "by": "emus",
+     "until": "And one's"
+    }
+   ]
+  }
+ ]
+}

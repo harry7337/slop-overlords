@@ -13,6 +13,14 @@ Build a private cloud workflow for **one original movie, TV or comic history vid
 
 ## Current progress
 
+**Automatic story drafting on 28 December 2026.** A topic now becomes a sourced script, staged scenes and two cuts to approve in the studio. See [the steps](phases/02-studio.md#from-a-topic-to-an-approved-script). The script is written by Claude in a chat, not by the studio. The first story, *The time Australia fought the emus*, runs 56.6 and 87.4 seconds. Both cuts measured −15.2 LUFS, with no black frames and no still picture longer than 0.6 seconds.
+
+A separate reviewer asked for changes to both cuts, seven on facts and seven on pictures. All were made and the new frames checked here, without a second independent pass. The checks in code had passed that script, so they don't replace reading it.
+
+Kokoro read 10,000 as "ten, zero zero zero". [Heart](../studio/heart.py) now says large numbers and money properly in every draft. *The Pig War* had the same fault in "2,140 British troops" and was made again, at 56.8 and 79.2 seconds. Older cached previews rebuild on their next play.
+
+All 164 offline tests passed. A browser check at 1360 × 900 and 375 × 812 covered collecting sources, reading evidence, a line with a wrong number and place, approval, a stale version and playback of both cuts. Provider charges were $0. Still open are listening by ear, a phone check, the creator's view of the humour, and how daily scripts get written.
+
 **Fully animated episodes on 28 December 2026.** [The animator](phases/02-studio.md#fully-animated-episodes) turns one story file into a YouTube and a TikTok cut with no footage. The first story, *The Pig War*, runs 56.4 and 78.8 seconds at 1080 × 1920 and 30 fps. Both cuts measured −15.0 LUFS and rendered together in under a minute. A frame check found no black frames and no still picture longer than 0.4 seconds.
 
 A separate reviewer asked for changes to both cuts. Fixed since: a weak first second, a map joke shown on a globe too wide to see it, a static ending, empty stages, overlapping figures, a pig that jumped between scenes, subtitles too low and numbers split across subtitles. The new frames were checked here, without a second independent pass. The figures shown for the August peak come from HistoryLink only, apart from 461 Americans, which the National Park Service also gives.
@@ -42,7 +50,7 @@ In temporary libraries, headless Helium at 1440 × 1000 and 390 × 844 verified 
 | Phase | Last verified state | Next action |
 | --- | --- | --- |
 | [1 · Media sourcing](phases/01-media.md) | Working locally. Four pilot topics, three imported silent videos, two topics ready for review. Cloud package prepared, deployment unverified. | [Private imports](phases/01-media.md#private-clip-imports) work locally. Test framing with a documented high-resolution scene when available. |
-| [2 · Production studio](phases/02-studio.md) | Local editor with prefilled fan theories in three tones, Kokoro Heart narration, optional edits, vertical review cuts with animated diagrams and combined clip rights review. On-device topic picker and blind rating round. | Review one full episode in the [vertical editor](phases/02-studio.md#vertical-editor). Then build the [production render](phases/02-studio.md#third-milestone--narrate-caption-and-render) and [final approval](phases/02-studio.md#fourth-milestone--final-review-and-handoff). |
+| [2 · Production studio](phases/02-studio.md) | Local editor with prefilled fan theories in three tones, Kokoro Heart narration, optional edits, vertical review cuts with animated diagrams and combined clip rights review. Animated stories from a topic to an approved script. On-device topic picker and blind rating round. | Review one full episode in the [vertical editor](phases/02-studio.md#vertical-editor). Then build the [production render](phases/02-studio.md#third-milestone--narrate-caption-and-render) and [final approval](phases/02-studio.md#fourth-milestone--final-review-and-handoff). |
 | [3 · Distribution](phases/03-distribution.md) | Planned. No connected social accounts or scheduler. | Build against a simulated approved release until Phase 2 can export a real one. |
 | [4 · Optimisation](phases/04-optimisation.md) | Planned. No live viewing data collected. | Use sample delivery records, scene timings and retention data until a post exists. |
 

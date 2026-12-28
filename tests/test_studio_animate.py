@@ -109,11 +109,28 @@ class AnimateTests(unittest.TestCase):
         self.assertNotIn(r"{\fs900}HI", text)
         self.assertIn("0:00:01.98", text)
 
-    def test_years_are_read_in_pairs_and_amounts_are_left_alone(self):
+    def test_years_large_numbers_and_money_are_spelled_out_for_the_voice(self):
         for line, said in {"In 1859, war.": "In eighteen fifty-nine, war.", "the 1920s": "the nineteen twenties",
                            "1905 or 1900": "nineteen oh five or nineteen hundred", "in 2024.": "in twenty twenty-four.",
-                           "$1500, 1,859 and 2001": "$1500, 1,859 and 2001"}.items():
+                           "$1500, 1,859 and 2001": "1500 dollars, 1859 and 2001", "2,140 of 1,500,000.": "2140 of 1500000.",
+                           "a £2.5 million film, €1": "a 2.5 million pound film, 1 euro", "12,13": "12,13"}.items():
             self.assertEqual(heart.spoken(line), said)
+
+    def test_every_look_and_prop_draws_and_a_cue_can_start_a_move(self):
+        items = [dict(kind="figure", look=look, x=500, y=600, enter="none") for look in sorted(toon.LOOKS)]
+        items += [dict(kind=name, x=500, y=600, enter="none") for name in toon.PROPS]
+        items += [dict(kind="emu", x=500, y=600, enter="none", hat=hat) for hat in ("bicorne", "crown", "bowler")]
+        walk = dict(kind="emu", x=200, y=600, to=[800, 600], go="now", by=1, enter="none")
+        spec = dict(self.spec, scenes=[dict(id="a", lines=dict.fromkeys(animate.CUTS, "Wait for it, then now it runs."),
+                                            basis="Test.", stage=dict(kind="burst", colours=["112233", "445566"]), items=[*items, walk])])
+        animate.validate(spec)
+        scene = animate.Scene(animate.scenes_for(spec, "youtube")[0], [dict(start_ms=0, end_ms=3000, text="Wait for it, then now it runs.")], 90)
+        self.assertGreater(len(scene.draw(1)), len(items))
+        runner = scene.items[-1]
+        self.assertTrue(1 < runner["go"] < 3)
+        spec["scenes"][0]["items"] = [dict(walk, hat="fez")]
+        with self.assertRaisesRegex(ValueError, "unknown flag or hat"):
+            animate.validate(spec)
 
     def test_a_short_story_renders_with_picture_sound_and_subtitles(self):
         spec = dict(self.spec, scenes=[dict(id="a", lines=dict(youtube="Oh no. A pig."), basis="Test.",

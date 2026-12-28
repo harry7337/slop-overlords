@@ -11,6 +11,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from . import draft
 from .store import Conflict, Store
 from .excerpts import MAX_REQUEST
 
@@ -19,6 +20,8 @@ STATIC = {"/": ("index.html", "text/html"), "/studio.js": ("studio.js", "text/ja
           "/vertical.js": ("vertical.js", "text/javascript"),
           "/diagram.js": ("diagram.js", "text/javascript"),
           "/studio.css": ("studio.css", "text/css"),
+          "/stories": ("story.html", "text/html"), "/story.js": ("story.js", "text/javascript"),
+          "/story.css": ("story.css", "text/css"),
           "/rate": ("rate.html", "text/html"), "/rate.js": ("rate.js", "text/javascript"),
           "/rate.css": ("rate.css", "text/css")}
 
@@ -44,7 +47,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         self.send_header("Content-Security-Policy",
-                         "default-src 'self'; media-src blob:; base-uri 'none'; "
+                         "default-src 'self'; media-src blob:; img-src 'self' blob:; base-uri 'none'; "
                          "object-src 'none'; frame-ancestors 'none'; form-action 'none'")
         self.end_headers()
 
@@ -53,10 +56,35 @@ class Handler(BaseHTTPRequestHandler):
         self.headers_for(status, "application/json", len(body))
         self.wfile.write(body)
 
-    def video(self, path):
+    def video(self, path, mime="video/mp4"):
         with path.open("rb") as media:
-            self.headers_for(200, "video/mp4", os.fstat(media.fileno()).st_size)
+            self.headers_for(200, mime, os.fstat(media.fileno()).st_size)
             shutil.copyfileobj(media, self.wfile)
+
+    def story(self, data):
+        """One change to, or picture from, an animated story. Each names the version it was looking at."""
+        action, keys = data.pop("action", None), {"story", "version"}
+        if action == "new" and data.keys() == {"topic", "links"}:
+            if not isinstance(data["topic"], str) or not isinstance(data["links"], list) or not all(
+                    isinstance(link, str) for link in data["links"]):
+                raise ValueError("Send a topic and a list of links.")
+            return self.reply({"story": draft.new(data["topic"], data["links"])}, 201)
+        extra = {"line": {"scene_id", "cut", "text"}, "still": {"scene_id", "cut", "share"}, "cut": {"cut"},
+                 "render": set(), "approve": set()}.get(action)
+        if extra is None or data.keys() != keys | extra or not isinstance(data["version"], str):
+            raise ValueError("Unexpected or missing story fields.")
+        slug, version = data["story"], data["version"]
+        if action == "still":
+            return self.video(draft.still(slug, version, data["scene_id"], data["cut"], data["share"]), "image/png")
+        if action == "cut":
+            return self.video(draft.media(slug, version, data["cut"]))
+        if action == "line":
+            draft.reword(slug, version, data["scene_id"], data["cut"], data["text"])
+        elif action == "render":
+            draft.render(slug, version)
+        else:
+            draft.approve(slug, version, getpass.getuser())
+        return self.reply(draft.view(slug))
 
     def dispatch(self):
         if (self.headers.get("Host") != self.server.host
@@ -77,6 +105,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(store.shortlist())
             if self.path == "/api/evaluation":
                 return self.reply(store.evaluation.view())
+            if self.path == "/api/stories":
+                return self.reply(draft.listing())
+            if self.path.startswith("/api/stories/"):
+                return self.reply(draft.view(self.path[len("/api/stories/"):]))
             match = re.fullmatch(r"/api/([0-9a-f]{32})(?:/([0-9a-f]{32}))?", self.path)
             if match:
                 episode, asset = match.groups()
@@ -91,6 +123,8 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(size))
             if not isinstance(data, dict):
                 raise ValueError("Expected a JSON object.")
+            if self.path == "/api/story":
+                return self.story(data)
             if self.path == "/api/excerpt":
                 return self.reply(store.attach(data), 201)
             if self.path == "/api/detach":

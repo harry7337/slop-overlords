@@ -135,7 +135,10 @@ COSTUMES = dict(  # coat, trousers, hat
     settler=("B9793F", "46536B", "straw"), soldier=("31508F", "8FA6C9", "kepi"),
     marine=(RED, "2B3448", "shako"), admiral=(NAVY, "F2EFE6", "bicorne"),
     general=(NAVY, "8FA6C9", "plume"), emperor=("33405E", "2B3448", "spike"),
-    judge=("3A3A44", "2B2B33", "wig"))
+    judge=("3A3A44", "2B2B33", "wig"), minister=("3A3F4C", "2B2F39", "homburg"),
+    officer=("9C8653", "7F6D45", "cap"), digger=("9C8653", "7F6D45", "slouch"),
+    politician=("6B4A35", "46301F", "bowler"), senator=("2F5D50", "26443C", "hair"),
+    king=("7A2A55", "E9E4D8", "crown"), sailor=("F2EFE6", "26396B", "sailor"))
 MOODS = ("calm", "angry", "shock", "happy")
 POSES = dict(down=(12, -12), up=(150, -150), point=(12, -95), hips=(38, -38), hold=(70, -70))
 
@@ -148,6 +151,49 @@ def _jack(p, m, x, y, w, h):
     p(m, box(x, y+h*.34, w, h*.32), WHITE, None)
     p(m, box(x+w*.44, y, w*.12, h), RED, None)
     p(m, box(x, y+h*.42, w, h*.16), RED, None)
+
+
+# Flags made of simple shapes. A nation's figure wears its flag, so any country can join a story.
+FLAGS = dict(  # layout, colours
+    france=("columns", "2B3F86", WHITE, RED), italy=("columns", "3E8E57", WHITE, RED),
+    belgium=("columns", INK, GOLD, RED), ireland=("columns", "3E8E57", WHITE, "E87E2B"),
+    germany=("rows", INK, RED, GOLD), netherlands=("rows", RED, WHITE, "2B3F86"),
+    russia=("rows", WHITE, "2B3F86", RED), austria=("rows", RED, WHITE, RED), spain=("rows", RED, GOLD, RED),
+    denmark=("cross", RED, WHITE, WHITE), sweden=("cross", "2B6CA8", GOLD, GOLD), finland=("cross", WHITE, "2B3F86", "2B3F86"),
+    norway=("cross", RED, WHITE, "2B3F86"), iceland=("cross", "2B4F9E", WHITE, RED),
+    japan=("disc", WHITE, RED, RED), canada=("leaf", RED, WHITE, RED), australia=("stars", "2B3F86", WHITE, WHITE))
+
+
+def banner(p, m, name, x, y, w, h):
+    if name == "uk":
+        return _jack(p, m, x, y, w, h)
+    if name == "usa":
+        return _stripes(p, m, x, y, w, h)
+    layout, a, b, c = FLAGS[name]
+    p(m, box(x, y, w, h), a, INK, 4)
+    if layout == "columns":
+        p(m, box(x+w/3, y, w/3, h), b, None)
+        p(m, box(x+w*2/3, y, w/3, h), c, None)
+    elif layout == "rows":
+        p(m, box(x, y+h/3, w, h/3), b, None)
+        p(m, box(x, y+h*2/3, w, h/3), c, None)
+    elif layout == "cross":
+        for colour, k in ((b, .2), (c, .1)):
+            p(m, box(x+w*.36-h*k/2, y, h*k, h), colour, None)
+            p(m, box(x, y+h*.5-h*k/2, w, h*k), colour, None)
+    elif layout == "disc":
+        p(m, oval(x+w/2, y+h/2, h*.3), b, None)
+    elif layout == "leaf":
+        p(m, box(x+w*.25, y, w*.5, h), b, None)
+        half = ((0, -.38), (.07, -.24), (.14, -.27), (.12, -.08), (.22, -.18), (.24, -.1), (.35, -.12), (.3, .02),
+                (.36, .06), (.17, .2), (.19, .27), (.02, .24), (.02, .4))
+        leaf = [*half, *((-u, v) for u, v in reversed(half[1:]))]
+        p(m, poly([(x+w/2+u*h, y+h/2+v*h) for u, v in leaf]), c, None)
+    else:
+        _jack(p, m, x, y, w*.48, h*.5)
+        for u, v, r in ((.24, .76, .1), (.74, .2, .05), (.62, .45, .05), (.86, .4, .05), (.74, .8, .06)):
+            star = [(sin(pi*i/7)*r*(1 if i % 2 else .45), -cos(pi*i/7)*r*(1 if i % 2 else .45)) for i in range(14)]
+            p(m, poly([(x+w*u+a*h, y+h*v+b*h) for a, b in star]), WHITE, None)
 
 
 def _stripes(p, m, x, y, w, h):
@@ -192,6 +238,37 @@ def _hat(p, m, hat):
         p(m, box(-46, -334, 92, 78, 6), "2A2D36")
         p(m, box(-46, -278, 92, 18), RED, None)
         p(m, oval(0, -256, 78, 13), "2A2D36")
+    elif hat == "homburg":
+        p(m, "m -48 -262 b -52 -330 -22 -336 0 -322 b 22 -336 52 -330 48 -262", "2A2D36")
+        p(m, box(-48, -282, 96, 17), "6A6F7D", None)
+        p(m, "m -82 -262 b -60 -244 60 -244 82 -262 b 60 -258 -60 -258 -82 -262", "2A2D36")
+    elif hat == "bowler":
+        p(m, "m -52 -262 b -54 -340 54 -340 52 -262", "4A3324")
+        p(m, box(-52, -280, 104, 16), "2B1F17", None)
+        p(m, oval(0, -260, 80, 12), "4A3324")
+    elif hat == "hair":
+        p(m, "m -62 -222 b -72 -300 60 -306 63 -222 b 44 -262 4 -262 -30 -256 b -46 -252 -56 -240 -62 -222", "8A5A33")
+    elif hat == "cap":
+        p(m, "m -56 -252 l -68 -296 b -30 -322 30 -322 68 -296 l 56 -252", "9C8653")
+        p(m, box(-56, -270, 112, 20), "6B4526", None)
+        p(m, oval(0, -286, 12), GOLD, INK, 3)
+        p(m, "m -44 -250 b -20 -228 20 -228 44 -250", INK, INK, 3)
+    elif hat == "slouch":
+        p(m, "m -46 -262 b -48 -334 48 -334 46 -262", "B49A63")
+        p(m, box(-46, -278, 92, 16), "6B4526", None)
+        p(m, "m -92 -254 b -40 -270 30 -270 48 -262 l 62 -322 b 84 -300 76 -262 58 -248 b 10 -240 -50 -238 -92 -254", "B49A63")
+    elif hat == "crown":
+        p(m, "m -50 -250 l -60 -330 -28 -296 0 -342 28 -296 60 -330 50 -250", GOLD)
+        for x, c in ((-26, RED), (0, "3D63B8"), (26, RED)):
+            p(m, oval(x, -268, 8), c, INK, 3)
+    elif hat == "sailor":
+        p(m, "m -58 -262 b -70 -312 70 -312 58 -262", "F2EFE6")
+        p(m, box(-58, -272, 116, 22, 6), "26396B")
+    elif hat in FLAGS:  # A knitted hat in the flag's main colour.
+        a, b = FLAGS[hat][1:3]
+        p(m, oval(0, -330, 19), b)
+        p(m, "m -58 -256 b -62 -334 62 -334 58 -256", a)
+        p(m, box(-64, -270, 128, 26, 10), b)
     elif hat == "spike":
         p(m, "m -7 -312 l 0 -376 7 -312", GOLD, INK, 4)
         p(m, "m -60 -246 b -62 -330 62 -330 60 -246", "2A2D36")
@@ -204,7 +281,7 @@ def _hat(p, m, hat):
 
 def figure(p, m, t, look="settler", mood="calm", pose="down", talk=False, seed=0, still=False):
     """A peg-doll character. Eyes blink, and the mouth moves while talk is set."""
-    coat, legs, hat = COSTUMES[look]
+    coat, legs, hat = COSTUMES.get(look) or ("E9E4D8", "46536B", look)
     p(m, oval(0, 2, 82, 13), INK, None, 0, 0x90)
     for x in (-40, 8):
         p(m, box(x, -44, 32, 44, 8), legs)
@@ -232,11 +309,28 @@ def figure(p, m, t, look="settler", mood="calm", pose="down", talk=False, seed=0
     elif look == "settler":
         for x in (-28, 28):
             p(m, box(x-6, -158, 12, 126), "6B4526", None)
-    elif look == "uk":
-        _jack(p, m, -36, -128, 72, 84)
+    elif look == "uk" or look in FLAGS:
+        banner(p, m, look, -36 if look == "uk" else -44, -128, 72 if look == "uk" else 88, 84 if look == "uk" else 64)
     elif look == "usa":
         p(m, "m -22 -164 l 22 -164 14 -40 -14 -40", WHITE, None)
         p(m, "m 0 -156 l -28 -170 -28 -140 0 -154 28 -140 28 -170", RED, INK, 3)
+    elif look in ("officer", "digger"):
+        p(m, box(-61, -66, 122, 15), "6B4526", None)
+        p(m, box(-9, -68, 18, 19, 3), GOLD, INK, 3)
+        for x in (-44, 14):
+            p(m, box(x, -126, 30, 26, 4), "8A7647", INK, 3)
+        if look == "officer":
+            p(m, bar(-40, -152, 38, -66, 12), "6B4526", None)
+    elif look in ("minister", "politician", "senator"):
+        p(m, "m -24 -164 l 24 -164 0 -84", WHITE, None)
+        tie = dict(minister=RED, politician=GOLD, senator="3D63B8")[look]
+        p(m, "m -8 -160 l 8 -160 11 -104 0 -88 -11 -104", tie, INK, 3)
+    elif look == "king":
+        p(m, "m -24 -164 b -34 -120 -34 -80 -30 -32 l 30 -32 b 34 -80 34 -120 24 -164", "F2EFE6", INK, 3)
+        for x, y in ((-8, -130), (10, -98), (-10, -66)):
+            p(m, oval(x, y, 4, 7), INK, None)
+    elif look == "sailor":
+        p(m, "m -40 -164 l 40 -164 0 -104", "26396B", INK, 3)
     elif look == "judge":
         p(m, "m -14 -160 l 14 -160 20 -112 -20 -112", WHITE, INK, 3)
     if look in ("admiral", "general"):
@@ -306,6 +400,40 @@ def pig(p, m, t, mood="calm", ghost=False, munch=False, seed=0, still=False):
         p(head, oval(-6, -102, 32, 5.5), "FFF3BE", None)
 
 
+def emu(p, m, t, mood="calm", munch=False, hat=None, seed=0, still=False, run=False):
+    """Faces left, like the pig. The hat is any costume's hat."""
+    coat, dark, shin = "7A5C41", "57402D", "A48B6C"
+    p(m, oval(4, 2, 92, 12), INK, None, 0, 0x90)
+    for x, s in ((-14, 1), (30, -1)):
+        swing = 34*sin(t*17+seed)*s if run and not still else 0
+        leg = within(m, x, -108, swing)
+        p(leg, bar(0, 0, 4, 54, 17), shin)
+        p(within(leg, 4, 52, max(0, -swing)*.9), "m -8 -2 l 8 -2 7 46 18 58 -34 58 -8 44", shin)
+    p(m, "m -78 -168 b -72 -226 30 -240 84 -196 b 122 -176 134 -128 116 -92 l 98 -104 92 -78 72 -96 58 -70 36 -92 "
+         "14 -70 -6 -92 -30 -74 -44 -98 b -74 -112 -84 -140 -78 -168", coat)
+    for x, y, u in ((-20, -176, 26), (24, -190, 30), (62, -164, 30), (10, -138, 28), (52, -126, 26)):
+        p(m, bar(x, y, x+u, y+20, 7), dark, None)
+    dip = 58 + 9*abs(sin(t*9)) if munch and not still else 58 if munch else 4*sin(t*3+seed)*(not still)
+    neck = within(m, -58, -178, -dip)
+    p(neck, "m -26 6 b -36 -50 -44 -90 -40 -140 l -8 -140 b -8 -90 6 -50 30 -6", "6C7F92")
+    p(neck, "m -30 6 l -20 -28 -6 -8 6 -34 14 -4 34 -14 28 22", coat, None)
+    head = within(neck, -26, -148, dip*.35)
+    for x, turn in ((4, -14), (10, 6), (15, 26)):
+        p(within(head, x, -18, turn), "m -4 0 l 0 -26 4 0", dark, INK, 3)
+    p(head, oval(0, 0, 31, 27), "6C7F92")
+    gape = 9 if mood in ("shock", "angry") else 0
+    p(head, f"m -24 {gape/2} l -68 {10+gape} -22 {16+gape/2}", "3B3431", INK, 4)
+    p(head, "m -22 -8 b -44 -8 -64 0 -72 8 l -22 9", "4A4F5A", INK, 4)
+    shut = not still and (t+seed*1.7) % 3.1 < .12
+    p(head, oval(-6, -6, 12, 2 if shut else 14 if mood == "shock" else 12), "F3C04B", INK, 3)
+    if not shut:
+        p(head, oval(-9, -6, 5, 6), INK, None)
+    if mood == "angry":
+        p(head, bar(-24, -14, 8, -24, 8), INK, None)
+    if hat:
+        _hat(p, within(head, 4, 104, 4, .52), hat)
+
+
 # --- Props ----------------------------------------------------------------------------------
 
 def ship(p, m, t, flag="uk", seed=0, still=False, **_):
@@ -319,7 +447,7 @@ def ship(p, m, t, flag="uk", seed=0, still=False, **_):
     p(m, "m -176 -66 l 184 -66 180 -46 -166 -46", CREAM, None)
     for x in range(-140, 170, 40):
         p(m, box(x-8, -63, 16, 14), INK, None)
-    (_jack if flag == "uk" else _stripes)(p, m, 150, -190, 74, 48)
+    banner(p, m, flag, 150, -190, 74, 48)
     p(m, box(146, -196, 6, 104), WOOD, INK, 3)
     foam = 0 if still else 6*sin(t*3+seed)
     for x in (-150, -60, 30, 120):
@@ -338,12 +466,12 @@ def tent(p, m, t, flag="usa", seed=0, still=False, **_):
     p(m, "m -120 0 l 0 -150 120 0", CREAM)
     p(m, "m -32 0 l 0 -100 32 0", "B9A98A", INK, 4)
     p(m, box(-4, -262, 8, 114), WOOD, INK, 3)
-    (_jack if flag == "uk" else _stripes)(p, m, 4, -258, 92, 58)
+    banner(p, m, flag, 4, -258, 92, 58)
 
 
 def flag(p, m, t, flag="usa", **_):
     p(m, box(-5, -200, 10, 200, 4), WOOD, INK, 4)
-    (_jack if flag == "uk" else _stripes)(p, m, 5, -196, 122, 76)
+    banner(p, m, flag, 5, -196, 122, 76)
 
 
 def crop(p, m, t, eaten=False, seed=0, **_):
@@ -373,7 +501,120 @@ def glass(p, m, t, **_):
     p(m, "m -29 -54 l 29 -54 26 -4 -26 -4", "D98E2B", None)
 
 
-PROPS = dict(ship=ship, cannon=cannon, tent=tent, flag=flag, crop=crop, grave=grave, glass=glass)
+def truck(p, m, t, seed=0, still=False, run=False, **_):
+    """Faces right, with an open back for a gun or a passenger."""
+    bounce = 0 if still or not run else 7*abs(sin(t*19))
+    up = within(m, 0, -bounce)
+    p(m, oval(0, 4, 215, 15), INK, None, 0, 0x90)
+    p(up, box(-206, -112, 226, 64, 6), "7C7350")
+    for x in (-160, -106, -52):
+        p(up, box(x, -108, 7, 56), "5E573B", None)
+    p(up, "m 20 -48 l 20 -194 b 24 -204 30 -206 38 -206 l 104 -206 126 -126 196 -118 b 210 -114 212 -100 212 -48", "7C7350")
+    p(up, "m 42 -184 l 92 -184 108 -128 42 -128", "CFE6EA", INK, 4)
+    p(up, oval(205, -88, 13), GOLD, INK, 4)
+    for x in (-136, 142):
+        wheel = within(m, x, -40, t*520 if run and not still else 0)
+        p(wheel, oval(0, 0, 44), "2B2B33")
+        p(wheel, oval(0, 0, 21), "B9A98A", INK, 4)
+        p(wheel, bar(-17, 0, 17, 0, 6), INK, None)
+
+
+def gun(p, m, t, **_):
+    """A Lewis gun on its stand, pointing right."""
+    for x in (-54, 48):
+        p(m, bar(-4, -92, x, 0, 11), "4A4F5A", INK, 4)
+    top = within(m, -4, -100, -5)
+    p(top, "m -118 -6 l -70 -14 -70 14 -118 26", WOOD)
+    p(top, box(-72, -17, 84, 32, 5), "3A3F4A")
+    p(top, box(10, -15, 112, 28, 13), "5A606D")
+    p(top, box(120, -7, 26, 12), "3A3F4A", INK, 4)
+    p(top, oval(-18, -24, 44, 13), "2B2F39")
+
+
+def camera(p, m, t, still=False, **_):
+    """A hand-cranked film camera."""
+    for x in (-58, 0, 58):
+        p(m, bar(0, -128, x, 0, 10), WOOD, INK, 4)
+    p(m, box(-48, -214, 96, 90, 8), "3A3F4A")
+    for x in (-26, 28):
+        p(m, oval(x, -238, 31), "2B2F39")
+        p(m, oval(x, -238, 10), "B9A98A", INK, 3)
+    p(m, "m 48 -190 l 88 -204 88 -146 48 -160", "5A606D")
+    crank = within(m, 0, -168, 0 if still else t*400)
+    p(crank, bar(0, 0, 0, 34, 7), "B9A98A", INK, 3)
+    p(crank, oval(0, 36, 8), RED, INK, 3)
+
+
+def wheat(p, m, t, eaten=False, seed=0, still=False, **_):
+    p(m, oval(0, 2, 60, 12), "A9843D", INK, 4)
+    for i, x in enumerate((-40, -20, 0, 20, 40)):
+        stalk = within(m, x, 0, x*.22 + (0 if still else 3*sin(t*2+seed+i)))
+        if eaten:
+            p(stalk, bar(0, 0, 0, -24-5*(i % 2), 7), "C99A3C", INK, 3)
+            continue
+        p(stalk, bar(0, 0, 0, -84, 6), "C99A3C", INK, 3)
+        for y in (-84, -100, -116):
+            p(stalk, oval(-8, y, 9, 12), "EBC565", INK, 3)
+            p(stalk, oval(8, y, 9, 12), "EBC565", INK, 3)
+        p(stalk, oval(0, -130, 8, 13), "EBC565", INK, 3)
+
+
+def medal(p, m, t, **_):
+    p(m, "m -34 -170 l -4 -170 16 -84 -10 -76", RED)
+    p(m, "m 34 -170 l 4 -170 -16 -84 10 -76", "3D63B8")
+    p(m, oval(0, -46, 46), GOLD)
+    p(m, oval(0, -46, 33), "FFE08A", "C99A3C", 4)
+    p(m, poly([(sin(pi*i/5)*(24 if i % 2 == 0 else 10), -46-cos(pi*i/5)*(24 if i % 2 == 0 else 10)) for i in range(10)]), "C99A3C", None)
+
+
+def bottle(p, m, t, **_):
+    p(m, "m -34 0 l -34 -112 b -34 -138 -13 -142 -13 -166 l -13 -196 13 -196 13 -166 b 13 -142 34 -138 34 -112 l 34 0", "B5722E")
+    p(m, box(-16, -212, 32, 20, 4), INK)
+    p(m, box(-34, -92, 68, 54), CREAM, INK, 4)
+    p(m, bar(-20, -72, 20, -72, 6), "B9A98A", None)
+    p(m, bar(-20, -56, 12, -56, 6), "B9A98A", None)
+
+
+def fish(p, m, t, seed=0, still=False, **_):
+    """Faces left."""
+    tail = within(m, 72, -52, 0 if still else 14*sin(t*8+seed))
+    p(tail, "m -8 0 l 52 -40 40 0 52 40", "6F8FA3")
+    p(m, "m -106 -50 b -70 -104 30 -104 80 -52 b 30 0 -70 0 -106 -50", "8FB0C2")
+    p(m, "m -14 -88 l 24 -116 34 -80", "6F8FA3")
+    p(m, oval(-66, -60, 10), WHITE, INK, 4)
+    p(m, oval(-68, -60, 4), INK, None)
+    p(m, "m -100 -42 b -92 -36 -84 -36 -76 -40", "8FB0C2", INK, 4)
+
+
+def kettle(p, m, t, **_):
+    p(m, "m -58 -108 b -52 -186 52 -186 58 -108 l 42 -108 b 38 -164 -38 -164 -42 -108", "2B2F39")
+    p(m, "m 56 -66 l 104 -122 120 -110 72 -26", "4A4F5A")
+    p(m, "m -70 0 b -92 -60 -72 -118 0 -118 b 72 -118 92 -60 70 0", "5A606D")
+    p(m, oval(0, -120, 30, 9), "2B2F39")
+    p(m, oval(0, -134, 9), GOLD, INK, 3)
+
+
+def shield(p, m, t, **_):
+    """A coat of arms in plain shapes, not a copy of any country's."""
+    p(m, "m -78 -180 l 78 -180 78 -84 b 78 -34 34 -8 0 4 b -34 -8 -78 -34 -78 -84", CREAM, INK, 7)
+    for x, y, c in ((-66, -168, RED), (-20, -168, "3D63B8"), (26, -168, GOLD), (-66, -106, GOLD), (-20, -106, RED), (26, -106, "3D63B8")):
+        p(m, box(x, y, 40, 54, 5), c, INK, 3)
+    p(m, "m -34 -44 b -22 -28 -10 -20 0 -16 b 10 -20 22 -28 34 -44", "3E8E57", INK, 3)
+    p(m, poly([(sin(pi*i/7)*(38 if i % 2 == 0 else 19), -222-cos(pi*i/7)*(38 if i % 2 == 0 else 19)) for i in range(14)]), GOLD, INK, 4)
+
+
+def smoke(p, m, t, seed=0, still=False, **_):
+    """Puffs that rise and thin out."""
+    for i in range(4):
+        rise = (i/4 + (0 if still else t*.55)) % 1
+        r = 14+24*rise
+        p(m, oval(18*sin(i*2.1+seed)+12*rise, -20-130*rise, r), "6A6F7D", None, 0, int(40+190*rise))
+
+
+PROPS = dict(ship=ship, cannon=cannon, tent=tent, flag=flag, crop=crop, grave=grave, glass=glass, truck=truck, gun=gun,
+             camera=camera, wheat=wheat, medal=medal, bottle=bottle, fish=fish, kettle=kettle,
+             shield=shield, smoke=smoke)
+LOOKS = {*COSTUMES, *FLAGS}
 
 
 # --- Lettering ------------------------------------------------------------------------------

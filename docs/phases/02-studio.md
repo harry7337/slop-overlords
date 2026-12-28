@@ -90,12 +90,33 @@ Cuts share the 24-scene and three-minute limits. They are review files, with no 
 
 - **Story file.** Each scene has a line per cut, a `basis` saying what supports it, a stage and items. Leave a cut out of `lines` to drop the scene from it. A length outside the limits stops the render.
 - **Stages.** A turning globe, a sea chart, a field or shore, a room, or a sunburst.
-- **Items.** Nine costumed figures, a pig, ships, tents, flags, crops, speech bubbles, counters, route lines and labels. Figures blink, bob, change mood and talk.
+- **Items.** Sixteen costumed figures, a figure in the colours of 17 more countries, a pig, an emu, ships, a truck, guns, tents, flags, crops, speech bubbles, counters, route lines and labels. Figures blink, bob, change mood and talk.
 - **Timing.** An item appears on a phrase from the line, such as `"at": "two channels"`. The time comes from the measured subtitles, so it's close but not word-exact. A phrase missing from the line is an error.
-- **Sound.** Heart narration, small effects made in code, and one loudness pass towards −14 LUFS. Heart says years in pairs, such as "eighteen fifty-nine".
+- **Sound.** Heart narration, small effects made in code, and one loudness pass towards −14 LUFS. Heart says years in pairs, such as "eighteen fifty-nine", and large numbers and money in full.
 - **Map accuracy.** The world outline is hand-placed and simplified, with no borders. Local charts are invented plans marked **NOT TO SCALE**.
 
-Files go to `library/animations/<story>/` as MP4 and SRT. They carry no approval. Text uses Arial and Arial Rounded from macOS, so a cloud render needs bundled fonts. The studio can't open these stories yet, and nothing writes the story file automatically.
+Files go to `library/animations/<story>/` as MP4 and SRT. They carry no approval. Text uses Arial and Arial Rounded from macOS, so a cloud render needs bundled fonts. A story made this way from the command line stays outside the studio. Use the steps below for one the studio can open.
+
+### From a topic to an approved script
+
+Open the studio and choose **Animated stories**.
+
+1. **Collect sources.** Type a topic and add any links. Scout reads the matching Wikipedia article and up to four public pages, and keeps their text as numbered sentences in the private folder `library/stories/<story>/`. It writes `brief.md`, which holds [the writing guide](../../studio/story_guide.md) and those sentences.
+2. **Write.** Choose **Copy request** and paste it into a Claude chat for this project. The writer saves `script.json`, citing sentence numbers for every line. Nothing in the studio calls a model, so there is no charge from Scout. [The Emu War script](../../examples/emu_war_script.json) is the worked example.
+3. **Check.** `studio.draft build` refuses a number, name or quotation that isn't in the cited sentences, unless a note explains it. It lays out the scenes, measures both cuts against their limits and looks for lettering that covers a face or leaves the frame.
+4. **Review.** Each line sits beside its pictures, its sources and any points to check. Edit a line and Scout speaks it again and rechecks it. An empty line drops the scene from that cut.
+5. **Approve.** **Make review cuts** draws both videos. **Approve script and scenes** records approval of that exact version. Any edit clears it.
+
+| File | Job |
+| --- | --- |
+| [sources.py](../../studio/sources.py) | Reads pages and splits them into sentences |
+| [draft.py](../../studio/draft.py) | Checks, versions, edits and approval |
+| [shots.py](../../studio/shots.py) | Turns "emu, right, shocked" into positions, and finds crowded pictures |
+| `studio/web/story.*` | The review screen |
+
+**What the checks can't do.** They compare words and numbers, not meaning. The first script passed them and an independent reader still found seven claims that were loosely worded or out of order. Read each line against its sources before approving. Approval covers the script and scenes only. Final approval of the finished file is not built.
+
+**Why the on-device model doesn't write.** Apple's model refused every fact in one test and invented events in another. The writer can be swapped later, because everything after `script.json` stays the same.
 
 ## Suggested ownership
 
@@ -178,6 +199,8 @@ This measures the creator's taste. Audience evidence needs published videos and 
 Selections belong to the current rating round. Save a draft before starting another round to retain direct access from the editor. Saved episodes and ratings are independent. Unfinished rounds never feed this list. This step does not generate a complete script or grant an approval.
 
 ### Draft the selected story
+
+**Working for animated stories.** See [from a topic to an approved script](#from-a-topic-to-an-approved-script). The proposals below remain for stories that use footage.
 
 - Propose [Tavily Basic Search](https://docs.tavily.com/documentation/api-credits) for public research and [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/) for drafting. Start behind interfaces with fake responses and configurable usage limits. Check current allowances before connecting providers.
 - Default to imaginative theories about a show, a shot or a character. Original inventions and playful alternate stories are welcome. Public discussions can inspire an original take. Treat attribution as optional context for creative lines. Never manufacture a citation or label invention as verified canon.

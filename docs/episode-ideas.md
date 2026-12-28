@@ -38,7 +38,7 @@ Draw new figures for these. Don't copy a character's exact design, logo or poste
 | Story | The joke |
 | --- | --- |
 | The Pig War, 1859 | Warships over a pig. [Made as the first sample](../examples/pig_war.json) |
-| The Emu War, 1932 | Australia sends soldiers against birds |
+| The Emu War, 1932 | Australia sends soldiers against birds. [Drafted as the second sample](../examples/emu_war_script.json) |
 | The Whisky War, until 2022 | Canada and Denmark leave each other bottles on a tiny island |
 | The War of Jenkins' Ear, 1739 | A war named after an ear |
 | The Anglo-Zanzibar War, 1896 | Over in under an hour |

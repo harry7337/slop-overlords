@@ -183,10 +183,13 @@ async function home() {
     ${evaluation ? `<button class="saved row" id="rate"><span>Rate story ideas</span>
       <small>${evaluation.rated} of ${evaluation.total} rated</small>
       <b>${evaluation.rated < evaluation.total ? "Rate" : "See results"} →</b></button>` : ""}
+    <button class="saved row" id="stories"><span>Animated stories</span>
+      <small>Told with drawings, no footage needed</small><b>Open →</b></button>
     ${favouritesPanel(favourites, report.topics)}
     ${shortlist(report.topics, picker)}
     <footer>Scout report · ${esc(new Date(report.generated_at).toLocaleString())}</footer>
   </div>`;
+  $("#stories").onclick = () => { location.href = "/stories"; };
   if ($("#rate")) $("#rate").onclick = () => { location.href = "/rate"; };
   const choose = $("#choose");
   if (choose) {

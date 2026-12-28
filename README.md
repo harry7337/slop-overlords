@@ -24,7 +24,9 @@ The editor stores drafts, receipts and media copies in `.studio/`. Keep this dir
 
 ### Make a fully animated video
 
-Run `.venv/bin/python -m studio.animate examples/pig_war.json`. It draws and narrates a comic history story, then saves a cut under 60 seconds for YouTube and one over 60 for TikTok in `library/animations/pig_war/`. It needs the [local voice](#local-voice-setup) and FFmpeg, and no footage. Copy the example to write another story. See [how it works](docs/phases/02-studio.md#fully-animated-episodes).
+Open the studio, choose **Animated stories** and type a topic. Scout collects sources, then gives you a request to paste into a Claude chat, which writes the script. Review each line beside its sources, make both cuts and approve. See [the steps](docs/phases/02-studio.md#from-a-topic-to-an-approved-script).
+
+To render a story file by hand, run `.venv/bin/python -m studio.animate examples/pig_war.json`. It draws and narrates a comic history story, then saves a cut under 60 seconds for YouTube and one over 60 for TikTok in `library/animations/pig_war/`. It needs the [local voice](#local-voice-setup) and FFmpeg, and no footage. Copy the example to write another story. See [how it works](docs/phases/02-studio.md#fully-animated-episodes).
 
 ### Pick today's story
 

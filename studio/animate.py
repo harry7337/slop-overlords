@@ -26,8 +26,9 @@ OUT = Path(__file__).resolve().parents[1] / "library" / "animations"
 
 STAGES = dict(globe={"from", "to", "move", "cy"}, map={"land"}, field={"sea", "dusk"}, room=set(), burst={"colours"})
 ENTER = ("pop", "left", "right", "top", "bottom", "none")
-COMMON = {"kind", "x", "y", "geo", "size", "at", "until", "to", "by", "enter", "flip", "sound", "cuts"}
+COMMON = {"kind", "x", "y", "geo", "size", "at", "until", "to", "go", "by", "enter", "flip", "sound", "cuts"}
 ITEMS = dict(figure={"look", "mood", "pose", "talk", "then", "crowd"}, pig={"mood", "ghost", "munch", "then"},
+             emu={"mood", "munch", "hat", "then", "crowd"},
              bubble={"text", "tail"}, bang={"text"}, label={"text", "dark"}, paper={"text"},
              counter={"text", "from", "count", "colour"}, track={"points", "colour"},
              **{name: {"flag", "eaten", "then", "crowd"} for name in toon.PROPS})
@@ -41,7 +42,7 @@ def _plain(text):
 
 
 def _cues(item):
-    for key in ("at", "until", "by"):
+    for key in ("at", "until", "go", "by"):
         if key in item:
             yield item[key]
     if "then" in item:
@@ -86,9 +87,11 @@ def validate(spec):
             kind = item.get("kind")
             if kind not in ITEMS or not item.keys() <= ITEMS[kind] | COMMON:
                 fail(f"unknown item or setting in {kind}: {sorted(item.keys() - ITEMS.get(kind, set()) - COMMON)}.")
-            if kind == "figure" and (item.get("look") not in toon.COSTUMES or item.get("mood", "calm") not in toon.MOODS
+            if kind == "figure" and (item.get("look") not in toon.LOOKS or item.get("mood", "calm") not in toon.MOODS
                                      or item.get("pose", "down") not in toon.POSES):
                 fail("unknown look, mood or pose.")
+            if item.get("flag", "uk") not in ("uk", "usa", *toon.FLAGS) or item.get("hat") not in (None, *(c[2] for c in toon.COSTUMES.values())):
+                fail("unknown flag or hat.")
             if item.get("enter", "pop") not in ENTER or item.get("sound", "pop") not in SOUNDS:
                 fail("unknown entrance or sound.")
             if "geo" in item and stage["kind"] != "globe":
@@ -134,7 +137,8 @@ def cue_time(cue, captions, duration_ms):
     return duration_ms
 
 
-def plan(spec, cut, folder):
+def measure(spec, cut, folder):
+    """Every scene with its speech, subtitles and length in frames."""
     scenes, rows, frame = scenes_for(spec, cut), [], 0
     voices = _voices([s["line"] for s in scenes], spec["tone"], folder)
     for i, scene in enumerate(scenes):
@@ -144,7 +148,12 @@ def plan(spec, cut, folder):
         rows.append(dict(scene=scene, pcm=pcm, first=frame, frames=count,
                          captions=_auto(scene["line"], pcm, samples*1000//heart.RATE)))
         frame += count
-    length = frame*1000//FPS
+    return rows
+
+
+def plan(spec, cut, folder):
+    rows = measure(spec, cut, folder)
+    length = sum(r["frames"] for r in rows)*1000//FPS
     low, high = CUTS[cut]
     if not low <= length <= high:
         raise ValueError(f"The {cut} cut runs {length/1000:.1f} s. Keep it between {low//1000} and {high//1000} s.")
@@ -171,10 +180,11 @@ class Scene:
         for n, item in enumerate(scene["items"]):
             at = max(0, when(item.get("at", 0)) - .06)  # A hair early reads as in time.
             until = when(item["until"]) if "until" in item else None
-            by = when(item["by"]) if "by" in item else min(at+1.1, self.length)
+            go = max(at, when(item["go"])) if "go" in item else at  # Stand first, then set off.
+            by = when(item["by"]) if "by" in item else min(go+1.1, self.length)
             talk = item.get("talk")
             then = (when(item["then"]["at"]), {k: v for k, v in item["then"].items() if k != "at"}) if "then" in item else None
-            self.items.append(dict(spec=item, at=at, until=until, by=max(by, at+.2), then=then, seed=n*1.3+.4,
+            self.items.append(dict(spec=item, at=at, until=until, go=go, by=max(by, go+.2), then=then, seed=n*1.3+.4,
                                    talk=at if talk is True else when(talk) if talk else None))
 
     def view(self, t):
@@ -210,7 +220,7 @@ class Scene:
         kind, seed, base = s["kind"], item["seed"], s.get("size", 1)
         if item["then"] and t >= item["then"][0]:
             s = dict(s, **item["then"][1])
-        travel = toon.ease(now/(item["by"]-item["at"]))
+        travel = toon.ease((t-item["go"])/(item["by"]-item["go"]))
         if kind == "track":
             return toon.track(p, s["points"], travel, s.get("colour", toon.GOLD))
         if "geo" in s:
@@ -268,12 +278,12 @@ class Scene:
 
     def _body(self, p, t, s, x, y, size, seed, moving, talking):
         kind, turn, squash = s["kind"], 0, 1
-        if kind in ("figure", "pig"):
+        if kind in ("figure", "pig", "emu"):
             turn = 1.8*sin(t*2.4+seed)
             squash = 1 + .018*sin(t*4.8+seed)
             if moving:
                 y -= 20*size*abs(sin(t*13+seed))
-                turn = 5*sin(t*13+seed)
+                turn = (3 if kind == "emu" else 5)*sin(t*13+seed)
             elif talking:
                 squash = 1 + .035*sin(t*13+seed)
             if s.get("ghost"):
@@ -287,8 +297,12 @@ class Scene:
             toon.figure(p, m, t, s["look"], s.get("mood", "calm"), s.get("pose", "down"), talking, seed)
         elif kind == "pig":
             toon.pig(p, m, t, s.get("mood", "calm"), s.get("ghost", False), s.get("munch", False), seed)
+        elif kind == "emu":
+            toon.emu(p, m, t, s.get("mood", "calm"), s.get("munch", False), s.get("hat"), seed, run=moving)
         else:
             extra = {k: s[k] for k in ("flag", "eaten") if k in s}
+            if kind == "truck":
+                extra["run"] = moving
             toon.PROPS[kind](p, m, t, seed=seed, **extra)
 
 
