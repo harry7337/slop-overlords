@@ -19,7 +19,7 @@ from tests.test_studio import fields as scene_fields
 SPEECH = {}  # Line -> milliseconds of synthetic speech before Heart's closing pause.
 
 
-def fake_voice(lines, folder):
+def fake_voice(lines, folder, speed=None):
     for i, line in enumerate(lines):
         with wave.open(str(folder / f"{i}.wav"), "wb") as wav:
             wav.setparams((1, 2, heart.RATE, 0, "NONE", ""))
@@ -60,6 +60,26 @@ class CueTests(unittest.TestCase):
             spoken = "".join(c for c in text if c.isprintable() and c != " ")
             self.assertEqual(re.sub(r"\s", "", "".join(phrases)), spoken)
             self.check(captions=[dict(start_ms=i*50, end_ms=i*50+50, text=p) for i, p in enumerate(phrases)])
+
+    def test_automatic_subtitles_change_when_speech_resumes_after_each_sentence(self):
+        # Sentences take uneven times, so an even share of the take would land mid-word.
+        lengths = {"Long flash.": 1100, "Two short ones.": 700, "Nothing.": 1500, "He waits one more lap.": 900}
+        rest, noise, expected, clock = 260, Random(3), [], 0
+        samples = array("h")
+        for length in lengths.values():
+            samples.extend(noise.randint(-9000, 9000) for _ in range(24*length))
+            samples.extend([0] * 24 * rest)
+            clock += length + rest
+            expected.append(clock)
+        samples.extend([0] * 24 * (heart.PAUSE_MS - rest))
+        with tempfile.TemporaryDirectory() as tmp:
+            pcm = Path(tmp) / "take.pcm"
+            pcm.write_bytes(samples.tobytes())
+            cues = vertical._auto(" ".join(lengths), pcm, 60_000)
+        self.assertEqual([c["text"] for c in cues], list(lengths))
+        for cue, end in zip(cues[:-1], expected):
+            self.assertAlmostEqual(cue["end_ms"], end, delta=20)
+        self.assertEqual([c["start_ms"] for c in cues[1:]], [c["end_ms"] for c in cues[:-1]])
 
     def test_phrases_break_at_a_comma_instead_of_stranding_a_pronoun(self):
         self.assertEqual(list(vertical._phrases("A few seconds later, it towers over the crowd.")),

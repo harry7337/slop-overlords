@@ -10,18 +10,18 @@ Scout is a private production tool for a daily movie and TV analysis channel. Re
 | --- | --- | --- |
 | Footage sourcing | Finds, verifies and ranks usable clips for each idea | Working locally |
 | Private excerpts | Attach a documented silent clip to a missing shot, including a story chosen from completed ratings | Working locally in the studio. Tested with synthetic footage |
-| Scene editor | Drafts, narrates and edits an episode up to editorial approval | Working locally |
+| Scene editor | Drafts, narrates and edits an episode up to editorial approval, in a Storyteller, Playful or Gen Z tone | Working locally. Starter lines for new topics are templates |
 | AI topic picker | Collects viewer questions and creator ideas, keeps those with a real on-screen moment, ranks them on-device and sends them to Scout | Working locally on request. No schedule yet |
 | Topic evaluation | Blind creator ratings of Scout's picks against random ideas, to test whether it consistently finds good stories | First round rated on 28 December 2026. The ideas are good. The ranking is not proven better than random |
 | Vertical editing | Full-shot or portrait framing, editable subtitles, moving rings and arrows for each scene, rendered to a private 1080 × 1920 review cut | Working locally in the studio. Creator review of a real episode is still open |
-| Animated diagrams | Original explanatory animation in the editor, following [The Second Look](examples/eye_trace/README.md) | Planned. The sample is a standalone render |
+| Animated diagrams | Maps and timelines that explain a theory inside a vertical scene | Working locally in the studio. Richer illustration like [The Second Look](examples/eye_trace/README.md) is hand-made |
 | Production render and final approval | Exports the finished vertical cut and records approval of that exact file | Planned |
 | AI quality assurance | Watches and listens to each finished cut and reports time-coded fixes | Planned |
 | Distribution | Schedules approved posts and recovers failed deliveries | Planned |
 | Optimisation | Measures retention and cost, then suggests one change at a time | Planned |
 | Daily cloud run | Runs the workflow on a schedule | Planned. Only the Phase 1 pilot is packaged |
 
-**Vertical editing files.** `studio/vertical.py`, `studio/web/vertical.js`, the `.vertical` styles in `studio/web/studio.css` and `tests/test_studio_vertical.py`. It also uses `portrait` and the `compose` action in `studio/store.py`, and `/api/vertical` in `studio/__main__.py`.
+**Vertical editing files.** `studio/vertical.py`, `studio/diagram.py`, `studio/web/vertical.js`, `studio/web/diagram.js`, the `.vertical` styles in `studio/web/studio.css`, `tests/test_studio_vertical.py` and `tests/test_studio_diagram.py`. It also uses `portrait` and the `compose` action in `studio/store.py`, and `/api/vertical` in `studio/__main__.py`.
 
 **Topic picker files.** `studio/picker.py`, `studio/questions.py`, `studio/headlines.py`, `studio/evaluate.py`, `studio/TopicModel.swift`, `studio/web/rate.*`, `examples/topic_picker.json` and their tests. It also uses the shortlist in `studio/store.py` and `studio/web/studio.js`, and to the routes in `studio/__main__.py`. Check these for recent changes before editing them from another window. Never reveal which ideas in an unfinished `library/picks/evaluation.json` are the picker's, because that spoils the blind test. Update this section when a piece changes status.
 
@@ -44,6 +44,8 @@ Keep entries short and factual. Leave out secrets, private ideas and blind-test 
 
 | Date | Work | State | Result and next step |
 | --- | --- | --- | --- |
+| 28 Dec 2026 | Narration tone and animated diagrams | Done | Each draft has a **Tone** of Storyteller, Playful or Gen Z. New drafts start Playful. **Vertical edit → Diagram** adds a moving map or timeline, always tagged as an illustration. Automatic subtitles now follow real pauses in the speech. 146 tests, a browser check at desktop and phone widths and an independent review of two sample cuts. The review's drawing and subtitle faults were fixed and rechecked here. Starter lines for new topics are still templates. Next, the creator listens to the three tones, then the production render and final approval. |
+| 28 Dec 2026 | Sources for modern movie and TV footage | In progress | Separate session and worktree on a `footage-sources` branch. It owns new files under `scout/` and `docs/footage-sourcing.md`. It compares sources on cost, speed and risk, then prototypes finding a shot inside a full-length file. |
 | 28 Dec 2026 | Vertical editing, subtitles and animated annotations | Done | **Vertical edit** in the studio sets framing, subtitles and moving marks per scene, then renders a private MP4 and SRT. Finishing it fixed an editor lockout after changing another scene, background flashes between shots and shifted colours on low-resolution clips. 132 tests and a browser check at desktop and phone widths passed, with synthetic clips and *Arrival of a Train*. Next, the creator reviews a real episode on a phone. Diagrams are separate work. |
 | 28 Dec 2026 | Git repository | In progress | The creator pushed `main` to `Harry7337/slop-overlords`, and it matched the local commits. The repository was public when checked. Next, the creator makes it private. Confirm that before pushing again. |
 | 28 Dec 2026 | Finding clips for suggested ideas | Done | [Trial notes](docs/clip-discovery.md). Three viewing references found, none with an editable file or checked timecodes. The proposed **Find this shot** action is not built. |

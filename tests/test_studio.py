@@ -144,7 +144,7 @@ class EditorTests(unittest.TestCase):
         current = self.store.narrated(*args)
         self.assertEqual(current.read_bytes(), b"Heart")
         self.assertEqual(legacy.read_bytes(), b"legacy")
-        with patch("studio.heart.SPEED", 1.0):
+        with patch.dict("studio.story.TONES", playful=dict(name="Playful", speed=1.2)):
             self.assertNotEqual(self.store.narrated(*args), current)
         self.assertEqual(build.call_count, 3)
 

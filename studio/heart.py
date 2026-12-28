@@ -21,15 +21,15 @@ MAX_SECONDS = 180
 SETUP_ERROR = "Kokoro Heart is unavailable. Check the local voice setup in README.md."
 
 
-def cache_key():
-    return ["kokoro-onnx-0.5.0-v1", FILES, VOICE, SPEED, LANGUAGE, PAUSE_MS]
+def cache_key(speed=None):
+    return ["kokoro-onnx-0.5.0-v1", FILES, VOICE, speed or SPEED, LANGUAGE, PAUSE_MS]
 
 
-def synthesize(lines, folder):
+def synthesize(lines, folder, speed=None):
     # Send plain text on stdin. The isolated worker only writes numbered WAVs in
     # the temporary review directory and does not need access to the episode.
     try:
-        subprocess.run([str(HOME / "bin/python"), "-I", str(Path(__file__).resolve())],
+        subprocess.run([str(HOME / "bin/python"), "-I", str(Path(__file__).resolve()), str(speed or SPEED)],
                        cwd=folder, input=json.dumps(lines).encode(), capture_output=True,
                        check=True, timeout=120)
     except subprocess.TimeoutExpired as exc:
@@ -59,7 +59,7 @@ def passages(line):
     yield text
 
 
-def _render(lines):
+def _render(lines, speed):
     # These dependencies are optional for Scout, the editor and fixture tests.
     import numpy as np
     import onnxruntime
@@ -81,7 +81,7 @@ def _render(lines):
                 # Kokoro may silently truncate a very long phoneme sequence.
                 if not 0 < len(sounds) <= 500:
                     raise ValueError("Invalid phoneme count")
-                audio, rate = engine.create(sounds, VOICE, speed=SPEED, is_phonemes=True)
+                audio, rate = engine.create(sounds, VOICE, speed=speed, is_phonemes=True)
                 if rate != RATE or not audio.size or not np.isfinite(audio).all() or abs(audio).max() < 0.001:
                     raise ValueError("Invalid audio")
                 remaining -= len(audio) + pause
@@ -93,6 +93,6 @@ def _render(lines):
 
 if __name__ == "__main__":
     try:
-        _render(json.load(sys.stdin))
+        _render(json.load(sys.stdin), float(sys.argv[1]))
     except ValueError:
         sys.exit(3)

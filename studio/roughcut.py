@@ -6,7 +6,7 @@ import tempfile
 
 from scout.model import DiscoveryError
 from scout.storage import ffmpeg
-from . import heart, importer
+from . import heart, importer, story
 
 FPS = 24
 RATE = heart.RATE
@@ -44,7 +44,7 @@ def _voice(folder, index):
     return pcm, pcm.stat().st_size // 2
 
 
-def _compose(root, scenes, folder, target):
+def _compose(root, scenes, folder, target, speed):
     inputs, filters, pairs = [], [], []
     frame_count = 0
     for i, scene in enumerate(scenes):
@@ -56,7 +56,7 @@ def _compose(root, scenes, folder, target):
             raise ValueError(f"Add narration to scene {i + 1} to hear the draft.")
         importer.verify(root, visual)
 
-    heart.synthesize([s["narration"] for s in scenes], folder)
+    heart.synthesize([s["narration"] for s in scenes], folder, speed)
     for i, scene in enumerate(scenes):
         visual = scene["visual"]
         start, end = scene["source_in_ms"], scene["source_out_ms"]
@@ -104,7 +104,7 @@ def build(root: Path, episode: dict, output: Path) -> None:
         with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
             folder = Path(tmp)
             target = folder / "review.mp4"
-            _compose(root, scenes, folder, target)
+            _compose(root, scenes, folder, target, story.pace(episode))
             target.replace(output)
     except OSError as exc:
         raise ValueError("Check free space and write access for the studio preview.") from exc

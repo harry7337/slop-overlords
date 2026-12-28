@@ -179,6 +179,9 @@ dialog p {margin:16px 0}
   .library .mast {padding-top:26px}
 }
 
+label.tone {display:flex;align-items:center;gap:8px;margin:0}
+.tone select {margin:0;width:auto;padding:8px 10px}
+
 /* The preview remains in view while the cue list scrolls. */
 #verticalEdit::before {content:"";display:inline-block;width:8px;height:14px;border:1.5px solid;border-radius:2px;margin-right:8px;vertical-align:-3px}
 body:has(dialog.vertical[open]) {overflow:hidden}
@@ -226,6 +229,8 @@ dialog.vertical[open] {display:grid;grid-template-rows:auto minmax(0,1fr)}
 .v-point {align-items:end}
 .v-point button {min-width:105px;padding:9px 4px}
 .v-cue input {padding-inline:8px;font-family:var(--mono)}
+.v-cue>label,.v-cue>label+.row {margin-top:10px}
+.v-cue .check {align-self:end;padding-bottom:10px}
 .v-actions {border-top:1px solid var(--line);padding:14px 0 18px}
 #vProblem:not(:empty) {margin-bottom:8px;color:var(--red);font-weight:550}
 @media(max-width:760px) {

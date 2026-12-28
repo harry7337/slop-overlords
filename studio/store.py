@@ -237,7 +237,8 @@ class Store:
         with self.transaction(False) as db:
             report, clips, _ = self._coverage(db, topic_id)
         episode = importer.draft(report, topic_id, self.library, self.root, private=clips)
-        episode.update(episode_id=uid(), revision=1, state="draft", created_at=now())
+        episode.update(episode_id=uid(), revision=1, state="draft", created_at=now(),
+                       tone=story.suggest(episode["topic"]))
         story.prefill(episode)
         files = set()
         for scene in episode["scenes"]:
@@ -266,7 +267,8 @@ class Store:
         defaults = {v["asset_id"]: story.usage_defaults(v["source"])
                     for scene in episode["scenes"] for v in scene["alternatives"]}
         return dict(episode, approval=approval, problems=errors, pending_rights=pending,
-                    usage_defaults=defaults, draft_voice="Kokoro Heart")
+                    usage_defaults=defaults, draft_voice="Kokoro Heart", tone=story.tone(episode),
+                    tones={key: t["name"] for key, t in story.TONES.items()})
 
     def get(self, episode_id):
         with self.transaction(False) as db:
@@ -299,7 +301,7 @@ class Store:
                 importer.verify(self.root, visual)
                 tracks.append([visual["receipt"]["preview_sha256"], scene["source_in_ms"],
                                scene["source_out_ms"], scene["narration"]])
-            key = editor.digest([heart.cache_key(), episode_id, tracks])
+            key = editor.digest([heart.cache_key(story.pace(episode)), episode_id, tracks])
             folder = self.root / "reviews"
             if folder.is_symlink():
                 raise ValueError("Unsafe review folder.")
@@ -381,6 +383,13 @@ class Store:
                     if scene["usage"]:
                         scene["usage"].update(usage_decision_id=None, reviewer_id=None, allowed_destinations=[])
                 scene["vertical"] = fields
+                episode["revision"] += 1
+                self.append(db, episode)
+                approval = None
+            elif action == "tone":
+                if not isinstance(fields, dict) or fields.keys() != {"tone"}:
+                    raise ValueError("Choose one of the listed tones.")
+                story.retone(episode, fields["tone"])
                 episode["revision"] += 1
                 self.append(db, episode)
                 approval = None

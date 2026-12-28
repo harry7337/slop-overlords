@@ -5,19 +5,22 @@ function verticalSummary(v) {
   const framing = v.framing === "fill" ? `Portrait crop (${v.pan_x/10}%, ${v.pan_y/10}%)` : "Full shot";
   const captions = v.captions === null ? "Automatic subtitles" : `${v.captions.length} custom subtitles`;
   const time = c => `${seconds(c.start_ms)}–${seconds(c.end_ms)} s`;
-  return `<details><summary>Vertical · ${framing} · ${captions} · ${v.marks.length} marks</summary>
+  return `<details><summary>Vertical · ${framing} · ${captions} · ${v.marks.length} marks${v.diagram ? " · Diagram" : ""}</summary>
     <p>Subtitles at the ${esc(v.position)}</p>
     ${(v.captions || []).map(c => `<p>${time(c)} · ${esc(c.text)}</p>`).join("")}
-    ${v.marks.map(m => `<p>${time(m)} · ${esc(m.kind)} · (${m.x/10}%, ${m.y/10}%) → (${m.to_x/10}%, ${m.to_y/10}%)</p>`).join("")}</details>`;
+    ${v.marks.map(m => `<p>${time(m)} · ${esc(m.kind)} · (${m.x/10}%, ${m.y/10}%) → (${m.to_x/10}%, ${m.to_y/10}%)</p>`).join("")}
+    ${diagramSummary(v.diagram)}</details>`;
 }
 
 const HOLD_MS = 200;  // Keep in step with vertical.py.
 
 // Match the renderer's lettering so the guide shows what a subtitle would cover.
-function captionSize(text) {
-  const width = line => [...line].reduce((n,c) => n + (c.codePointAt(0) >= 0x2e80 || "WM@".includes(c) ? 1 :
+function textWidth(line) {
+  return [...line].reduce((n,c) => n + (c.codePointAt(0) >= 0x2e80 || "WM@".includes(c) ? 1 :
     c !== c.toLowerCase() ? .75 : "il .,!:;'".includes(c) ? .32 : .59), 0);
-  return Math.min(82, Math.floor(855/Math.max(1,...text.split("\n").map(width))));
+}
+function captionSize(text) {
+  return Math.min(82, Math.floor(855/Math.max(1,...text.split("\n").map(textWidth))));
 }
 
 // The scene canvas is a quick positioning aid. Only the saved cut contains the
@@ -58,6 +61,7 @@ function openVertical(ep, selected, done) {
           <button data-tab="Framing">Framing</button>
           <button data-tab="Subtitles">Subtitles</button>
           <button data-tab="Annotations">Annotations</button>
+          <button data-tab="Diagram">Diagram</button>
         </div>
         <div id="vTools"></div>
         <div class="v-actions">
@@ -158,7 +162,7 @@ function openVertical(ep, selected, done) {
   }
   function layoutStatus() {
     if (placing && !canvas.hidden)
-      status.textContent = "Tap the picture to position the " + (placing.prefix ? "end" : "start") + " of the mark.";
+      status.textContent = "Tap the picture to position the " + (placing.prefix ? "end" : "start") + " of the " + placing.noun + ".";
     else if (renderStatus) status.textContent = renderStatus;
     else status.textContent = canvas.hidden ? `Saved draft · ${seconds(timeline.duration_ms)} s with narration`
       : "Silent layout guide · Watch the saved cut to check timing and detail.";
@@ -183,13 +187,12 @@ function openVertical(ep, selected, done) {
     menu.value = String(i);
     const s = ep.scenes[i];
     timing = timeline.scenes[i];
-    fields = structuredClone(s.vertical || {framing:"fit",pan_x:500,pan_y:500,position:"bottom",captions:null,marks:[]});
+    // The timeline returns the diagram already stretched to this scene's current length.
+    fields = structuredClone({framing:"fit",pan_x:500,pan_y:500,position:"bottom",captions:null,marks:[],
+      ...s.vertical, diagram:timing.diagram});
     captions = structuredClone(timing.captions);
     scrub.max = duration();
     find("#vLength").textContent = `Shot ${seconds(timing.shot_ms)} s · Scene ${seconds(duration())} s`;
-    const short = duration() - timing.shot_ms;
-    find("#vShort").hidden = short <= HOLD_MS;
-    find("#vShort").textContent = `Footage ends ${seconds(short)} s early. A commentary card covers the remaining time.`;
     source.pause();
     source.removeAttribute("src");
     source.load();
@@ -215,6 +218,9 @@ function openVertical(ep, selected, done) {
     find("#vRevision").textContent = `Private draft · Rev ${ep.revision}` + (dirty ? " · Unsaved edits" : "");
     error.textContent = "";
     find("#vSave").disabled = find("#vUndo").disabled = !dirty;
+    const short = duration() - timing.shot_ms, d = fields.diagram;
+    find("#vShort").hidden = short <= HOLD_MS || !!d && d.start_ms <= timing.shot_ms && d.end_ms === duration();
+    find("#vShort").textContent = `Footage ends ${seconds(short)} s early. A commentary card covers the rest${d ? "." : ", or add a diagram."}`;
     if (dirty && canvas.hidden) showLayout(true);
     draw();
   }
@@ -249,7 +255,10 @@ function openVertical(ep, selected, done) {
       const y = fill ? (h-sh*scale)*fields.pan_y/1000 : 405-sh*scale/2;
       ctx.drawImage(source,x,y,sw*scale,sh*scale);
     } else ctx.fillText("Loading clip…",w/2,h*.42);
-    const active = c => c.start_ms <= current && current < c.end_ms;
+    const active = c => c && c.start_ms <= current && current < c.end_ms;
+    const mark = fields.marks.find(active);
+    if (mark) drawMark(mark);
+    if (active(fields.diagram)) drawDiagram(ctx,fields.diagram,current,duration(),fields.position === "top");
     const cap = captions.find(active);
     if (cap) {
       const lines = cap.text.split("\n").slice(0,2);
@@ -257,14 +266,17 @@ function openVertical(ep, selected, done) {
       ctx.font = `bold ${size*.87}px Arial, sans-serif`;
       ctx.lineWidth = 5;
       ctx.strokeStyle = "#101413";
+      ctx.fillStyle = "#fff8ef";
+      ctx.textAlign = "center";
       lines.forEach((t,i) => {
         const y = (fields.position === "top" ? 95 : 745) + size*.3 + (i-(lines.length-1)/2)*size;
         ctx.strokeText(t,264,y);
         ctx.fillText(t,264,y);
       });
     }
-    const m = fields.marks.find(active);
-    if (!m) return;
+  }
+  function drawMark(m) {
+    const {width:w, height:h} = canvas;
     const p = (current-m.start_ms)/(m.end_ms-m.start_ms);
     const x = w*(m.x+(m.to_x-m.x)*p)/1000, y = h*(m.y+(m.to_y-m.y)*p)/1000;
     ctx.beginPath();
@@ -341,6 +353,11 @@ function openVertical(ep, selected, done) {
     canvas.classList.remove("placing");
     layoutStatus();
     dialog.querySelectorAll("[data-tab]").forEach(b => b.setAttribute("aria-pressed",String(b.dataset.tab === tab)));
+    if (tab === "Diagram") {
+      return diagramTools(tools,fields,{line:ep.scenes[index].narration, sceneMs:duration(), shotMs:timing.shot_ms,
+        dropped:ep.scenes[index].vertical?.diagram && !timing.diagram, changed, refresh:refreshTools, place,
+        problem:text => { error.textContent = text; }, seek:ms => { pause(); showLayout(true); seek(ms); }});
+    }
     const marks = tab === "Annotations";
     const limit = marks ? timing.shot_ms : duration(), cues = marks ? fields.marks : captions;
     if (tab === "Framing") {
@@ -426,13 +443,8 @@ function openVertical(ep, selected, done) {
       });
       card.querySelectorAll("[data-point]").forEach(b => b.onclick = () => {
         const prefix = b.dataset.point;
-        showLayout(true);
-        seek(prefix ? c.end_ms-1 : c.start_ms);
-        tools.querySelectorAll("[data-point]").forEach(x=>x.setAttribute("aria-pressed","false"));
-        placing = placing?.button === b ? null : {button:b, card, c, prefix};
-        b.setAttribute("aria-pressed",String(!!placing));
-        canvas.classList.toggle("placing",!!placing);
-        layoutStatus();
+        place(b,{noun:"mark", prefix, at:prefix ? c.end_ms-1 : c.start_ms, card, item:c,
+          point:(x,y) => [Math.round(x*1000),Math.round(y*1000)]});
       });
       if (!marks) {
         const text = card.querySelector("textarea");
@@ -441,13 +453,21 @@ function openVertical(ep, selected, done) {
     });
   }
 
+  function place(button, target) {
+    showLayout(true);
+    seek(target.at);
+    tools.querySelectorAll("[data-point]").forEach(x=>x.setAttribute("aria-pressed","false"));
+    placing = placing?.button === button ? null : {button, ...target};
+    button.setAttribute("aria-pressed",String(!!placing));
+    canvas.classList.toggle("placing",!!placing);
+    layoutStatus();
+  }
   canvas.onclick = e => {
     if (!placing) return;
-    const {button,card,c,prefix} = placing;
+    const {button,card,item:c,prefix,point} = placing;
     const box = canvas.getBoundingClientRect();
     const stationary = c.x === c.to_x && c.y === c.to_y;
-    c[prefix+"x"] = Math.round((e.clientX-box.left)*1000/box.width);
-    c[prefix+"y"] = Math.round((e.clientY-box.top)*1000/box.height);
+    [c[prefix+"x"],c[prefix+"y"]] = point((e.clientX-box.left)/box.width,(e.clientY-box.top)/box.height);
     if (!prefix && stationary) { c.to_x = c.x; c.to_y = c.y; }
     card.querySelectorAll("[data-axis]").forEach(input=>input.value=c[input.dataset.axis]/10);
     button.click();

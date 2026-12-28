@@ -17,6 +17,7 @@ from .excerpts import MAX_REQUEST
 WEB = Path(__file__).with_name("web")
 STATIC = {"/": ("index.html", "text/html"), "/studio.js": ("studio.js", "text/javascript"),
           "/vertical.js": ("vertical.js", "text/javascript"),
+          "/diagram.js": ("diagram.js", "text/javascript"),
           "/studio.css": ("studio.css", "text/css"),
           "/rate": ("rate.html", "text/html"), "/rate.js": ("rate.js", "text/javascript"),
           "/rate.css": ("rate.css", "text/css")}
@@ -117,9 +118,9 @@ class Handler(BaseHTTPRequestHandler):
                 keys = {"episode_id", "revision", "approval_id", "action"}
                 if data.get("action") == "approve_with_rights":
                     keys.add("confirmed_scenes")
-                elif data.get("action") not in ("approve", "prefill"):
+                elif data.get("action") not in ("approve", "prefill", "tone"):
                     keys.add("scene_id")
-                if data.get("action") in ("save", "compose"):
+                if data.get("action") in ("save", "compose", "tone"):
                     keys.add("fields")
                 if data.keys() != keys:
                     raise ValueError("Unexpected or missing edit fields.")

@@ -2,7 +2,7 @@
 
 [Build guide](../BUILD.md) · [Shared contracts](../CONTRACTS.md) · [Phase 1 input](01-media.md) · [Phase 3 handoff](03-distribution.md)
 
-**Status — first milestone verified locally.** [Start the studio](../BUILD.md#run-the-local-studio) to edit a private episode. The [Scout viewer](../../scout/web/report.html) remains read-only. Kokoro Heart is the selected narrator. The editor produces landscape drafts and [vertical review cuts](#vertical-editor). A separate vertical sample with an original diagram passed independent review.
+**Status — first milestone verified locally.** [Start the studio](../BUILD.md#run-the-local-studio) to edit a private episode. The [Scout viewer](../../scout/web/report.html) remains read-only. Kokoro Heart is the selected narrator. The editor produces landscape drafts and [vertical review cuts](#vertical-editor). Drafts have a [narration tone](#narration-tone) and any scene can carry an [original diagram](#animated-diagrams).
 
 **Goal.** Take one supported idea from the ranked shortlist through two creator reviews. Produce a private, captioned, vertical 65–90 second video with an approved release package. The creator can replace one shot or rewrite a single line without losing the other scenes.
 
@@ -30,19 +30,50 @@ This slice runs with local files and no paid services. It supports Scout’s sil
 
 **Pass condition.** Open the saved draft in a new session. A changed line survives, the untouched scene retains its ID and source, and an unverified substitute cannot be approved. A blocked topic cannot enter production through the API either.
 
+## Narration tone
+
+**Tone** beside the episode title applies to the whole draft. [The story starters](../../studio/story.py) hold two takes per beat in each tone. Heart reads every tone.
+
+| Tone | How it sounds | Pace |
+| --- | --- | --- |
+| Storyteller | The original imaginative theory voice | 0.88 |
+| Playful | Chatty, a little silly, talks to the viewer | 1.06 |
+| Gen Z | Light internet humour, a few phrases per script | 1.15 |
+
+- New drafts start as Playful. A title or shot about grief, abuse, suicide or similar starts as Storyteller. Gen Z is only ever the creator's choice. Drafts saved before tones existed stay as Storyteller.
+- Changing the tone rewrites lines Scout supplied and reopens their clip decision. Lines the creator wrote are untouched. Custom subtitles return to automatic because the pace changes. The editor asks first.
+- **Try another line** offers the other take in the current tone.
+- The pilot shots have hand-written lines. Every other shot uses a template around its description, so scripts for new topics will repeat until [story drafting](#draft-the-selected-story) is built.
+
 ## Vertical editor
 
 **Vertical edit** opens the saved scenes in a 9:16 window. [The renderer](../../studio/vertical.py) works from the verified originals, never the landscape draft.
 
 - **Framing.** **Full shot** keeps the whole frame in a centred panel. **Portrait crop** fills the screen and pans horizontally or vertically. The crop stays fixed for the scene.
-- **Subtitles.** Automatic phrases follow quiet points in the measured narration. These are estimates, not word timings. Edit text and times, place subtitles at the top or bottom, or choose **Reset to auto**. Each has up to two lines of 30 characters.
+- **Subtitles.** Automatic phrases change where speech resumes after a rest in the measured narration. These are estimates, not word timings. Edit text and times, place subtitles at the top or bottom, or choose **Reset to auto**. Each has up to two lines of 30 characters.
 - **Annotations.** Rings and arrows move in a straight line between two points and fade in and out. Tap the picture to place each end. A scene holds up to 12, one at a time, within its footage.
+- **Diagram.** An optional [animated drawing](#animated-diagrams) covers the picture for part of the scene.
 - **Preview.** **Scene layout** is a silent positioning guide. **Saved cut** is the encoded 1080 × 1920 video with narration. Judge timing and detail there. Download the MP4 or SRT from the same window.
-- **Long narration.** The last frame holds over a gap of up to 0.2 seconds. A longer gap shows a labelled commentary card so a frozen frame is never presented as footage.
+- **Long narration.** The last frame holds over a gap of up to 0.2 seconds. A longer gap shows a labelled commentary card so a frozen frame is never presented as footage. A diagram can fill that time instead.
 - **Resets.** A new line or trim length returns that scene to automatic subtitles. A new trim or clip removes its marks. A new clip also resets the crop. The editor asks first.
 - **Approval.** Every saved edit creates a revision and needs fresh editorial approval. Changing the framing, crop or marks also reopens the clip’s rights decision.
 
 Cuts share the 24-scene and three-minute limits. They are review files, with no final approval or release record. Subtitles use Arial from macOS, so a cloud render needs a bundled font.
+
+### Animated diagrams
+
+[The diagram module](../../studio/diagram.py) draws a theory with labels and shapes. It needs no extra packages. [The editor guide](../../studio/web/diagram.js) repeats the same layout and motion in the browser.
+
+| Kind | Use it for | Contents |
+| --- | --- | --- |
+| Map | Who was where, who moved, what they could see | 1–8 people, objects or places. Each can travel in a straight line and leave a dotted trail. |
+| Timeline | A time jump, a missing moment or an order of events | 2–6 moments that appear one at a time |
+
+- **Start.** A new diagram fills the time after the footage ends, or the last 60% of the scene. A map suggests names from the middle of the narration's sentences.
+- **Honesty.** Every diagram carries an **ILLUSTRATION** tag. At least one second of the real shot stays visible, or half of a shorter shot. A diagram never counts as footage, so a missing required shot still blocks the topic.
+- **Timing.** Saved times stretch with the scene when a line, trim or tone changes. If no room is left, the footage shows instead and the editor says so. Check the sync again after any change.
+- **Layout.** Labels travel with their piece and can cross another one. Scrub through the whole path before saving.
+- **Approval.** A changed diagram needs fresh editorial approval. The clip's rights decision stays, since the footage is unchanged.
 
 ## Suggested ownership
 
@@ -60,7 +91,7 @@ Keep new work in `studio/` and `tests/test_studio*.py`. These names are proposal
 
 ## Proposed pilot · Vertical composition
 
-[The Second Look](../../examples/eye_trace/README.md) demonstrates a private vertical edit using higher-resolution Lumière transfers, local Heart narration, burned-in captions, an editable SRT and an original animated diagram. The sample uses fixed timings and positions. Framing, subtitles, rings and arrows now work for any episode in the [vertical editor](#vertical-editor). Original diagrams remain proposed. Keep the [permitted excerpt workflow](01-media.md#private-clip-imports) separate.
+[The Second Look](../../examples/eye_trace/README.md) demonstrates a private vertical edit using higher-resolution Lumière transfers, local Heart narration, burned-in captions, an editable SRT and an original animated diagram. The sample uses fixed timings and positions. Framing, subtitles, rings, arrows and [simple diagrams](#animated-diagrams) now work for any episode in the [vertical editor](#vertical-editor). Illustrated scenes like the sample’s running dog remain hand-made. Keep the [permitted excerpt workflow](01-media.md#private-clip-imports) separate.
 
 **Independent review.** Give each sample to a separate QA agent using the [visual review brief](../visual-qa.md). Have the reviewer decide which details need help and whether a clean replay, an arrow, a ring or an animated explanation works best. Recheck the encoded result after changes. The reviewer cannot grant either creator approval.
 
@@ -140,7 +171,7 @@ Selections belong to the current rating round. Save a draft before starting anot
 2. Extend the local Heart worker for production, retaining offline test fixtures. Generate connected thoughts so a visual cut does not force a new sentence or pause. Measure the audio. Cache by text, pronunciation, model version, voice, direction and settings. Check joins after a line edit.
 3. Place captions using measured phrase lengths and explicit pauses. Store an editable caption file and a timing map in integer milliseconds. Keep the timeline tied to the exported cut. Never claim word precision from phrase timings.
 4. Render the reviewed original excerpts and animations with FFmpeg at 1080 × 1920 using H.264 video, AAC narration and burned-in captions. Use a build with [subtitle support](https://ffmpeg.org/ffmpeg-filters.html#subtitles-1) and a bundled readable font. Verify crop and editing permissions. Use only audio whose use is cleared.
-5. Decode the export, check streams, frame size, duration, caption boundaries and audio sync. If the cut falls outside 65–90 seconds, flag it for revision. Never silently truncate the argument or stretch a short clip to fill a gap.
+5. Raise the narration to a normal level for the platforms. Review cuts measured −22 LUFS. Decode the export, check streams, frame size, duration, caption boundaries and audio sync. If the cut falls outside 65–90 seconds, flag it for revision. Never silently truncate the argument or stretch a short clip to fill a gap.
 6. Save the private MP4, file digest, caption file, scene timings, costs and source evidence. Failed attempts must leave the last good preview intact.
 
 **Pass condition.** Produce one playable private video. The creator can hear narration and read captions without clipping. The recorded duration matches the export. An unchanged retry reuses approved narration.

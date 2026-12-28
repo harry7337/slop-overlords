@@ -33,7 +33,8 @@ def subject(episode):
             **({"vertical": scene["vertical"]} if "vertical" in scene else {}),
         })
     return digest({"episode_id": episode["episode_id"], "revision": episode["revision"],
-                   "destinations": episode["destinations"], "scenes": scenes})
+                   "destinations": episode["destinations"], "scenes": scenes,
+                   **({"tone": episode["tone"]} if "tone" in episode else {})})
 
 
 def asset(scene, asset_id):

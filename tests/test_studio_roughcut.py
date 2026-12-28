@@ -14,7 +14,7 @@ from scout.storage import ffmpeg
 from studio import demo, heart, importer, roughcut
 
 
-def fake_voice(lines, folder):
+def fake_voice(lines, folder, speed=None):
     for i, line in enumerate(lines):
         with wave.open(str(folder / f"{i}.wav"), "wb") as wav:
             wav.setparams((1, 2, 24000, 0, "NONE", ""))

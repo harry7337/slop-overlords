@@ -510,6 +510,8 @@ function render(selected) {
       <span> / </span><span>${esc(episode.work)}</span></div>
     <div class="row mast"><h1>${esc(episode.title)}</h1>
       <div class="row">
+        <label class="tone">Tone<select id="tone" ${proposed ? "disabled" : ""}>${Object.entries(episode.tones).map(([key,name]) =>
+          `<option value="${key}" ${key === episode.tone ? "selected" : ""}>${esc(name)}</option>`).join("")}</select></label>
         <span class="badge ${approved ? 'good' : ''}">${approved ? 'Editorial approved' : 'Draft'} · Rev ${revision}</span>
         <button class="primary" id="verticalEdit" ${proposed ? "disabled" : ""}>Vertical edit</button>
       </div></div>
@@ -568,6 +570,14 @@ function render(selected) {
       render(selected);
     });
   };
+  $("#tone").onchange = e => {
+    if (scenes.some(s => s.vertical?.captions) && !confirm("Each tone is read at its own pace. Changing it resets custom subtitles in this draft. Continue?"))
+      e.target.value = episode.tone;
+    else run(() => change("tone", {tone:e.target.value}).catch(error => {
+      e.target.value = episode.tone;
+      throw error;
+    }));
+  };
   $("#withVoice").onclick = () => showSource(false);
   $("#silent").onclick = () => showSource(true);
   $("#listen").onclick = () => {
@@ -609,7 +619,7 @@ function render(selected) {
     }
     dirty = true;
     $("#save").disabled = false;
-    $("#verticalEdit").disabled = true;
+    $("#verticalEdit").disabled = $("#tone").disabled = true;
     $("#propose").disabled = true;
     if ($("#approve")) $("#approve").disabled = true;
     $("#checks").textContent = "Save changes before opening the vertical editor.";
@@ -649,11 +659,12 @@ async function change(action, fields) {
   const data = {episode_id:episode.episode_id, revision:episode.revision,
                 approval_id:episode.approval?.approval_id ?? null, action};
   if (action === "approve_with_rights") data.confirmed_scenes = episode.pending_rights;
-  else if (action !== "approve") data.scene_id = scene.scene_id;
+  else if (!["approve", "tone"].includes(action)) data.scene_id = scene.scene_id;
   episode = await api("/change", {...data, fields});
   render(episode.scenes.find(s => s.scene_id === scene.scene_id));
   toast(({approve_with_rights:"Editorial approval recorded", approve:"Editorial approval recorded", save:"Scene saved", propose:"Local suggestion ready",
-          accept:"Suggestion accepted", discard:"Suggestion discarded"})[action]);
+          accept:"Suggestion accepted", discard:"Suggestion discarded",
+          tone:episode.tones[episode.tone] + " tone saved. Lines you wrote stay as they are."})[action]);
 }
 $("dialog").onclose = e => {
   if (e.target.returnValue === "approve")

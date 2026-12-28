@@ -1,5 +1,6 @@
 """Private 9:16 review cuts, with editable scene-relative cues and measured Heart audio."""
 from array import array
+from bisect import bisect_left, bisect_right
 import hashlib
 import json
 from pathlib import Path
@@ -8,15 +9,20 @@ import sys
 import tempfile
 import textwrap
 
-from . import heart, importer, roughcut
+from . import diagram, heart, importer, roughcut, story
 
 FPS = roughcut.FPS
-VERSION = "portrait-v3"
-DEFAULT = dict(framing="fit", pan_x=500, pan_y=500, position="bottom", captions=None, marks=[])
+VERSION = "portrait-v4"
+DEFAULT = dict(framing="fit", pan_x=500, pan_y=500, position="bottom", captions=None, marks=[], diagram=None)
 INK = "0x10191e"
 HOLD_MS = 200  # Hold the last frame over a gap this short. Longer gaps get a commentary card.
 WEAK = {"a", "an", "and", "but", "for", "he", "i", "in", "is", "it", "of", "or", "she", "that", "the", "they",
         "to", "we", "with", "you"}
+
+
+def settings_for(scene):
+    """Cuts saved before an option existed keep their settings and gain its default."""
+    return dict(DEFAULT, **scene.get("vertical", {}))
 
 
 def _point(n):
@@ -54,13 +60,14 @@ def validate(settings, duration_ms, shot_ms):
                   or cue["kind"] not in ("ring", "arrow")
                   or not all(_point(cue[k]) for k in ("x", "y", "to_x", "to_y"))):
                 raise ValueError("Use a ring or arrow with positions inside the canvas.")
+    diagram.validate(settings["diagram"], duration_ms, shot_ms)
 
 
 def _digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
 
 
-def _speech(root, scenes, folder):
+def _speech(root, scenes, folder, speed):
     """Cache PCM by the exact voice, settings and line. Batch misses into one model load."""
     missing, paths = {}, []
     for i, scene in enumerate(scenes):
@@ -70,7 +77,7 @@ def _speech(root, scenes, folder):
         text = scene["narration"]
         if not text.strip():
             raise ValueError(f"Write a line for scene {i + 1} first.")
-        path = folder / (_digest([heart.cache_key(), text]) + ".pcm")
+        path = folder / (_digest([heart.cache_key(speed), text]) + ".pcm")
         if path.is_symlink():
             raise ValueError("Unsafe speech cache.")
         if not path.is_file():
@@ -79,7 +86,7 @@ def _speech(root, scenes, folder):
     if missing:
         with tempfile.TemporaryDirectory(dir=folder) as temp:
             work = Path(temp)
-            heart.synthesize(list(missing.values()), work)
+            heart.synthesize(list(missing.values()), work, speed)
             for i, path in enumerate(missing):
                 pcm, _ = roughcut._voice(work, i)
                 pcm.replace(path)
@@ -115,8 +122,59 @@ def _phrases(text):
                     yield "\n".join(lines[i:i+2])
 
 
+def _rests(energy):
+    """Quiet runs of 30 ms or more, as the time speech resumes and the length of the rest."""
+    loud = sorted(energy)[len(energy)*9//10]
+    rests, run = {}, 0
+    for i, level in enumerate(energy):
+        if level < 0.05*loud:
+            run += 1
+            continue
+        if run >= 3:
+            rests[i*10] = run*10
+        run = 0
+    return rests
+
+
+def _align(phrases, rests, speech, minimum):
+    """Choose where each phrase ends, preferring a real rest over an even share of the time.
+
+    Each phrase is scored on its own length, so one slow sentence can't push the rest out of step.
+    """
+    weights = [len(p) + (6 if p[-1] in ".?!" else 3 if p[-1] in ",;:" else 0) for p in phrases]
+    pace, reach = speech / sum(weights), min(8000, max(3000, speech // 8))
+    # The even grid covers speech without a usable rest.
+    times = sorted({*rests, *range(100, speech, 100)})
+    best, ideal = {0: (0, None)}, 0
+    for i, weight in enumerate(weights[:-1]):
+        ideal += weight*pace
+        share, found = weight*pace, {}
+        wanted = 200 if phrases[i][-1] in ".?!" else 80 if phrases[i][-1] in ",;:" else 40
+        latest = speech - minimum*(len(phrases)-i-1)
+        starts = sorted(best)
+        for t in times[bisect_left(times, ideal-reach):bisect_right(times, min(latest, ideal+reach))]:
+            missed = 1 - min(rests.get(t, 0), wanted)/wanted
+            near = starts[bisect_left(starts, t-2*share-1200):bisect_right(starts, t-minimum)]
+            costs = [(best[start][0] + ((t-start-share)/(share+250))**2, start) for start in near]
+            if costs:
+                cost, start = min(costs)
+                found[t] = (cost + missed*(1 if wanted == 200 else .5), (start, best[start][1]))
+        best = found
+    if not best:
+        return None
+    def total(t):
+        share = weights[-1]*pace
+        return best[t][0] + ((speech-t-share)/(share+250))**2
+    end = min(best, key=total)
+    chain, node = [end], best[end][1]
+    while node and node[1] is not None:
+        chain.append(node[0])
+        node = node[1]
+    return chain[::-1]
+
+
 def _auto(line, pcm, limit):
-    """Estimate phrase breaks near quiet 10 ms windows within this actual take."""
+    """Estimate when each phrase ends from the rests in this actual take."""
     samples = array("h", pcm.read_bytes())
     if sys.byteorder != "little":
         samples.byteswap()
@@ -127,27 +185,14 @@ def _auto(line, pcm, limit):
         raise ValueError("Shorten the scene to fit 100 subtitle cues.")
     length = round(len(samples)*1000/heart.RATE)
     speech = max(length - heart.PAUSE_MS, length // 2)
-    total = sum(map(len, phrases))
     minimum = min(480, speech // len(phrases))
     if minimum < 50:
         raise ValueError("Too many captions for this take.")
-    captions, start, chars = [], 0, 0
-    for i, text in enumerate(phrases):
-        chars += len(text)
-        left = len(phrases) - i - 1
-        if left:
-            ideal = round(speech * chars / total)
-            low, high = start + minimum, speech - left*minimum
-            target = min(high, max(low, ideal))
-            options = range((max(low, target-380)+9)//10, min(high, target+380)//10+1)
-            def score(k):
-                return sum(energy[max(0, k-3):k+4]) / 7 + 0.004*(k*10-target)**2
-            end = min(options, key=score)*10 if options else target
-        else:
-            end = min(length, limit)
-        captions.append(dict(start_ms=start, end_ms=end, text=text))
-        start = end
-    return captions
+    ends = _align(phrases, _rests(energy), speech, minimum) if len(phrases) > 1 else []
+    if ends is None:  # Too little time to choose. Share it out evenly.
+        ends = [speech*(i+1)//len(phrases) for i in range(len(phrases)-1)]
+    ends.append(min(length, limit))
+    return [dict(start_ms=start, end_ms=end, text=text) for start, end, text in zip([0, *ends], ends, phrases)]
 
 
 def _clock(ms, ass=False):
@@ -161,7 +206,7 @@ def plan(root, episode, folder):
     scenes = episode["scenes"]
     if not 1 <= len(scenes) <= 24:
         raise ValueError("A review cut needs between 1 and 24 scenes.")
-    paths, characters = _speech(root, scenes, folder)
+    paths, characters = _speech(root, scenes, folder, story.pace(episode))
     frames, rows, srt = 0, [], []
     for scene, pcm in zip(scenes, paths):
         shot = scene["source_out_ms"] - scene["source_in_ms"]
@@ -175,7 +220,8 @@ def plan(root, episode, folder):
         # Rounding start and end on the episode clock can move their gap by 1 ms when an
         # earlier scene changes. Cues use the scene's own length so saved ones stay valid.
         duration = count*1000//FPS
-        settings = scene.get("vertical", DEFAULT)
+        settings = settings_for(scene)
+        settings["diagram"] = diagram.fit(settings["diagram"], duration, shot)
         validate(settings, duration, shot)
         auto = _auto(scene["narration"], pcm, duration)
         cues = auto if settings["captions"] is None else settings["captions"]
@@ -183,7 +229,7 @@ def plan(root, episode, folder):
             a, b = _clock(start+cue["start_ms"]), _clock(start+cue["end_ms"])
             srt.append(f"{len(srt)+1}\n{a} --> {b}\n{cue['text']}\n\n")
         rows.append(dict(scene_id=scene["scene_id"], start_ms=start, end_ms=end, duration_ms=duration, frames=count,
-                         shot_ms=shot, auto_captions=auto, captions=cues))
+                         shot_ms=shot, auto_captions=auto, captions=cues, diagram=settings["diagram"]))
     return dict(duration_ms=end, scenes=rows, srt="".join(srt)), paths, characters
 
 
@@ -211,12 +257,15 @@ def _literal(text):
     return text.translate(str.maketrans({"\\": "＼", "{": "｛", "}": "｝", "\n": r"\N"}))
 
 
+def _width(line):
+    """Approximate Arial line width in ems."""
+    return sum(1 if ord(c) >= 0x2e80 or c in "WM@" else .75 if c.isupper()
+               else .32 if c in "il .,!:;'" else .59 for c in line)
+
+
 def _size(text, maximum):
     # Reserve the right-hand strip for social player controls.
-    def width(line):
-        return sum(1 if ord(c) >= 0x2e80 or c in "WM@" else .75 if c.isupper()
-                   else .32 if c in "il .,!:;'" else .59 for c in line)
-    return min(maximum, int(855/max(1, max(map(width, text.splitlines()), default=1))))
+    return min(maximum, int(855/max(1, max(map(_width, text.splitlines()), default=1))))
 
 
 def _shape(mark):
@@ -246,7 +295,7 @@ def _overlays(episode, timeline):
 
     work = " ".join(episode["work"].split()).split(" · ")[0][:55]
     for scene, row in zip(episode["scenes"], timeline["scenes"]):
-        settings = scene.get("vertical", DEFAULT)
+        settings = settings_for(scene)
         t, end = row["start_ms"], row["end_ms"]
         bottom = settings["position"] == "bottom"
         if settings["framing"] == "fit" and bottom:
@@ -260,10 +309,13 @@ def _overlays(episode, timeline):
                 "m 0 0 l 500 0 500 7 0 7")
         for mark in settings["marks"]:
             add(1, "Mark", t+mark["start_ms"], t+mark["end_ms"], _shape(mark))
+        if row["diagram"]:  # Covers the picture, its marks and any commentary card. Subtitles stay on top.
+            for event in diagram.events(row["diagram"], t, row["duration_ms"], not bottom, _literal, _width):
+                add(*event)
         for cue in row["captions"]:
             text = cue["text"]
             pos = 1490 if bottom else 190
-            add(2, "Caption", t+cue["start_ms"], t+cue["end_ms"],
+            add(9, "Caption", t+cue["start_ms"], t+cue["end_ms"],
                 rf"{{\pos(528,{pos})\fs{_size(text,82)}}}" + _literal(text))
     return "".join(lines)
 
@@ -321,7 +373,7 @@ def render(root, episode, timeline, audio, folder):
             # Hold the last frame over a short gap. A blank flash between shots looks like a fault.
             shown = (min(count, (row["shot_ms"]*FPS+999)//1000)
                      if row["duration_ms"]-row["shot_ms"] > HOLD_MS else count)
-            layout = _layout(s.get("vertical", DEFAULT), _matrix(source + clip))
+            layout = _layout(settings_for(s), _matrix(source + clip))
             filters += [
                 f"[{2*i}:v]fps={FPS}:start_time=0:round=up,{layout},format=yuv420p,"
                 f"tpad=stop_mode=clone:stop={shown},trim=end_frame={shown},setpts=N/({FPS}*TB),"

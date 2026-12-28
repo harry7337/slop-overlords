@@ -13,6 +13,14 @@ Build a private cloud workflow for **one original 65–90 second movie or TV ana
 
 ## Current progress
 
+**Narration tone and animated diagrams on 28 December 2026.** Drafts now have a [tone](phases/02-studio.md#narration-tone) of Storyteller, Playful or Gen Z that changes the starter lines and the reading pace. The same sentence took 7.1, 6.4 and 6.1 seconds. Any scene can carry a [map or timeline](phases/02-studio.md#animated-diagrams) that moves in the saved 1080 × 1920 cut. Automatic subtitles now follow the actual rests in each take. Across 12 Heart takes, sentence endings that missed their pause fell from 49 of 80 to 1.
+
+A separate reviewer asked for changes to both sample cuts. Fixed since: subtitles out of step with speech, two titles overlapping in a fade, a subtitle touching the plan, a ring behind a label and trail dots inside a figure. The new frames were checked here, without a second independent pass. Not fixed: a moving label can still cross another piece, so check its path. Narration measured −22 LUFS, which the production render should raise. A shot longer than its narration ends in silence.
+
+All 146 offline tests passed, including 3,000 random scene-length changes to saved diagrams. A browser check at 1440 × 1000 and 390 × 844 covered changing the tone, adding, placing, saving and playing a diagram, a rejected blank label and the approval summary. Renders used the ISS footage and Heart in a scratch directory, so saved drafts are unchanged. Provider charges were $0.
+
+Still open are the creator's opinion of the three tones by ear, and a real episode with a diagram timed to its words. Starter lines for new topics are templates and will repeat. Modern footage is being explored separately in `docs/footage-sourcing.md`.
+
 **Vertical editing verified on 28 December 2026.** The private editor now has a **Vertical edit** window with full-shot and portrait framing, automatic or custom subtitles, and rings and arrows that move between two points. It renders the verified originals to a private 1080 × 1920 MP4 with Heart narration and a matching SRT. The landscape draft stays available. See [how it works](phases/02-studio.md#vertical-editor).
 
 All 132 offline tests passed, including real miniature portrait renders. Headless Helium at 1440 × 1000 and 390 × 844 verified framing, subtitle and annotation edits, saving, playback with sound, both downloads and reopening after another scene changed. A 13.3-second cut of *Arrival of a Train* rendered in both framings and its sampled frames were checked. Provider charges were $0.
@@ -28,7 +36,7 @@ In temporary libraries, headless Helium at 1440 × 1000 and 390 × 844 verified 
 | Phase | Last verified state | Next action |
 | --- | --- | --- |
 | [1 · Media sourcing](phases/01-media.md) | Working locally. Four pilot topics, three imported silent videos, two topics ready for review. Cloud package prepared, deployment unverified. | [Private imports](phases/01-media.md#private-clip-imports) work locally. Test framing with a documented high-resolution scene when available. |
-| [2 · Production studio](phases/02-studio.md) | Local editor with prefilled fan theories, Kokoro Heart narration, optional edits, vertical review cuts and combined clip rights review. On-device topic picker and blind rating round. | Review one full episode in the [vertical editor](phases/02-studio.md#vertical-editor), then add original diagrams following the [reviewed sample](../examples/eye_trace/README.md). Production rendering and final approval remain open. |
+| [2 · Production studio](phases/02-studio.md) | Local editor with prefilled fan theories in three tones, Kokoro Heart narration, optional edits, vertical review cuts with animated diagrams and combined clip rights review. On-device topic picker and blind rating round. | Review one full episode in the [vertical editor](phases/02-studio.md#vertical-editor). Then build the [production render](phases/02-studio.md#third-milestone--narrate-caption-and-render) and [final approval](phases/02-studio.md#fourth-milestone--final-review-and-handoff). |
 | [3 · Distribution](phases/03-distribution.md) | Planned. No connected social accounts or scheduler. | Build against a simulated approved release until Phase 2 can export a real one. |
 | [4 · Optimisation](phases/04-optimisation.md) | Planned. No live viewing data collected. | Use sample delivery records, scene timings and retention data until a post exists. |
 
@@ -77,7 +85,7 @@ Open the same project root. Copy the line for the work you want to start. Each p
 
 **Phase 2 quality pilot**
 
-> Read AGENTS.md, docs/CONTRACTS.md and docs/phases/02-studio.md. The vertical editor already handles framing, subtitles, rings and arrows. Use examples/eye_trace as a reference for adding original diagrams timed to the narration. Verify that mandatory evidence stays required. Assign a separate reviewer using docs/visual-qa.md. Keep both approvals, the existing Commons checks and private drafts intact. Leave paid services and publishing disconnected.
+> Read AGENTS.md, docs/CONTRACTS.md and docs/phases/02-studio.md. The vertical editor already handles framing, subtitles, rings, arrows, maps and timelines. Build the production render with a bundled font and final approval of that exact file. Verify that mandatory evidence stays required. Assign a separate reviewer using docs/visual-qa.md. Keep both approvals, the existing Commons checks and private drafts intact. Leave paid services and publishing disconnected.
 
 **Phase 2 topic picker improvements**
 
