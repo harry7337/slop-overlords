@@ -15,7 +15,7 @@ Build a private local workflow for **one original movie, TV or comic history vid
 
 ## Current progress
 
-**The *Fly* pair from the checked shot list, on 29 December 2026.** Crafter made a new pair from the spotter's 59 shots, arguing that Jesse is the best parent in *Breaking Bad*. The cuts run 51.6 and 68.3 seconds and play in `library/review-04/index.html`. Each was reviewed by its own fresh agent, with still frames, which the creator allowed for this pair only. Nothing was approved or uploaded.
+**The *Fly* pair from the checked shot list, on 29 December 2026.** Crafter made a new pair from the spotter's 59 shots, arguing that Jesse is the best parent in *Breaking Bad*. The cuts run 51.6 and 68.3 seconds and play in `library/review-04/index.html`. Each was reviewed by its own fresh agent, with still frames, which the creator allowed for this pair only. The creator then approved the pair, and both are uploaded as private drafts.
 
 | | First version | After one correction |
 | --- | --- | --- |
@@ -24,7 +24,7 @@ Build a private local workflow for **one original movie, TV or comic history vid
 | Story | Jesse seemed to drink the drugged coffee himself | Pass |
 | Picture | Walt's face too small at the end, the fly out of sight, Jesse's blow missing | One fix, the same on both |
 
-- **Still open.** At 6.2 seconds, "Jesse Pinkman is the best parent in Breaking Bad" plays while Walt walks at the camera. Jesse then appears as a small, dim face in a door window. Both cuts stay on `revise`, so neither can be approved for the test upload.
+- **Still open.** At 6.2 seconds, "Jesse Pinkman is the best parent in Breaking Bad" plays while Walt walks at the camera. Jesse then appears as a small, dim face in a door window. Both cuts stay on `revise`. The creator accepted this fix and approved the pair as it is.
 - **The new list's descriptions held up.** No reviewer traced a fault to a wrong description or an unmentioned cut. One crop did fail: it put the fly on Walt's forehead at the very top of the screen, under where the app's buttons sit.
 - **Reviewers aren't fully blind.** Agents started in this folder also load `AGENTS.md`, so they knew earlier *Fly* cuts had been reviewed.
 - **The spotter had dropped the best blow.** A cut splits it into 0.4 and 0.5 seconds, both under its minimum. The corrected list, `.studio/crafter/fly-shots-4.json`, puts them back as one 0.9 second beat. It also starts the hand-over later and shows the fly in the full frame.
@@ -32,7 +32,9 @@ Build a private local workflow for **one original movie, TV or comic history vid
 
 All 242 tests passed, and the four cuts with planted faults are still caught at the same times. Nobody has listened by ear or watched on a phone. No provider charges.
 
-**Next.** The creator decides on a second round. Revise `.studio/crafter-runs/20261229T130610Z-bb6d3949` with the reviews `20261229T131755Z-ed7cb07e` and `20261229T131755Z-07776f3c`. The list has clear shots of Jesse for that line.
+**First real upload.** One private video on YouTube and one draft in Buffer, each sent once. Read back from both platforms, the words match the approval, and YouTube finished processing with no country blocks. Approving now shows any picture or story fix QA left open, asks the creator to accept it, and [records the answer](CONTRACTS.md#studio-to-distribution). All 243 tests passed.
+
+**Next.** The creator watches both drafts, then publishes in YouTube Studio and schedules in Buffer. That will show whether Buffer can reach the TikTok account and whether the footage draws a copyright claim.
 
 **Checked shot lists on 29 December 2026.** [`./spotter`](phases/02-studio.md#spotter) turns a story idea and one local episode into the shot list Crafter works from. The Mac measures every cut, crop and sudden sound. Three fresh agents then find, describe and check the shots. It is the step between the picker and Crafter that was done by hand.
 
@@ -55,7 +57,7 @@ All 241 tests passed. Unverified: nobody listened to the sound moments, and the 
 
 **Publisher on 29 December 2026.** [`./publisher`](phases/03-distribution.md) takes a finished cut to YouTube and TikTok through APIs, with no browser. An agent writes the words and code does the upload. TikTok's own API turns away tools made for uploading to your own account, so TikTok goes through Buffer's free plan. YouTube stopped locking uploads from unaudited projects to private on 2 November 2026, so its own API now works for a personal tool.
 
-All 25 publisher tests passed against pretend services, covering dropped uploads, lost replies, two workers at once and changes after approval. Twelve deliberate breaks were each caught, two of them only after the tests were tightened. Every Buffer field used is in its published schema. A fresh agent wrote real posts for the *Fly* pair and they passed the checks. The creator connected both accounts on 29 December 2026, YouTube after publishing the Google app out of Testing. Unverified: the Buffer key's upload permissions, and any real upload. No uploads or charges.
+All 25 publisher tests passed against pretend services, covering dropped uploads, lost replies, two workers at once and changes after approval. Twelve deliberate breaks were each caught, two of them only after the tests were tightened. Every Buffer field used is in its published schema. A fresh agent wrote real posts for the *Fly* pair and they passed the checks. The creator connected both accounts on 29 December 2026, YouTube after publishing the Google app out of Testing. Both accounts took a real private upload later that day. No charges.
 
 **Sources for modern footage on 28 December 2026.** The comparison is on the unmerged branch `claude/footage-sources-0e1477` as `da155b9`. No route found supplies chosen shots from current hits for $0–10 a month with clear permission. The creator turned down its advice to start with classics and decides whether to merge it.
 

@@ -1,6 +1,6 @@
 # Phase 3 · Publish to YouTube and TikTok
 
-**Status on 29 December 2026.** YouTube and TikTok are connected. Nothing has been uploaded. Everything after sign-in has only run against pretend services. Read the [build guide](../BUILD.md) and [shared contracts](../CONTRACTS.md) first.
+**Status on 29 December 2026.** YouTube and TikTok are connected. The first pair is uploaded as private drafts, one on YouTube and one in Buffer. Scheduled and public posts have only run against pretend services. Read the [build guide](../BUILD.md) and [shared contracts](../CONTRACTS.md) first.
 
 The publisher has two halves. **An agent writes the post**: title, caption, hashtags and TikTok cover. **Plain code uploads it**, with no model and no browser, so one approved post always makes the same request. The agent never sees a key, and the uploader never chooses a word. Between them, the creator approves the exact video and post.
 
@@ -95,8 +95,8 @@ Runs, approvals and [delivery records](../CONTRACTS.md#studio-to-distribution) a
 
 ## Not done yet
 
-1. **A first real upload.** Send one cut with `--draft` and check it on each platform. Only then try `--at`.
-2. **A cut that has passed QA.** None has a full pass yet, so nothing can be approved.
+1. **A first public post.** The drafts arrived on 29 December 2026 with the approved words. Publish them by hand, check that Buffer reaches TikTok, then try `--at` with the next pair.
+2. **A cut with a full QA pass.** None has one yet. The first pair went out with one picture fix the creator accepted.
 3. **A deleted TikTok video.** Buffer still calls it sent after it is deleted on TikTok, so its record stays `published` and holds back a new version.
 4. **A release panel in the studio**, so approving doesn't need a terminal.
 5. **Instagram**, in a later phase. Buffer supports it.
