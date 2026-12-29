@@ -19,6 +19,23 @@ Build a private local workflow for **up to five new stories per batch, four batc
 
 All 272 tests passed. The 11 [batch tests](../tests/test_batch.py) use fake platforms. The saved automation, project and times were checked. No setup upload or live delivery test. The Mac had roughly 4 GiB free. At less than 2 GiB the next story waits. Next, check the first unattended run for access to local models, the network and Keychain and compare actual usage with the reserves.
 
+**Seven animated stories for a TikTok campaign, on 29 December 2026.** The creator asked for a batch of animated videos made in parallel and sent to TikTok through Buffer, and will pay for the campaign. Five stories are new. The Emu War and Pig War were made again with the new music. Each goes out only after a full QA pass on the exact file, on the [standing permission](phases/03-distribution.md#standing-permission). The creator agreed to seven posts past that day's five. The limit went back to five straight after each approval.
+
+| Story | TikTok | State | Public, planned |
+| --- | --- | --- | --- |
+| The Emu War | 87.4 s | Scheduled | 29 December, 17:30 |
+| The Pig War | 79.2 s | Scheduled | 29 December, 19:00 |
+| The Kettle War | 72.5 s | Scheduled | 29 December, 20:30 |
+| The Cod Wars | 76.2 s | Scheduled | 29 December, 22:00 |
+| Sweden's switch to driving on the right | 74.3 s | Scheduled | 30 December, 12:30 |
+| Liechtenstein's 81 men | 75.6 s | In review | Not set |
+| The 1904 Olympic marathon | About 76 s | In correction | Not set |
+
+- **Most faults were in the drawing kit, not the scripts.** All five new stories came back at least once. A train dragged its rails along, a crowd of seven drew nine, small counters showed the wrong number while they climbed, and a flag on a shirt was mirrored when its owner faced left. Each is fixed in the code with a test, so later stories get the fix.
+- **New in the kit.** Place names pinned to the globe, snowy mountains, railway tracks, a doctor, and props including a trawler, net, net cutter, gramophone and milk carton. [The guide](../studio/story_guide.md) lists them for writers.
+- **Choose the cover by eye.** Two of the cover times picked from the script alone landed on a weak frame, one showing "0 kettles hurt". Look at the frame before approving.
+- **Unverified.** Nobody has listened to or watched these cuts in full. Reviewers saw stills. The creator should watch each one before paying to promote it. The Pig War mentions whisky, which TikTok may not accept in an ad.
+
 **Five stories posted, on 29 December 2026.** The creator asked for music under film and TV cuts, up to five videos that day, and no approval step for now. All ten cuts passed QA in full and went out on the [standing permission](phases/03-distribution.md#standing-permission).
 
 | Story | Tune | YouTube, TikTok | Correction rounds | Public, planned |
