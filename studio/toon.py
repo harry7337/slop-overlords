@@ -310,7 +310,9 @@ def figure(p, m, t, look="settler", mood="calm", pose="down", talk=False, seed=0
         for x in (-28, 28):
             p(m, box(x-6, -158, 12, 126), "6B4526", None)
     elif look == "uk" or look in FLAGS:
-        banner(p, m, look, -36 if look == "uk" else -44, -128, 72 if look == "uk" else 88, 84 if look == "uk" else 64)
+        a, b, c, d, e, f = m  # A shirt reads the same way round whichever way its owner faces.
+        shirt = (-a, -b, c, d, e, f) if a*d < b*c else m
+        banner(p, shirt, look, -36 if look == "uk" else -44, -128, 72 if look == "uk" else 88, 84 if look == "uk" else 64)
     elif look == "usa":
         p(m, "m -22 -164 l 22 -164 14 -40 -14 -40", WHITE, None)
         p(m, "m 0 -156 l -28 -170 -28 -140 0 -154 28 -140 28 -170", RED, INK, 3)
@@ -1018,6 +1020,33 @@ def field(p, t, sea=False, dusk=False, road=False, rails=False):
     for i in range(26):
         x, y = 30 + i*211 % 1030, 1290 + i*i*43 % 600
         p(FLAT, f"m {x} {y} l {x+5} {y-22} {x+10} {y} {x+17} {y-16} {x+20} {y}", LEAF, None, 0, 0x50)
+
+
+def mountains(p, t):
+    """Snowy peaks. The tallest climbs from the lower left, so people can stand on its slope."""
+    p(FLAT, box(0, 0, W, H), "D5E6EE", None)
+    for i, (x, y, s) in enumerate(((200, 330, .9), (860, 430, 1))):
+        x += 14*sin(t*.4+i*2)
+        for dx, dy, r in ((-60, 0, 44), (0, -24, 60), (62, 0, 46)):
+            p(FLAT, oval(round(x+dx*s, 1), y+dy*s, r*s), WHITE, None, 0, 0x30)
+    def peak(x, y, left, right, rock, shade):
+        base = 1300
+        def at(side, down):  # A spot on the slope, `down` pixels below the top.
+            foot = left if side < 0 else right
+            return x+(foot-x)*down/(base-y), y+down
+        p(FLAT, poly([(left, base), (x, y), (right, base)]), rock, INK, 5)
+        p(FLAT, poly([(x, y), (right, base), (x+(right-x)*.35, base), (x+20, y+(base-y)*.45)]), shade, None)
+        cap = (base-y)*.3
+        (a, b), (c, d) = at(-1, cap), at(1, cap)
+        p(FLAT, poly([(a, b), (x, y), (c, d), (x+(c-x)*.55, d-cap*.28), (x+(c-x)*.2, d+cap*.12), (x-(x-a)*.35, d-cap*.2), (x-(x-a)*.62, d+cap*.1)]), WHITE, INK, 5)
+    peak(180, 780, -190, 560, "93A7B8", "8499AB")
+    peak(960, 730, 560, 1330, "93A7B8", "8499AB")
+    peak(700, 620, 95, 1230, "7F94A7", "6F8497")
+    p(FLAT, "m 0 1250 b 240 1200 520 1262 780 1224 b 900 1208 1000 1214 1080 1230 l 1080 1920 0 1920", "A9C0CE", None)
+    p(FLAT, "m 0 1250 b 240 1200 520 1262 780 1224 b 900 1208 1000 1214 1080 1230 l 1080 1262 b 1000 1246 900 1240 780 1256 b 520 1294 240 1232 0 1282", WHITE, None)
+    for i in range(34):  # Light snow, always falling.
+        x, y = i*337 % 1080, (i*i*71 + t*(90+i % 5*18)) % 1920
+        p(FLAT, oval(round(x+10*sin(t*1.5+i), 1), round(y, 1), 5+i % 3), WHITE, None, 0, 0x30)
 
 
 def room(p, t):

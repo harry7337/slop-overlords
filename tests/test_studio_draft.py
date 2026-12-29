@@ -120,6 +120,16 @@ class DraftTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "a train needs the rails set"):
             shots.stage(dict(set="field", cast=[dict(who="train")]))
 
+    def test_a_shirt_flag_is_never_mirrored(self):
+        for flip in (False, True):
+            pen = toon.Pen()
+            toon.figure(pen, toon.place(500, 900, 1, flip=flip), 0, "italy", still=True)
+            def left(colour):  # Where the stripe of this colour starts across the screen.
+                shape = next(i for i in pen.items if rf"\1c{toon._bgr(colour)}" in i)
+                numbers = [float(n) for n in shape.rpartition("}")[2].split() if n not in "mlb"]
+                return min(numbers[::2])
+            self.assertLess(left("3E8E57"), left(toon.RED), flip)
+
     def test_a_pin_stays_on_its_place_as_the_globe_turns(self):
         place = [-18.5, 65]
         setting, items = shots.stage(dict(set="globe", place=[-19, 63], pins=[dict(text="ICELAND", place=place, ring=7)]))

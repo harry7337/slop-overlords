@@ -41,6 +41,7 @@ Describe who is there and which words bring them in. Code does the layout. A cue
 
 - `set`: {sets}. A globe takes `place` as longitude and latitude, and `zoom` as wide, region or close.
 - On the `road` set, give trucks a `lane`, `near` or `far`. We watch from the side, so near-lane traffic facing right is **driving on the right**, and near-lane traffic facing left is driving on the left. The far lane goes the other way. `goes` can name a `lane` too, and then the truck crosses the line. People wait on the far verge.
+- The `mountains` set has snowy peaks. The tallest rises from the left, so climbers fit at slots 160, 330, 480 and 620 with `up` at 0, 95, 190 and 290.
 - On the `rails` set, two tracks cross the frame and trains take the same lanes. A `train` works only there.
 - `who`, people: {people}. Nations: usa, uk, {nations}. Things: {things}.
 - `slot`: {slots}, or a number from 0 to 1000 across the frame. `up` lifts someone, such as onto a truck. `size`: {sizes}, or a number. `"back": true` puts someone further away.

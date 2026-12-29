@@ -12,7 +12,7 @@ from .vertical import _width
 # Feet positions, in thousandths of the canvas.
 SLOTS = dict(off_left=-260, far_left=125, left=235, mid_left=365, centre=500, mid_right=635, right=765, far_right=875,
              off_right=1260)
-GROUND = dict(field=655, sea=662, dusk=655, room=662, burst=610, globe=640, map=600, road=540, rails=540)  # People wait on the far verge.
+GROUND = dict(field=655, sea=662, dusk=655, mountains=655, room=662, burst=610, globe=640, map=600, road=540, rails=540)  # People wait on the far verge.
 LANES = dict(far=588, near=660)
 SIZES = dict(tiny=.6, small=.85, normal=1.3, big=1.7, huge=2.1)
 # Height of each drawing at size 1, in pixels, so speech starts above the head.
@@ -27,7 +27,7 @@ CAST = {"who", "slot", "up", "size", "back", "mood", "pose", "facing", "at", "un
         "crowd", "by", "geo", "ghost", "munch", "hat", "eaten", "flag", "cuts", "sound", "lane"}
 SCENE = {"id", "youtube", "tiktok", "uses", "basis", "note", "stamp", "set", "place", "from", "zoom", "colours", "map",
          "cast", "numbers", "labels", "pins", "paper", "bang", "extra"}
-SETS = ("field", "sea", "dusk", "road", "rails", "room", "burst", "globe", "map")
+SETS = ("field", "sea", "dusk", "road", "rails", "mountains", "room", "burst", "globe", "map")
 
 
 def _slot(value):
