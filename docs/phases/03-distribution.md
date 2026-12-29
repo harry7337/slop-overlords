@@ -39,12 +39,12 @@ The creator does these steps. Keys go in the macOS Keychain. `.studio/publisher/
 1. In the [Google Cloud console](https://console.cloud.google.com/), make a project and enable **YouTube Data API v3**.
 2. Set up the consent screen as **External**, then choose **Publish app**. Left in Testing, Google [signs Scout out every seven days](https://support.google.com/cloud/answer/15549945?hl=en).
 3. Create an OAuth client of type **Desktop app** and download its JSON file.
-4. Run `./publisher connect youtube path/to/client.json`. Google will warn that the app is unverified, because it is your own. Tick both YouTube permissions.
+4. Run `./publisher connect youtube path/to/client.json`, then delete the file. Git ignores names containing `oauth` or starting with `client_secret`. Google will warn that the app is unverified, because it is your own. Tick both YouTube permissions.
 
 **TikTok**
 
 1. Make a free [Buffer](https://buffer.com/pricing) account and connect the TikTok account to it.
-2. In Buffer, open **Settings → API** and create a key that can read the account and channels, read and write posts, and has `assets:read` and `assets:write`.
+2. In Buffer, open [Settings → API](https://publish.buffer.com/settings/api) and create a key with `account:read`, `posts:read`, `posts:write`, `assets:read` and `assets:write`. Leave the rest off. A key's permissions can't be changed later.
 3. Run `./publisher connect tiktok` and paste the key.
 
 ## Why these routes
