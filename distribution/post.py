@@ -161,24 +161,54 @@ def draft(folder, platforms, release, home=deliver.HOME):
         yield p, manifest(p, written[p], cuts[p], release, known.get(p))
 
 
-def approve(folder, platforms, release, ask, home=deliver.HOME, runs=qa.RUNS):
-    """Record the creator's yes for one exact file, post, account and time."""
+def standing(home=deliver.HOME):
+    """The creator's permission to post without being asked each time, if it is on. Deleting the file turns it off."""
+    path = home / "standing.json"
+    if not path.is_file():
+        return None
+    given = deliver.read(path)
+    if (not isinstance(given, dict) or given.keys() != {"given_at", "words", "daily_limit"} or type(given["daily_limit"]) is not int
+            or given["daily_limit"] < 1 or not all(isinstance(given[k], str) and given[k].strip() for k in ("given_at", "words"))):
+        raise ValueError(f"{path} needs given_at, the creator's words and a daily_limit.")
+    return given
+
+
+def used_today(platform, home=deliver.HOME):
+    """Stories approved under the standing permission since midnight here. A second try at one story counts once."""
+    today, found = datetime.now().astimezone().date(), set()
+    for data in map(deliver.read, (home / "runs").glob(f"*/{platform}.approved.json")):
+        at = datetime.strptime(data["approval"]["approved_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+        if data["approval"].get("standing") and at.astimezone().date() == today:
+            found.add(deliver.story(data["manifest"]["story"]))
+    return found
+
+
+def approve(folder, platforms, release, ask, home=deliver.HOME, runs=qa.RUNS, permission=None):
+    """Record the creator's yes for one exact file, post, account and time.
+    With the standing permission nobody is asked, so only a full QA pass will do, and the record says so."""
     out = []
     for platform, record in list(draft(folder, platforms, release, home)):
         name = deliver.NAMES[platform]
         if not record["account"]:
             raise ValueError(f"Connect {name} first, with ./publisher connect {platform}.")
         verdict, accepted = reviewed(record["render_sha256"], runs)
-        if verdict != "pass" and not accepted:
+        if permission:
+            if verdict != "pass":
+                raise ValueError(f"The {name} cut needs a full QA pass to go out on the standing permission. Its last result is {verdict or 'missing'}. "
+                                 "The creator can still approve it in a terminal.")
+            done = used_today(platform, home)
+            if deliver.story(record["story"]) not in done and len(done) >= permission["daily_limit"]:
+                raise ValueError(f"{name} already has {len(done)} posts on today's standing permission, which is the limit.")
+        elif verdict != "pass" and not accepted:
             raise ValueError(f"The {name} cut hasn't passed QA. Its last result is {verdict or 'missing'}. Run ./qa with --frames and finish that first.")
         if digest(Path(record["private_ref"])) != record["render_sha256"]:
             raise ValueError(f"The {name} cut changed after the post was written. Write the post again.")
-        questions = [CONFIRMS[0], *(accepting(f) for f in (accepted or {}).get("fixes", [])), CONFIRMS[1]]
+        questions = [] if permission else [CONFIRMS[0], *(accepting(f) for f in (accepted or {}).get("fixes", [])), CONFIRMS[1]]
         if not all(ask(platform, record, text) for text in questions):
             continue
         approval = dict(approval_id=uuid4().hex, stage="final", episode_id=record["episode_id"], revision=record["revision"],
-                        subject_sha256=deliver.sealed(record), reviewer_id=getpass.getuser(), approved_at=deliver.now(),
-                        revoked_at=None, confirmed=questions, accepted=accepted)
+                        subject_sha256=deliver.sealed(record), reviewer_id="standing permission" if permission else getpass.getuser(),
+                        approved_at=deliver.now(), revoked_at=None, confirmed=questions, accepted=accepted, standing=permission)
         deliver.save(folder / f"{platform}.approved.json", dict(approval=approval, manifest=record))
         out.append(platform)
     return out
@@ -195,6 +225,8 @@ def holds(folder, platform, home=deliver.HOME, runs=qa.RUNS):
         verdict, open_now = reviewed(record["render_sha256"], runs)
         if verdict != "pass" and (not open_now or open_now != approval.get("accepted")):
             out.append("A newer QA review of this cut didn't pass.")
+        if approval.get("standing") and not standing(home):
+            out.append("The standing permission is off, so the creator needs to approve this in a terminal.")
     return out
 
 

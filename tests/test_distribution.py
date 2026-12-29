@@ -229,6 +229,32 @@ class ApprovalTests(Case):
             with self.subTest(checks), self.assertRaisesRegex(ValueError, "hasn't passed QA"):
                 answer(lambda text: True)
 
+    def test_the_standing_permission_needs_a_full_pass_and_has_a_limit(self):
+        given = dict(given_at="2026-12-29", words="Just go ahead and post them.", daily_limit=1)
+        def go(folder):
+            return post.approve(folder, ["youtube"], dict(mode="now"), None, self.home, self.runs, permission=post.standing(self.home))
+        folder, picture = self.written(), dict(check="picture", severity="fix", start_ms=0, end_ms=900, problem="Too dark.", fix="Swap it.")
+        self.assertIsNone(post.standing(self.home))
+        deliver.save(self.home/"standing.json", given)
+        self.cut("youtube", verdict="revise", findings=[picture],
+                 checks=dict(dict.fromkeys(("file", "narration", "subtitles", "story"), "pass"), picture="fix"))
+        with self.assertRaisesRegex(ValueError, "full QA pass"):  # Only the creator can overrule an open fix.
+            go(folder)
+        self.cut("youtube")
+        self.assertEqual(go(folder), ["youtube"])
+        approval = post.approved(folder, "youtube")[1]
+        self.assertEqual((approval["reviewer_id"], approval["confirmed"], approval["standing"]), ("standing permission", [], given))
+        self.assertEqual(post.holds(folder, "youtube", self.home, self.runs), [])
+        self.assertEqual(go(folder), ["youtube"])  # The same story again is still one story.
+        self.cut("youtube", content=b"another", title="The Pig War")
+        with self.assertRaisesRegex(ValueError, "which is the limit"):
+            go(self.written())
+        (self.home/"standing.json").unlink()
+        self.assertIn("standing permission is off", " ".join(post.holds(folder, "youtube", self.home, self.runs)))
+        deliver.save(self.home/"standing.json", dict(given, daily_limit=0))
+        with self.assertRaisesRegex(ValueError, "daily_limit"):
+            post.standing(self.home)
+
     def test_any_change_after_approval_holds_the_post(self):
         folder = self.written()
         m, approval = self.approved("youtube", folder=folder)
@@ -419,6 +445,10 @@ class OnceTests(Case):
 
     def test_only_a_person_can_approve_or_connect(self):
         folder = self.written()
+        with patch.object(cli.deliver, "HOME", self.home), patch.object(cli.sys, "stderr", io.StringIO()) as err:
+            with self.assertRaises(SystemExit):
+                cli.main(["approve", str(folder), "--standing"])
+        self.assertIn("standing permission is off", err.getvalue())
         for args in (["approve", str(folder)], ["connect", "tiktok"]):
             with patch.object(cli.sys, "stdin", io.StringIO("yes\nyes\n")), patch.object(cli.sys, "stderr", io.StringIO()) as err:
                 with self.assertRaises(SystemExit):

@@ -91,10 +91,14 @@ def write(args):
 
 
 def approve(args):
-    person()
+    permission = post.standing(args.home) if args.standing else None
+    if args.standing and not permission:
+        raise ValueError("The standing permission is off. Run ./publisher approve in a terminal instead.")
+    if not permission:
+        person()
     release = dict(mode="at", at=post.moment(args.at)) if args.at else dict(mode="now" if args.now else "draft")
     folder = newest(args.run, args.home)
-    done = post.approve(folder, args.platform, release, ask, args.home)
+    done = post.approve(folder, args.platform, release, ask, args.home, permission=permission)
     print(f"\nApproved: {', '.join(deliver.NAMES[p] for p in done) or 'nothing'}." + (" Next, run ./publisher send --live" if done else ""))
 
 
@@ -145,9 +149,10 @@ def main(argv=None):
     how = step.add_mutually_exclusive_group()
     how.add_argument("--handoff", action="store_true", help="Only write the brief, for a fresh agent to answer")
     how.add_argument("--finish", type=Path, metavar="RUN", help="Check a run whose answer.md is saved")
-    step = steps.add_parser("approve", help="Creator only: approve the exact video and post")
+    step = steps.add_parser("approve", help="Approve the exact video and post, in a terminal or on the standing permission")
     step.add_argument("run", type=Path, nargs="?", help="Defaults to the newest run")
     step.add_argument("--platform", action="append", choices=deliver.ROUTES)
+    step.add_argument("--standing", action="store_true", help="Use the creator's standing permission. Needs a full QA pass")
     when = step.add_mutually_exclusive_group()
     when.add_argument("--draft", action="store_true", help="Upload privately and publish by hand (the default)")
     when.add_argument("--at", metavar='"2027-01-15 18:00"', help="Go public at this local time")
