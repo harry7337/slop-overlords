@@ -13,6 +13,8 @@ Build a private local workflow for **one original movie, TV or comic history vid
 
 ## Current progress
 
+**Animated history on 29 December 2026.** [The Whisky War](../examples/whisky_war.json) adds two private animated cuts of 48.5 and 69.0 seconds. Run `.venv/bin/python -m studio.animate examples/whisky_war.json` to reproduce them locally. Both passed independent review after fixing overlapping labels, the bottle exchange and a mispronunciation in the longer script. Both subtitle files match the script. Audio measured −14.9 and −15.0 LUFS. Checked both versions in the viewing page alongside the TV cuts. Creator review of the humour and timing remains open.
+
 **Local episode cuts and vertical editor on 29 December 2026.** [One private shot list](phases/02-studio.md#local-episode-cuts) now yields two editable drafts from the creator’s episode files. Two TV experiments ran 56.8 and 72.5 seconds, and 53.8 and 68.8 seconds. Files stayed local. FFmpeg decoded each 1080 × 1920 export with Heart narration near −15 LUFS. Independent review caught a bad crop, a misplaced arrow, a reversed bag handoff and a drifting ring. Both revised pairs passed private review. The local viewing page at `library/review-01/index.html` is ignored by Git.
 
 All 169 offline tests passed. Headless Helium at 1440 × 1000 and 390 × 844 verified default portrait playback and editing with synthetic footage. The four real TV cuts played in the local viewing page at desktop and phone widths. Both private studios reopened on a phone-sized viewport. Reviewers checked sampled frames and audio separately. No physical phone, live platform overlay or release workflow was tested. No provider charges. No approval, schedule or upload occurred.

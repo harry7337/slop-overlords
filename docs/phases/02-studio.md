@@ -119,6 +119,8 @@ Cuts share the 24-scene and three-minute limits. They are review files, with no 
 - **Sound.** Heart narration, small effects made in code, and one loudness pass towards −14 LUFS. Heart says years in pairs, such as "eighteen fifty-nine", and large numbers and money in full.
 - **Map accuracy.** The world outline is hand-placed and simplified, with no borders. Local charts are invented plans marked **NOT TO SCALE**.
 
+The [Whisky War example](../../examples/whisky_war.json) uses a running visual joke and lets the longer cut spend time on the island and its history.
+
 Files go to `library/animations/<story>/` as MP4 and SRT. They carry no approval. Text uses Arial and Arial Rounded from macOS, so a cloud render needs bundled fonts. A story made this way from the command line stays outside the studio. Use the steps below for one the studio can open.
 
 ### From a topic to an approved script
