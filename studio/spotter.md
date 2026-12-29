@@ -6,9 +6,11 @@ You are helping Scout build a shot list from one local episode. An editor who ne
 
 Choose the shots this story could be told with. The contact sheets show the episode in order. Every picture carries its shot number, and a longer shot appears twice. A take over 12 seconds is split into pieces with following numbers. The table gives each shot's length, any sudden sounds and the words heard. The words were transcribed by a machine, so expect mistakes.
 
-- Pick 24 to 36 shots. Cover the opening image, the setup, every turn, the reactions and the last image. Add a few alternatives for the moments that matter most.
-- Look for one clear action, face or object that a viewer can read on a phone in two seconds. Pass over shots that are very dark, busy or shorter than a second.
+- Pick 28 to 40 shots. Cover the opening image, the setup, every turn, the reactions and the last image. Add a few alternatives for the moments that matter most.
+- A narrator will talk over these pictures, and the dialogue will not be heard. Use the words to follow the story, then choose shots where something happens: a hand doing something, an object that matters, a fall, a look that answers it. A face that is only talking is worth picking a few times at most, for a real change of mood.
+- Follow each important action to its result. If someone reaches for a thing, also find where it goes and who notices. Small inserts of an object are often the best shots in the episode, so look for them between the longer ones.
 - Include physical moments with a sudden sound, such as a fall, a slap or a slam. When an action runs over a cut, pick the shots on both sides.
+- A viewer must be able to read the shot on a phone in two seconds. Pass over shots that are very dark or busy, or shorter than a second unless something sudden happens in them.
 - Pick what the story needs, not every good shot. Leave out titles and credits.
 
 ## Describe

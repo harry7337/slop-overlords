@@ -375,9 +375,9 @@ def beat(path, shot, wanted, index):
         if line["start_ms"] < start-100 and line["end_ms"] > start+100:
             raise ValueError("It starts in the middle of a line.")
         if line["start_ms"] < end-100 and line["end_ms"] > end:
-            end = line["end_ms"]+50
-    if end-start > min(6000, shot["available_ms"]) or end-start > wanted+800:
-        raise ValueError("It stops in the middle of a line.")
+            end = min(line["end_ms"]+50, start+min(6000, shot["available_ms"], wanted+800))
+            if line["end_ms"] > end+150:  # A shout may run right up to the cut.
+                raise ValueError("It stops in the middle of a line.")
     with tempfile.TemporaryDirectory() as tmp:
         roughcut._run(["-protocol_whitelist", "file", "-ss", f"{start/1000:.3f}", "-t", f"{(end-start)/1000:.3f}", "-i", str(path), "-map", "0:a:0",
                        "-ac", "1", "-ar", str(qa.RATE), "-f", "s16le", f"{tmp}/beat.pcm"], "Couldn't read the sound there.")

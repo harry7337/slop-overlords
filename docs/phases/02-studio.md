@@ -58,7 +58,7 @@ A run has three steps. Each command names a folder. Give a fresh agent only its 
 
 | Step | The agent sees | The agent decides | The Mac decides |
 | --- | --- | --- | --- |
-| `find` | One numbered still per shot, with lengths, dialogue and sudden sounds | 24 to 36 shots the story needs | Where every shot starts and ends |
+| `find` | One numbered still per shot, with lengths, dialogue and sudden sounds | 28 to 40 shots the story needs | Where every shot starts and ends |
 | `describe` | Each shot frame by frame under a ruler | What is visible, the part worth using, and the edges of everything it names | The crop, or the full frame when no crop holds everything |
 | `check` | The exact crop and the full picture, without the story idea | Whether each description, crop and sound moment is right | A wrong description is replaced by the checker's correction, or the shot is left out. A crop that loses something becomes the full frame |
 

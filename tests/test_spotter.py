@@ -163,6 +163,7 @@ class SpotterTests(unittest.TestCase):
         index = dict(hits=[8500], lines=[])
         self.assertEqual(spotter.beat(EPISODE, shot, 900, index)["original_ms"], 900)
         self.assertEqual(spotter.beat(EPISODE, shot, 900, dict(index, lines=[line]))["original_ms"], 1150)  # Let the word finish.
+        self.assertEqual(spotter.beat(EPISODE, dict(shot, available_ms=1000), 900, dict(index, lines=[line]))["original_ms"], 1000)  # A shout up to the cut.
         for changes, wanted, reason in ((dict(hits=[]), 900, "sudden"), (dict(lines=[dict(line, start_ms=8000)]), 900, "starts in the middle"),
                                         (dict(lines=[dict(line, end_ms=10700)]), 900, "stops in the middle"), ({}, 9000, "6 seconds"), ({}, True, "6 seconds")):
             with self.assertRaisesRegex(ValueError, reason):
