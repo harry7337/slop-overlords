@@ -64,7 +64,7 @@ It prints anything to fix with its time. Add `--frames` to let the hosted review
 
 ### Publish to YouTube and TikTok
 
-[The publisher](docs/phases/03-distribution.md) has an agent write the title, caption and hashtags. You approve the exact video and post, then plain code uploads it. [Connect the accounts](docs/phases/03-distribution.md#connect-the-accounts-once) first.
+[The publisher](docs/phases/03-distribution.md) has an agent write the title, caption and hashtags. You approve the exact video and post, or leave a [standing permission](docs/phases/03-distribution.md#standing-permission) for cuts that fully pass QA. Plain code then uploads it. [Connect the accounts](docs/phases/03-distribution.md#connect-the-accounts-once) first.
 
 ```sh
 ./publisher write .studio/crafter-runs/<run>/cuts
