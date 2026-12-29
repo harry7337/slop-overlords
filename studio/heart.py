@@ -75,6 +75,18 @@ def spoken(line):
     return re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", line)
 
 
+def _number(n):
+    for size, name in ((10**9, "billion"), (10**6, "million"), (1000, "thousand"), (100, "hundred")):
+        if n >= size:
+            return f"{_number(n//size)} {name}" + (" " + _number(n % size) if n % size else "")
+    return _pair(n) or "zero"
+
+
+def aloud(line):
+    """Every number as the words a listener hears. For timing and checking, never for the voice itself."""
+    return re.sub(r"\d{1,12}", lambda m: _number(int(m[0])), spoken(line))
+
+
 def passages(line):
     """Keep adjacent sentences together, splitting long lines before inference."""
     text = " ".join(spoken(line).replace("[", " ").replace("]", " ").split())

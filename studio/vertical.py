@@ -150,7 +150,8 @@ def _align(phrases, rests, speech, minimum):
 
     Each phrase is scored on its own length, so one slow sentence can't push the rest out of step.
     """
-    weights = [len(p) + (6 if p[-1] in ".?!" else 3 if p[-1] in ",;:" else 0) for p in phrases]
+    # 986 takes as long to say as its words, not as three characters.
+    weights = [len(heart.aloud(p)) + (6 if p[-1] in ".?!" else 3 if p[-1] in ",;:" else 0) for p in phrases]
     pace, reach = speech / sum(weights), min(8000, max(3000, speech // 8))
     # The even grid covers speech without a usable rest.
     times = sorted({*rests, *range(100, speech, 100)})

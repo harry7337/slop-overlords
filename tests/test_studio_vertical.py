@@ -81,6 +81,16 @@ class CueTests(unittest.TestCase):
             self.assertAlmostEqual(cue["end_ms"], end, delta=20)
         self.assertEqual([c["start_ms"] for c in cues[1:]], [c["end_ms"] for c in cues[:-1]])
 
+    def test_subtitles_allow_for_how_long_a_number_takes_to_say(self):
+        noise, line = Random(3), "In 1932, Australia sent the army to fight emus."
+        self.assertEqual(heart.aloud("986 emus from 9,860 bullets and $5"),
+                         "nine hundred eighty-six emus from nine thousand eight hundred sixty bullets and five dollars")
+        with tempfile.TemporaryDirectory() as tmp:
+            pcm = Path(tmp) / "take.pcm"
+            pcm.write_bytes(array("h", (noise.randint(-9000, 9000) for _ in range(24*3300))).tobytes())
+            first, _ = vertical._auto(line, pcm, 60_000)
+        self.assertTrue(1600 < first["end_ms"] < 1950, first)  # Counting characters gave 1300.
+
     def test_phrases_break_at_a_comma_instead_of_stranding_a_pronoun(self):
         self.assertEqual(list(vertical._phrases("A few seconds later, it towers over the crowd.")),
                          ["A few seconds later,", "it towers over\nthe crowd."])
