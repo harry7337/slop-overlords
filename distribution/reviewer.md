@@ -8,7 +8,7 @@ The videos are for viewers all over the world, India especially. Many read Engli
 
 - **Spelled the way people type them.** Read each one letter by letter. Joined words must split cleanly, and names must be right.
 - **About this video.** A country, show or person tag belongs only when the video is about it. Hashtags don't choose where a post is shown, so a country added for reach is a fix. YouTube can remove a video for misleading ones.
-- **Some people know, some that fit exactly.** At least one should be a wide subject many people follow, such as History or Movies. At least one should name this story.
+- **One wide, one exact.** At least one should be a wide subject many people follow, such as History or Movies. At least one should name this story, by the name people search for.
 - **On the right platform.** HistoryTok, TVTok, FilmTok and similar belong on TikTok only.
 
 ## Words

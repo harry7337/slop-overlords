@@ -12,6 +12,7 @@ The videos are for people all over the world, India especially. Many read Englis
 
 - Use plain international English. Skip slang, idioms and references that only one country would know, unless the video is about them. Keep the joke, and make it one that travels.
 - Name the show, event, people and countries in full. Someone who has never heard of them should still follow.
+- Avoid units that only some countries use, such as Fahrenheit. Don't convert them, because a number the video never says is turned away. Say it without a figure, such as "fierce heat".
 - Hashtags don't choose a country. The same tag works everywhere, so pick what the video is about. Never add a country, city or language tag for reach. YouTube can remove a video for misleading ones.
 
 ## YouTube
