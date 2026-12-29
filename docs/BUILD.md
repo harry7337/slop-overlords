@@ -17,6 +17,10 @@ Build a private local workflow for **one original movie, TV or comic history vid
 
 It also found a real fault that earlier reviews had missed. Subtitles ran up to 1.1 seconds out of step around written numbers such as "986 emus". The timing is fixed, and the Emu War, Pig War and Whisky War were rendered again and checked. Older renders of these stories keep the fault until they are made again, including the ones under `library/stories/` and `library/animations/`.
 
+**Music you can hear, on 29 December 2026.** The creator couldn't hear the instrumental under the animated cuts. Most of its energy was below 80 Hz, which a phone can't play, and that bass set the level. On a simulated phone speaker it sat 35 dB under the voice. The animator now takes the bass out first and sets the rest about 17 dB under. In the gaps between lines the music is 12 to 16 dB louder than before, and the voice hasn't moved. All six cuts passed the local checks again. The simulation is a filter, not a real phone.
+
+QA now reads the level the animator measured, so silent music can't pass again. It also called one subtitle late when the transcriber had put the words in the pause before them. It now checks the sound itself first, and still catches all four planted faults.
+
 **First real run through both agents.** Crafter cut a story from Breaking Bad's *Fly* in a fresh session and chose to play the show's own sound at the fall and the final smack. Two separate reviewers asked for changes. Three of those traced back to the shot list, which had a wrong description, cuts it didn't mention and crops that lost the action. The list was corrected and Crafter made one revision, at 52.4 and 70.7 seconds.
 
 Fresh reviewers passed the story on both, and every local check passed. They still want three picture fixes, and the frames confirm each one:
@@ -93,6 +97,8 @@ Headless Helium at 1440 × 1000 and 390 × 844 verified unmuted playback, silent
 The local pilot includes playable footage from two early films and the ISS. The acting analysis for *Interstellar* and the *Breaking Bad* idea remain blocked because the exact scenes are unavailable. The ISS video supports a separate science angle. It cannot establish what an actor did.
 
 The [pilot input](../examples/pilot.json) ships with the code. The generated `library/` directory is local and ignored. Another checkout can reproduce the pilot using [the Phase 1 instructions](phases/01-media.md) or use synthetic data for offline development. Catalog availability may change.
+
+**Git repository on 29 December 2026.** `main` is pushed to `Harry7337/slop-overlords`, which is public. The creator approved pushing while it is public on 29 December 2026. The commits were checked for media, credentials and personal paths first.
 
 **Finding clips on 28 December 2026.** [Trial notes](clip-discovery.md). Three viewing references found, none with an editable file or checked timecodes. The proposed **Find this shot** action is not built.
 
