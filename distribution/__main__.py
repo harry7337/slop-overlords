@@ -54,10 +54,11 @@ def person():
 def newest(run, home):
     if run:
         return run
-    found = sorted((home / "runs").glob("*/run.json"))
+    found = list((home / "runs").glob("*/run.json"))
     if not found:
         raise ValueError("No posts yet. Run ./publisher write with a finished cut.")
-    return found[-1].parent
+    # A correction can share the first draft's second. UUID suffixes have no time order.
+    return max(found, key=lambda p: (p.stat().st_mtime_ns, p)).parent
 
 
 def connect(args):

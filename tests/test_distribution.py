@@ -6,6 +6,7 @@ import hashlib
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import io
 import json
+import os
 from pathlib import Path
 import tempfile
 from threading import Barrier, Thread
@@ -238,6 +239,16 @@ class WritingTests(Case):
 
 
 class PostCheckTests(Case):
+    def test_newest_uses_creation_of_run_record_over_random_suffix(self):
+        older = self.home / "runs" / "20261229T123456Z-ffffffff" / "run.json"
+        newer = self.home / "runs" / "20261229T123456Z-00000000" / "run.json"
+        for i, path in enumerate((older, newer)):
+            path.parent.mkdir(parents=True)
+            path.touch()
+            os.utime(path, (100 + i / 10, 100 + i / 10))
+        self.assertEqual(cli.newest(None, self.home), newer.parent)
+        self.assertEqual(cli.newest(older.parent, self.home), older.parent)
+
     def test_brief_holds_the_post_and_the_script_and_no_path(self):
         folder = self.written()
         brief = (folder/"review"/"prompt.md").read_text()
