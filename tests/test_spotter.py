@@ -92,6 +92,12 @@ class SpotterTests(unittest.TestCase):
             parts = spotter._scan(EPISODE, info, self.folder("four"))
         self.assertEqual((spotter.cuts(parts), len(parts)), (whole, 14*24))
         self.assertEqual(sorted(p.name for p in (self.root/"one"/"stills").iterdir()), sorted(p.name for p in (self.root/"four"/"stills").iterdir()))
+        # Grain changes every frame, so a decoder that starts partway through sees its second frame as a cut.
+        grain = self.root/"grain.mp4"
+        subprocess.run([ffmpeg(), "-loglevel", "error", "-f", "lavfi", "-i", "color=gray:s=320x180:r=24:d=8,noise=alls=60:allf=t",
+                        "-pix_fmt", "yuv420p", str(grain)], check=True, timeout=30)
+        with patch.object(spotter, "PART_MS", 2000):
+            self.assertEqual(spotter.cuts(spotter._scan(grain, dict(spotter.probe(grain), duration_ms=8000), self.folder("grain"))), [])
 
     def test_study_finds_true_boundaries_words_and_sudden_sounds_once(self):
         run = self.begin()
