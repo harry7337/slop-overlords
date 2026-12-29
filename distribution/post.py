@@ -24,6 +24,7 @@ hashtags is a list of words without the # sign or spaces. Leave hashtags out of 
 KEYS = dict(youtube={"title", "caption", "hashtags", "category"}, tiktok={"caption", "hashtags", "cover_ms"})
 CONFIRMS = ("You've watched this whole cut, and its script, footage and music are fine to post publicly.",
             "The account, words, label and timing above are exactly what you want.")
+JUDGED = ("picture", "story")  # A reviewer's opinion, which the creator can overrule. A fault this Mac measured can't be.
 
 
 def prepare(path, home=deliver.HOME, instructions=INSTRUCTIONS):
@@ -133,9 +134,22 @@ def moment(text, now=None):
 
 
 def reviewed(sha, runs=qa.RUNS):
-    """The newest QA verdict on this exact file."""
+    """The newest QA verdict on this exact file, and the fixes the creator could accept if it isn't a pass."""
     found = [r for r in map(deliver.read, runs.glob("*/report.json")) if r["render_sha256"] == sha]
-    return max(found, key=lambda r: r["reviewed_at"])["status"] if found else None
+    if not found:
+        return None, None
+    report = max(found, key=lambda r: r["reviewed_at"])
+    checks, fixes = report.get("checks", {}), [f for f in report.get("findings", []) if f["severity"] == "fix"]
+    judged = (checks.keys() == set(qa.CHECKS) and all(v == "pass" or (v == "fix" and k in JUDGED) for k, v in checks.items())
+              and all(f["check"] in JUDGED for f in fixes))
+    if report["status"] != "revise" or not fixes or not judged:
+        return report["status"], None
+    return "revise", dict(qa_run_id=report["run_id"], fixes=[{k: f[k] for k in ("check", "start_ms", "end_ms", "problem", "fix")} for f in fixes])
+
+
+def accepting(fix):
+    t = fix["start_ms"]/1000
+    return f"QA asked for a {fix['check']} fix at {int(t//60)}:{t%60:04.1f}, and you're posting the cut without it. {fix['problem']}"
 
 
 def draft(folder, platforms, release, home=deliver.HOME):
@@ -154,16 +168,17 @@ def approve(folder, platforms, release, ask, home=deliver.HOME, runs=qa.RUNS):
         name = deliver.NAMES[platform]
         if not record["account"]:
             raise ValueError(f"Connect {name} first, with ./publisher connect {platform}.")
-        verdict = reviewed(record["render_sha256"], runs)
-        if verdict != "pass":
+        verdict, accepted = reviewed(record["render_sha256"], runs)
+        if verdict != "pass" and not accepted:
             raise ValueError(f"The {name} cut hasn't passed QA. Its last result is {verdict or 'missing'}. Run ./qa with --frames and finish that first.")
         if digest(Path(record["private_ref"])) != record["render_sha256"]:
             raise ValueError(f"The {name} cut changed after the post was written. Write the post again.")
-        if not all(ask(platform, record, text) for text in CONFIRMS):
+        questions = [CONFIRMS[0], *(accepting(f) for f in (accepted or {}).get("fixes", [])), CONFIRMS[1]]
+        if not all(ask(platform, record, text) for text in questions):
             continue
         approval = dict(approval_id=uuid4().hex, stage="final", episode_id=record["episode_id"], revision=record["revision"],
                         subject_sha256=deliver.sealed(record), reviewer_id=getpass.getuser(), approved_at=deliver.now(),
-                        revoked_at=None, confirmed=list(CONFIRMS))
+                        revoked_at=None, confirmed=questions, accepted=accepted)
         deliver.save(folder / f"{platform}.approved.json", dict(approval=approval, manifest=record))
         out.append(platform)
     return out
@@ -177,7 +192,8 @@ def holds(folder, platform, home=deliver.HOME, runs=qa.RUNS):
         (_, latest), = draft(folder, [platform], record["release"], home)
         if latest != record:
             out.append("The post or the connected account changed after you approved it. Approve it again.")
-        if reviewed(record["render_sha256"], runs) != "pass":
+        verdict, open_now = reviewed(record["render_sha256"], runs)
+        if verdict != "pass" and (not open_now or open_now != approval.get("accepted")):
             out.append("A newer QA review of this cut didn't pass.")
     return out
 

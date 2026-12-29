@@ -17,7 +17,7 @@ The publisher has two halves. **An agent writes the post**: title, caption, hash
 | Step | What happens |
 | --- | --- |
 | `write` | One fresh agent writes both posts from the lines, shot notes and times. Add `--handoff` to give the brief to another agent, then `--finish <run>`. Edit `post.json` to change anything. |
-| `approve` | Creator only, in a terminal. Shows each post and asks two questions. Choose `--draft` (the default), `--at "2027-01-15 18:00"` in local time, or `--now`. |
+| `approve` | Creator only, in a terminal. Shows each post and asks two questions, plus one for each fix QA left open. Choose `--draft` (the default), `--at "2027-01-15 18:00"` in local time, or `--now`. |
 | `send` | Shows the exact request and anything holding it up. Sends nothing. |
 | `send --live` | Uploads what was approved. Running it twice changes nothing. |
 | `status` | Reads every upload back from its platform. |
@@ -62,7 +62,7 @@ Buffer's pages disagree about personal TikTok accounts. Its [current page](https
 
 ## What stops a mistake
 
-- **QA first.** Approval needs a full `pass` from [QA](02-studio.md#ai-quality-assurance) on that exact file. A newer review that doesn't pass holds it again.
+- **QA first.** Approval needs a full `pass` from [QA](02-studio.md#ai-quality-assurance) on that exact file. The one exception is a picture or story fix, which is a reviewer's opinion. The creator can accept it while approving, and the approval records which one. A fault this Mac measured, a missing check or a newer review that doesn't pass still holds the post.
 - **Approval is exact.** It covers the file's digest, words, label, account and timing. Any change needs a fresh approval. A script without a terminal can't approve.
 - **The words are checked.** Limits, three to five hashtags, no links or @ names, and no number the video never says. Code can't check every claim, so read the post.
 - **The right account.** Each upload first asks the platform which account it is signed in to.

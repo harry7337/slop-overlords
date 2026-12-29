@@ -116,7 +116,7 @@ Editorial rank never changes Scout coverage. `GET /api` returns the matching rec
 | `checks` | `file`, `narration`, `subtitles`, `picture` and `story`, each `pass`, `fix` or `missing` |
 | `findings[]` | `check`, `severity` (`fix` or `note`), export-relative `start_ms` and `end_ms`, `problem`, `fix`, and `scene_id` or null. A file-wide issue covers the full interval. |
 
-Only a complete pass for the current file can advance to final review. Any `fix` means `revise`. A missing check, an unavailable model or a changed file means `incomplete`. Earlier reports stay for comparison. A pass grants neither creator approval.
+Only a complete pass for the current file can advance to final review, unless the creator [accepts an open picture or story fix](#studio-to-distribution) while approving. Any `fix` means `revise`. A missing check, an unavailable model or a changed file means `incomplete`. Earlier reports stay for comparison. A pass grants neither creator approval.
 
 `studio.series` and `studio.animate` save a render record beside each cut as `youtube.json` and `tiktok.json`, with `render_id`, `render_sha256`, `episode_id`, `revision`, `title`, `duration_ms` and `scenes[]`. Each scene has `scene_id`, `start_ms`, `end_ms`, `line`, `original`, `shot` and `marks[]`. An animated story has a null `episode_id` and `revision`, and adds `music_db`, the level of its music against the narration on a phone speaker, or null without music. A record whose digest doesn't match the file is ignored. A row in a shot list may carry `shot`, a description of what is visible, which goes into this record.
 
@@ -151,9 +151,9 @@ A run in `.studio/publisher/runs/<run>/` holds `run.json` (`cuts` by destination
 
 - A TikTok `post` has `cover_ms` in place of `title` and `category`. Its `account` also has `organization_id`. `release.mode` is `draft`, `at` or `now`, and only `at` carries a time.
 - `episode_id` and `revision` are null for an animated story. The manifest comes from the [render record](#qa-report) beside the cut, whose digest must match the file.
-- The approval has `approval_id`, `stage` of `final`, `episode_id`, `revision`, `subject_sha256`, `reviewer_id`, `approved_at`, `revoked_at` and the `confirmed` statements. The digest covers the whole manifest as UTF-8 JSON with sorted keys, no spare whitespace and no floats.
+- The approval has `approval_id`, `stage` of `final`, `episode_id`, `revision`, `subject_sha256`, `reviewer_id`, `approved_at`, `revoked_at`, the `confirmed` statements and `accepted`, which is null after a QA pass. The digest covers the whole manifest as UTF-8 JSON with sorted keys, no spare whitespace and no floats.
 - Command-line cuts have no saved editorial approval or usage decisions. The first confirmed statement covers the script, footage and music. When the studio creates manifests, add `editorial_approval_id` and `usage_decision_ids` and recheck them at delivery.
-- Approval needs a QA `pass` for the same digest. Changing a file, word, label, account or time needs a new approval. Never change the post to make an upload pass.
+- Approval needs a QA `pass` for the same digest, or a `revise` whose only open fixes are `picture` or `story` ones the creator accepts one by one. `accepted` then holds that review's `qa_run_id` and its `fixes`. A newer review that isn't a pass holds the post again. The QA report never changes. Changing a file, word, label, account or time needs a new approval. Never change the post to make an upload pass.
 
 ## Distribution to analytics
 

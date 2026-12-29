@@ -134,7 +134,7 @@ class Case(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
-    def cut(self, platform, content=b"picture and sound", verdict="pass", title="The Emu War"):
+    def cut(self, platform, content=b"picture and sound", verdict="pass", title="The Emu War", **review):
         video = self.cuts/f"{platform}.mp4"
         video.write_bytes(content + platform.encode())
         sha = hashlib.sha256(video.read_bytes()).hexdigest()
@@ -143,7 +143,7 @@ class Case(unittest.TestCase):
             scenes=[dict(scene_id="a", start_ms=0, end_ms=50000, line=LINES[platform], original=False, shot="An emu.", marks=[])]))
         report = self.runs/f"{platform}-{len(list(self.runs.glob('*')))}"
         report.mkdir(parents=True)
-        deliver.save(report/"report.json", dict(render_sha256=sha, status=verdict, reviewed_at=f"2027-01-01T00:00:{len(list(self.runs.glob('*'))):02}Z"))
+        deliver.save(report/"report.json", dict(run_id=report.name, render_sha256=sha, status=verdict, reviewed_at=f"2027-01-01T00:00:{len(list(self.runs.glob('*'))):02}Z", **review))
         return video
 
     def written(self, answer=ANSWER):
@@ -195,6 +195,39 @@ class ApprovalTests(Case):
         (self.home/"accounts.json").unlink()
         with self.assertRaisesRegex(ValueError, "Connect TikTok first"):
             self.approved("tiktok", folder=folder)
+
+    def test_the_creator_can_accept_an_open_picture_or_story_fix(self):
+        def review(findings=(("picture", "fix", "Walt walks past."), ("story", "note", "A slow start.")), **checks):
+            self.cut("youtube", verdict="incomplete" if "missing" in checks.values() else "revise",
+                     checks=dict(dict.fromkeys(("file", "narration", "subtitles", "picture", "story"), "pass"), **checks),
+                     findings=[dict(check=c, severity=s, start_ms=6250, end_ms=9292, problem=p, fix="Cut it.") for c, s, p in findings])
+        folder, asked = self.written(), []
+        def answer(says):
+            def ask(platform, m, text):
+                asked.append(text)
+                return says(text)
+            return post.approve(folder, ["youtube"], dict(mode="draft"), ask, self.home, self.runs)
+        def holds():
+            return post.holds(folder, "youtube", self.home, self.runs)
+        review(picture="fix")
+        self.assertEqual(answer(lambda text: "Walt walks past" not in text), [])
+        self.assertEqual(post.approved(folder, "youtube"), (None, None))
+        asked.clear()
+        self.assertEqual(answer(lambda text: True), ["youtube"])
+        self.assertEqual((asked[0], asked[2], len(asked)), (*post.CONFIRMS, 3))
+        self.assertIn("0:06.2", asked[1])
+        approval = post.approved(folder, "youtube")[1]
+        self.assertEqual((approval["confirmed"], [f["problem"] for f in approval["accepted"]["fixes"]]), (asked, ["Walt walks past."]))
+        self.assertEqual(holds(), [])
+        review(picture="fix")  # The same words in a newer review are still a newer review.
+        self.assertIn("newer QA review", holds()[0])
+        review()
+        self.cut("youtube")
+        self.assertEqual(holds(), [])
+        for checks in (dict(subtitles="fix"), dict(picture="fix", file="fix"), dict(picture="missing"), dict(picture="fix", story="missing")):
+            review([(c, "fix", "Broken.") for c, v in checks.items() if v == "fix"], **checks)
+            with self.subTest(checks), self.assertRaisesRegex(ValueError, "hasn't passed QA"):
+                answer(lambda text: True)
 
     def test_any_change_after_approval_holds_the_post(self):
         folder = self.written()
