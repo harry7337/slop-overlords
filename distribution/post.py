@@ -95,7 +95,9 @@ def checked(posts, cuts):
             raise ValueError(f"Keep the {name} caption under 400 characters.")
         if platform == "youtube" and (units(post["title"]) > 100 or "\n" in post["title"] or post["category"] not in CATEGORIES):
             raise ValueError("YouTube needs a one-line title of up to 100 characters and a listed category.")
-        for code, words in post.get("translations", {}).items() if platform == "youtube" else ():
+        if not isinstance(post.get("translations", {}), dict):
+            raise ValueError("translations needs a title and a caption for each language.")
+        for code, words in post.get("translations", {}).items():
             if code not in LANGUAGES or not isinstance(words, dict) or words.keys() != {"title", "caption"}:
                 raise ValueError(f"Each translation needs a title and a caption, in one of {', '.join(LANGUAGES.values())}.")
             worded(LANGUAGES[code], words.values(), said, translated=True)

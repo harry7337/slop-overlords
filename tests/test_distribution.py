@@ -215,7 +215,8 @@ class WritingTests(Case):
         for good in (changed(title="El ejército contra 20.000 emúes"), changed("hi", title="20,000 इमू")):
             post.checked(good, cuts)
         for bad in (changed(title="Contra 50.000 emúes"), changed("hi", title="९८६ इमू"), changed(title="x"*101), changed(title="a\nb"), changed(caption=""),
-                    changed(caption="Más en #historia"), changed(caption="x"*401), changed(notes="x"), changed("xx")):
+                    changed(caption="Más en #historia"), changed(caption="x"*401), changed(notes="x"), changed("xx"),
+                    dict(ANSWER, youtube=dict(ANSWER["youtube"], translations=["hi"])), dict(ANSWER, tiktok=dict(ANSWER["tiktok"], translations={}))):
             with self.subTest(bad["youtube"]["translations"]), self.assertRaises(ValueError):
                 post.checked(bad, cuts)
 
