@@ -47,11 +47,11 @@ All 272 tests passed. The 11 [batch tests](../tests/test_batch.py) use fake plat
 | The Kettle War | 48.0 s | Scheduled | 29 December, 20:30 |
 | Sweden's switch to driving on the right | 53.9 s | Scheduled | 30 December, 12:30 |
 | Liechtenstein's 81 men | 52.5 s | Scheduled | 30 December, 17:00 |
-| The Pig War | 56.8 s | Passed QA. YouTube refused the upload | Not set |
-| The 1904 Olympic marathon | 54.6 s | Passed QA. Post written, not approved | Not set |
-| The Cod Wars | 58.1 s | In correction for two picture fixes | Not set |
+| The Pig War | 56.8 s | Passed QA. YouTube refused the upload. Post in run `20261229T172309Z-14e67f32` | Not set |
+| The 1904 Olympic marathon | 54.6 s | Passed QA. Post in run `20261229T172613Z-db530cf8`, not approved | Not set |
+| The Cod Wars | 57.9 s | Passed QA after one correction. Post in run `20261229T173215Z-b9c17bc1`, not approved | Not set |
 
-- **The channel's daily cap.** YouTube accepted ten uploads between 13:50 and 17:25 and refused the eleventh. The first should drop out of the 24 hours at 13:50 on 30 December.
+- **The channel's daily cap.** YouTube accepted ten uploads between 13:50 and 17:25 and refused the eleventh. The first should drop out of the 24 hours at 13:50 on 30 December. After that, approve the three waiting posts for new times and send them. They fit inside that day's own limit of five.
 - **Effect on the daily batches.** The [batch guard](../distribution/batch.py) sends to YouTube first and stops when it refuses, so TikTok doesn't get that pair either. Batches before 13:50 on 30 December are likely to stop this way. The planned maximum of 20 a day is also above the cap seen here. The creator has to choose what happens then.
 - **A wrong detail.** The marathon's hitchhiker called out "Morning!", but the race started at 3 PM. The YouTube cut now says "Afternoon!". The TikTok cut went live with the old word.
 
