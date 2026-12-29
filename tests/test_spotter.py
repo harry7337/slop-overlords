@@ -58,6 +58,10 @@ class SpotterTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
 
+    def folder(self, name):
+        (self.root/name).mkdir()
+        return self.root/name
+
     def begin(self):
         # Every test shares one reading of the episode.
         return spotter.begin("Who saw the box?", "Test show", "S01E02", EPISODE.parent, self.root/"runs", Path(SHARED.name)/"episodes")
@@ -80,6 +84,14 @@ class SpotterTests(unittest.TestCase):
     def test_long_take_is_split_but_never_across_a_cut(self):
         numbered = spotter.shots(dict(cuts=[4000, 4300, 34000], duration_ms=40000))
         self.assertEqual(numbered, {1: (0, 3958), 3: (4300, 14186), 4: (14186, 24072), 5: (24072, 33958), 6: (34000, 39958)})
+
+    def test_parts_of_a_long_episode_join_without_a_false_cut(self):
+        info = dict(spotter.probe(EPISODE), duration_ms=14000)
+        whole = spotter.cuts(spotter._scan(EPISODE, info, self.folder("one")))
+        with patch.object(spotter, "PART_MS", 3500):
+            parts = spotter._scan(EPISODE, info, self.folder("four"))
+        self.assertEqual((spotter.cuts(parts), len(parts)), (whole, 14*24))
+        self.assertEqual(sorted(p.name for p in (self.root/"one"/"stills").iterdir()), sorted(p.name for p in (self.root/"four"/"stills").iterdir()))
 
     def test_study_finds_true_boundaries_words_and_sudden_sounds_once(self):
         run = self.begin()

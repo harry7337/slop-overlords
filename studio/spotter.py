@@ -21,9 +21,10 @@ from .picker import ADULT
 INSTRUCTIONS = Path(__file__).with_suffix(".md")
 PRIVATE = INSTRUCTIONS.parents[1] / ".studio"
 RUNS, EPISODES = PRIVATE / "spotter-runs", PRIVATE / "episodes"
-VERSION = 1  # Raise it when the way an episode is studied changes.
+VERSION = 2  # Raise it when the way an episode is studied changes.
 STEPS = ("find", "describe", "check")
 FRAME = 1000 / vertical.FPS
+PART_MS = 120000  # An episode is decoded in up to four parts, none shorter than this.
 SHORTEST, LONGEST = 600, 12000  # A usable shot in ms, and the most one entry may offer.
 HEART_DB = -19  # The loudest 0.4 s of a usual Heart line, in dBFS. QA likes a beat about 3 dB under it.
 TEXT = ("subrip", "ass", "ssa", "mov_text", "webvtt")
@@ -63,7 +64,7 @@ def probe(path):
 
 def _scan(path, info, folder):
     """Decode the whole picture once, in parts. Score every frame change and keep two small stills a second."""
-    parts = max(1, min(4, info["duration_ms"]//120000))
+    parts = max(1, min(4, info["duration_ms"]//PART_MS))
     size, tall = info["duration_ms"]/1000/parts, 2*round(160/info["dar"])
     (folder/"stills").mkdir()
 
@@ -86,9 +87,10 @@ def _scan(path, info, folder):
     scores = {}
     with ThreadPoolExecutor(parts) as pool:
         for log in pool.map(part, range(parts)):
-            for at, score in re.findall(r"pts_time:(-?[\d.]+)\n.*?scd\.score=([\d.]+)", log, re.S):
+            for n, (at, score) in enumerate(re.findall(r"pts_time:(-?[\d.]+)\n.*?scd\.score=([\d.]+)", log, re.S)):
                 ms = round(float(at)*1000) - info["offset_ms"]
-                scores[ms] = max(scores.get(ms, 0), float(score))  # Neighbouring parts overlap by a second.
+                # A part's second frame always scores as a jump. Neighbouring parts overlap by a second, which covers it.
+                scores[ms] = max(scores.get(ms, 0), float(score) if n > 1 else 0)
     if not scores or max(scores) < info["duration_ms"]*.98 - 1000:
         raise ValueError(f"{path.name} stops early. The file may be damaged or still downloading.")
     return sorted(scores.items())
