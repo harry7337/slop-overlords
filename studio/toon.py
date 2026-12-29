@@ -454,6 +454,26 @@ def ship(p, m, t, flag="uk", seed=0, still=False, **_):
         p(m, oval(x+foam, -4, 50, 9), WHITE, None, 0, 0x38)
 
 
+def patrol_ship(p, m, t, flag="uk", seed=0, still=False, **_):
+    """A grey twentieth-century ship, for coast guards and navies. The bow is on the right."""
+    p(m, box(-5, -246, 10, 130), "5A606D", INK, 3)
+    p(m, bar(-34, -214, 34, -214, 6), "5A606D", INK, 3)
+    p(m, box(-112, -152, 58, 70, 8), "7F8894")
+    p(m, box(-112, -152, 58, 18), INK, None)
+    p(m, box(-46, -148, 112, 66, 8), "C3CAD1")
+    for x in (-32, 0, 32):
+        p(m, box(x, -136, 22, 22, 4), "2A4A5C", INK, 3)
+    p(m, box(92, -104, 40, 24, 8), "7F8894")
+    p(m, bar(126, -96, 172, -106, 9), "7F8894", INK, 3)
+    p(m, "m -190 -84 l 206 -84 160 -16 b 110 0 -110 0 -164 -12", "9AA4AF")
+    p(m, "m -180 -34 l 172 -34 160 -16 b 110 0 -110 0 -164 -12", "8C3A34", None)
+    banner(p, m, flag, -184, -150, 66, 42)
+    p(m, box(-188, -156, 6, 74), "5A606D", INK, 3)
+    foam = 0 if still else 6*sin(t*3+seed)
+    for x in (-150, -60, 30, 120):
+        p(m, oval(x+foam, -4, 50, 9), WHITE, None, 0, 0x38)
+
+
 def cannon(p, m, t, **_):
     p(within(m, -6, -56, -14), "m -52 -24 l 96 -17 b 106 -16 106 16 96 17 l -52 24 b -76 14 -76 -14 -52 -24", "4A4F5A")
     p(m, "m -76 -8 l 18 -52 34 -30 -60 0", WOOD)
@@ -486,6 +506,7 @@ def crop(p, m, t, eaten=False, seed=0, **_):
 
 
 def grave(p, m, t, **_):
+    """The pig's headstone, snout and all. Never for a person."""
     p(m, "m -92 0 l -92 -150 b -92 -250 92 -250 92 -150 l 92 0", "B9BEC4")
     p(m, oval(0, 0, 130, 20), LEAF, INK, 4)
     p(m, oval(0, -146, 38, 29), PINK, INK, 4)
@@ -603,6 +624,42 @@ def shield(p, m, t, **_):
     p(m, poly([(sin(pi*i/7)*(38 if i % 2 == 0 else 19), -222-cos(pi*i/7)*(38 if i % 2 == 0 else 19)) for i in range(14)]), GOLD, INK, 4)
 
 
+def lights(p, m, t, **_):
+    """A traffic light on its post."""
+    p(m, oval(0, 2, 46, 9), INK, None, 0, 0x90)
+    p(m, box(-8, -170, 16, 172), "5A606D")
+    p(m, box(-42, -330, 84, 178, 16), "2B2F39")
+    for y, colour in ((-296, RED), (-241, GOLD), (-186, "4FAE5B")):
+        p(m, oval(0, y, 22), colour, INK, 4)
+
+
+def wrapped_lights(p, m, t, **_):
+    """The same light, hidden in a tied black bag until the day it is needed."""
+    p(m, oval(0, 2, 46, 9), INK, None, 0, 0x90)
+    p(m, box(-8, -170, 16, 172), "5A606D")
+    p(m, "m -50 -326 b -30 -352 30 -352 50 -326 l 58 -170 b 40 -146 -40 -146 -58 -170", "23262E")
+    for x in (-24, 4, 28):
+        p(m, bar(x, -318, x*1.25, -186, 5), "4A4F5A", None)
+    p(m, box(-24, -166, 48, 18, 6), GOLD, INK, 4)
+
+
+def train(p, m, t, **_):
+    """An engine and a carriage on their own rails. The engine leads to the right."""
+    p(m, box(-420, -8, 840, 10), "6B6F78", None)
+    for x in range(-400, 401, 80):
+        p(m, box(x-8, 0, 16, 14), "6B412D", None)
+    for left, colour, windows in ((-400, "B5533C", (-370, -280, -190, -100)), (12, "8F3B2B", (40, 130))):
+        p(m, box(left, -200, 376, 160, 14), colour)
+        for x in windows:
+            p(m, box(x, -170, 64, 58, 8), "CFE6EA", INK, 4)
+    p(m, "m 262 -170 l 336 -170 b 356 -160 366 -130 368 -112 l 262 -112", "CFE6EA", INK, 4)
+    p(m, box(-24, -84, 36, 14), INK, None)
+    p(m, oval(384, -70, 12), GOLD, INK, 4)
+    for x in (-330, -110, 80, 310):
+        p(m, oval(x, -34, 30), "2B2B33")
+        p(m, oval(x, -34, 12), "B9A98A", None)
+
+
 def smoke(p, m, t, seed=0, still=False, **_):
     """Puffs that rise and thin out."""
     for i in range(4):
@@ -613,7 +670,8 @@ def smoke(p, m, t, seed=0, still=False, **_):
 
 PROPS = dict(ship=ship, cannon=cannon, tent=tent, flag=flag, crop=crop, grave=grave, glass=glass, truck=truck, gun=gun,
              camera=camera, wheat=wheat, medal=medal, bottle=bottle, fish=fish, kettle=kettle,
-             shield=shield, smoke=smoke)
+             shield=shield, smoke=smoke, lights=lights, wrapped_lights=wrapped_lights, train=train,
+             patrol_ship=patrol_ship)
 LOOKS = {*COSTUMES, *FLAGS}
 
 
@@ -821,7 +879,7 @@ def chart(p, t, land):
         p(FLAT, shape, LAND, COAST, 6)
 
 
-def field(p, t, sea=False, dusk=False):
+def field(p, t, sea=False, dusk=False, road=False):
     sky, far, near = ("E9B48C", "A97E72", "7E8A5A") if dusk else (SKY, "A9CF86", GREEN)
     p(FLAT, box(0, 0, W, H), sky, None)
     p(FLAT, oval(850, 420, 92), "FFE08A" if not dusk else "F7D9A0", None)
@@ -839,6 +897,12 @@ def field(p, t, sea=False, dusk=False):
     else:
         p(FLAT, "m 0 900 b 200 780 420 800 600 890 b 780 800 940 790 1080 880 l 1080 1100 0 1100", far, None)
         p(FLAT, "m 0 1010 b 300 960 700 1040 1080 990 l 1080 1920 0 1920", near, None)
+    if road:  # Seen from its near side. shots.LANES says where wheels touch.
+        p(FLAT, box(0, 1048, W, 244), "5C616B", None)
+        for y in (1056, 1276):
+            p(FLAT, box(0, y, W, 7), WHITE, None, 0, 0x50)
+        for x in range(20, W, 180):
+            p(FLAT, box(x, 1160, 100, 10), WHITE, None)
     for i in range(26):
         x, y = 30 + i*211 % 1030, 1290 + i*i*43 % 600
         p(FLAT, f"m {x} {y} l {x+5} {y-22} {x+10} {y} {x+17} {y-16} {x+20} {y}", LEAF, None, 0, 0x50)

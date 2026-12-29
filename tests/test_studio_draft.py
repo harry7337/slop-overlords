@@ -87,6 +87,19 @@ class DraftTests(unittest.TestCase):
         rows = animate.Scene(scene, [dict(start_ms=0, end_ms=3000, text="Hello there.")], 90)
         self.assertRegex(shots.crowding(rows)[0], "judge and “RIGHT ON HIS FACE” overlap")
 
+    def test_a_truck_changes_lanes_on_the_road_and_nowhere_else(self):
+        scene = dict(set="road", cast=[dict(who="truck", slot="left", lane="near", facing="left", goes=dict(to="left", lane="far", at="now")),
+                                       dict(who="truck", slot="right", lane="far"), dict(who="settler")])
+        stage, items = shots.stage(scene)
+        self.assertEqual(stage, dict(kind="field", road=True))
+        person, far, near = items  # The nearer lane is drawn last, over the other one.
+        self.assertEqual((near["y"], near["to"][1]), (shots.LANES["near"], shots.LANES["far"]))
+        self.assertTrue(near["flip"] and near["x"] == near["to"][0])
+        self.assertLess(person["y"], far["y"])
+        for wrong in (dict(set="field", cast=[dict(who="truck", lane="near")]), dict(set="road", cast=[dict(who="truck", lane="middle")])):
+            with self.assertRaisesRegex(ValueError, "unknown lane"):
+                shots.stage(wrong)
+
     def test_an_edit_rechecks_the_line_and_clears_the_approval(self):
         draft.build("goose")
         first = draft.view("goose")

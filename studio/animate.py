@@ -24,7 +24,7 @@ HOLD_MS = 900  # Rest on the last picture.
 CAPTION_Y = 1450  # Keeps two lines above the buttons and description on both apps.
 OUT = Path(__file__).resolve().parents[1] / "library" / "animations"
 
-STAGES = dict(globe={"from", "to", "move", "cy"}, map={"land"}, field={"sea", "dusk"}, room=set(), burst={"colours"})
+STAGES = dict(globe={"from", "to", "move", "cy"}, map={"land"}, field={"sea", "dusk", "road"}, room=set(), burst={"colours"})
 ENTER = ("pop", "left", "right", "top", "bottom", "none")
 COMMON = {"kind", "x", "y", "geo", "size", "at", "until", "to", "go", "by", "enter", "flip", "sound", "cuts"}
 ITEMS = dict(figure={"look", "mood", "pose", "talk", "then", "crowd"}, pig={"mood", "ghost", "munch", "then"},
@@ -201,7 +201,7 @@ class Scene:
         elif kind == "map":
             toon.chart(p, t, self.stage["land"])
         elif kind == "field":
-            toon.field(p, t, self.stage.get("sea", False), self.stage.get("dusk", False))
+            toon.field(p, t, *(self.stage.get(k, False) for k in ("sea", "dusk", "road")))
         elif kind == "room":
             toon.room(p, t)
         else:
@@ -289,7 +289,7 @@ class Scene:
                 squash = 1 + .035*sin(t*13+seed)
             if s.get("ghost"):
                 y += 16*sin(t*2.6)
-        elif kind == "ship":
+        elif kind in ("ship", "patrol_ship"):
             turn, y = 1.6*sin(t*1.7+seed), y + 5*sin(t*2.1+seed)
         elif kind == "flag":
             turn = 2.5*sin(t*3+seed)

@@ -40,6 +40,7 @@ Describe who is there and which words bring them in. Code does the layout. A cue
 ```
 
 - `set`: {sets}. A globe takes `place` as longitude and latitude, and `zoom` as wide, region or close.
+- On the `road` set, give trucks a `lane`, `near` or `far`. We watch from the side, so near-lane traffic facing right is **driving on the right**, and near-lane traffic facing left is driving on the left. The far lane goes the other way. `goes` can name a `lane` too, and then the truck crosses the line. People wait on the far verge.
 - `who`, people: {people}. Nations: usa, uk, {nations}. Things: {things}.
 - `slot`: {slots}, or a number from 0 to 1000 across the frame. `up` lifts someone, such as onto a truck. `size`: {sizes}, or a number. `"back": true` puts someone further away.
 - `mood`: {moods}. `pose`: {poses}. `facing`: left or right, towards the middle by default.
@@ -48,8 +49,10 @@ Describe who is there and which words bring them in. Code does the layout. A cue
 - Keep something happening. After about three seconds with nothing new, a scene feels stuck.
 - `crowd`: 2 to 30 of the same figure. It fills the half of the frame its slot is in, or all of it from `centre`.
 - `says`: `[cue, words, optional end cue]`. Up to 20 characters a line, with `\n` for a second line.
+- `ship` has sails. Use `patrol_ship` for the twentieth century on. `grave` is a pig's headstone with a snout on it, so never use it for people. For a death, let the scene go quiet: calm faces, no jokes and no lettering.
 - `hat` for an emu: {hats}. `munch`, `ghost`, `eaten` and `flag` are for the things that need them.
 - `numbers`, `labels`, `paper` and `bang` add lettering. Use at most one of them with speech.
+- `labels` are `[text, x, y, size]`, shown all scene, in thousandths of the frame. For your own plan of a coast or river, give the script `"charts": {"name": [outline, …]}`, each outline a list of `[x, y]` points of land over sea, and use `"set": "map", "map": "name"`. The gap between two outlines is a river.
 - `cuts`: `["tiktok"]` limits someone to one cut when the two lines differ.
 
 ## Sources

@@ -12,19 +12,22 @@ from .vertical import _width
 # Feet positions, in thousandths of the canvas.
 SLOTS = dict(off_left=-260, far_left=125, left=235, mid_left=365, centre=500, mid_right=635, right=765, far_right=875,
              off_right=1260)
-GROUND = dict(field=655, sea=662, dusk=655, room=662, burst=610, globe=640, map=600)
+GROUND = dict(field=655, sea=662, dusk=655, room=662, burst=610, globe=640, map=600, road=540)  # People wait on the far verge.
+LANES = dict(far=588, near=660)
 SIZES = dict(tiny=.6, small=.85, normal=1.3, big=1.7, huge=2.1)
 # Height of each drawing at size 1, in pixels, so speech starts above the head.
 TALL = dict(figure=375, emu=375, pig=165, ship=300, cannon=100, tent=262, flag=205, crop=85, grave=230, glass=95,
-            truck=215, gun=150, camera=275, wheat=140, medal=175, bottle=215, fish=115, kettle=190, shield=262, smoke=170)
-WIDE = dict(figure=150, emu=230, truck=420, ship=390, gun=270, tent=250, grave=230, pig=250, fish=235, kettle=200, shield=165, smoke=90)
+            truck=215, gun=150, camera=275, wheat=140, medal=175, bottle=215, fish=115, kettle=190, shield=262, smoke=170,
+            lights=332, wrapped_lights=346, train=202, patrol_ship=246)
+WIDE = dict(figure=150, emu=230, truck=420, ship=390, gun=270, tent=250, grave=230, pig=250, fish=235, kettle=200, shield=165, smoke=90,
+            lights=90, wrapped_lights=116, train=840, patrol_ship=400)
 LEFT = {"pig", "emu", "fish"}  # Drawn facing left. Everything else faces right.
 ZOOM = dict(wide=470, region=900, close=1500)
 CAST = {"who", "slot", "up", "size", "back", "mood", "pose", "facing", "at", "until", "enter", "goes", "talks", "says", "then",
-        "crowd", "by", "geo", "ghost", "munch", "hat", "eaten", "flag", "cuts", "sound"}
+        "crowd", "by", "geo", "ghost", "munch", "hat", "eaten", "flag", "cuts", "sound", "lane"}
 SCENE = {"id", "youtube", "tiktok", "uses", "basis", "note", "stamp", "set", "place", "from", "zoom", "colours", "map",
          "cast", "numbers", "labels", "paper", "bang", "extra"}
-SETS = ("field", "sea", "dusk", "room", "burst", "globe", "map")
+SETS = ("field", "sea", "dusk", "road", "room", "burst", "globe", "map")
 
 
 def _slot(value):
@@ -39,7 +42,7 @@ def _stage(scene):
     kind = scene.get("set", "field")
     if kind not in SETS:
         raise ValueError(f"unknown set {kind}. Use {', '.join(SETS)}.")
-    if kind in ("sea", "dusk"):
+    if kind in ("sea", "dusk", "road"):
         return kind, {"kind": "field", kind: True}
     if kind == "burst":
         return kind, dict(kind="burst", colours=scene.get("colours", ["E9C46A", "F0D28A"]))
@@ -51,6 +54,12 @@ def _stage(scene):
         a, b, far = [*scene.get("from", (lon-35, lat*.6)), min(near, 470)]
         return kind, {"kind": "globe", "from": [a, b, far], "to": [lon, lat, near], "move": [0, .75], "cy": 830}
     return kind, dict(kind=kind)
+
+
+def _lane(name, kind):
+    if kind != "road" or name not in LANES:
+        raise ValueError(f"unknown lane {name}. Use near or far, on the road set.")
+    return LANES[name]
 
 
 def _actor(actor, kind, ground):
@@ -66,16 +75,16 @@ def _actor(actor, kind, ground):
     for key in ("mood", "pose", "at", "until", "by", "enter", "ghost", "munch", "hat", "eaten", "flag", "cuts", "then"):
         if key in actor:
             item[key] = actor[key]
-    size = actor.get("size", "normal")
+    size = actor.get("size", .9 if "lane" in actor else "normal")
     size = SIZES[size] if size in SIZES else float(size)
-    x, y = _slot(actor.get("slot", "centre")), ground
+    x, y = _slot(actor.get("slot", "centre")), _lane(actor["lane"], kind) if "lane" in actor else ground
     y -= actor.get("up", 0)
     if actor.get("back"):  # Further away, so smaller and higher.
         size, y = size*.7, y-95
     heading = _slot(actor["goes"]["to"])-x if "goes" in actor else 1 if x < 480 else -1 if x > 520 or drawing in LEFT else 1
     facing = actor.get("facing", "right" if heading >= 0 else "left")
     # Lettering on a ship's or truck's side would mirror, and those read fine either way.
-    if drawing in ("figure", "pig", "emu", "gun", "truck", "fish", "cannon", "camera") and (facing == "left") != (drawing in LEFT):
+    if drawing in ("figure", "pig", "emu", "gun", "truck", "fish", "cannon", "camera", "train", "patrol_ship") and (facing == "left") != (drawing in LEFT):
         item["flip"] = True
     if "crowd" in actor:
         n = actor["crowd"]
@@ -100,6 +109,7 @@ def _actor(actor, kind, ground):
     if "goes" in actor:
         goes = actor["goes"]
         x = _slot(goes["to"])
+        y = _lane(goes["lane"], kind) if "lane" in goes else y
         item.update(to=[round(x), round(y)], **{k: goes[j] for k, j in (("go", "at"), ("by", "by")) if j in goes})
         item.setdefault("enter", "none")
     if "at" not in item:
@@ -123,7 +133,7 @@ def stage(scene):
         raise ValueError(f"unknown setting {', '.join(sorted(unknown))}.")
     kind, setting = _stage(scene)
     items, speech = [], []
-    for actor in sorted(scene.get("cast", []), key=lambda a: not a.get("back")):
+    for actor in sorted(scene.get("cast", []), key=lambda a: (not a.get("back"), {"far": 1, "near": 2}.get(a.get("lane"), 0))):
         item, head = _actor(actor, kind, GROUND[kind])
         items.append(item)
         said = actor.get("says", [])

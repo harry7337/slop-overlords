@@ -207,8 +207,8 @@ Every new cut, from film, TV or animation, has a quiet tune underneath. [The com
 | `tiktok` | 65–90 seconds | Aim near 70 seconds and earn the extra time with a new beat |
 
 - **Story file.** Each scene has a line per cut, a `basis` saying what supports it, a stage and items. Leave a cut out of `lines` to drop the scene from it. A length outside the limits stops the render.
-- **Stages.** A turning globe, a sea chart, a field or shore, a room, or a sunburst.
-- **Items.** Sixteen costumed figures, a figure in the colours of 17 more countries, a pig, an emu, ships, a truck, guns, tents, flags, crops, speech bubbles, counters, route lines and labels. Figures blink, bob, change mood and talk.
+- **Stages.** A turning globe, a sea chart, a field or shore, a two-lane road seen from its side, a room, or a sunburst.
+- **Items.** Sixteen costumed figures, a figure in the colours of 17 more countries, a pig, an emu, sailing ships, a modern patrol ship, a truck, a train, traffic lights, guns, tents, flags, crops, speech bubbles, counters, route lines and labels. Figures blink, bob, change mood and talk.
 - **Timing.** An item appears on a phrase from the line, such as `"at": "two channels"`. The time comes from the measured subtitles, so it's close but not word-exact. A phrase missing from the line is an error.
 - **Sound.** Heart narration, small effects made in code, and one loudness pass towards −14 LUFS. Heart says years in pairs, such as "eighteen fifty-nine", and large numbers and money in full.
 - **Music.** The same tunes as [film and TV cuts](#music). An optional top-level `music` in the story file names the mood.
