@@ -196,6 +196,24 @@ class BatchTests(Case):
         self.assertEqual([(c["story"], c["state"]) for c in job["late"]], [("story-one", "held"), ("story-three", "published")])
         self.assertEqual((self.results(slot), self.google.starts), (["held", "published", "published", "published"], 2))
 
+    def test_a_cut_queued_before_the_first_batch_goes_out_without_a_new_tiktok_post(self):
+        self.cuts = self.root/"Campaign"
+        self.cuts.mkdir()
+        folder = self.pair("Campaign")
+        waiting = self.home/"batches"/"2026-12-29-campaign"
+        waiting.mkdir(parents=True)
+        deliver.save(waiting/"batch.json", dict(slot=waiting.name, jobs=[dict(story="campaign", publisher_run=folder.name, results=dict(youtube="held"))]))
+        slot = batch.start(self.home)
+        self.assertEqual([(c["story"], c["state"]) for c in self.go(slot, "Story one")["late"]], [("campaign", "published")])
+        self.assertEqual((self.results(waiting.name), self.google.starts, len(self.buffer.posts)), (["published"], 2, 1))
+
+    def test_a_held_cut_the_creator_removed_stays_removed(self):
+        slot = self.held("Story one")
+        where = deliver.path_for(dict(story="story-one", destination="youtube"), self.home)
+        deliver.save(where, dict(deliver.read(where), state="cancelled"))
+        self.assertEqual(self.go(slot, "Story two")["late"], [])
+        self.assertEqual(self.google.starts, 1)
+
     def test_trouble_with_a_held_cut_stops_the_batch_after_the_new_story(self):
         slot = self.held("Story one")
         self.google.trouble = [None, None, "refuse"]

@@ -148,8 +148,9 @@ def late(slot, config, state, home, runs):
         for job in batch["jobs"]:
             if job["results"].get("youtube") != "held":
                 continue
-            record = deliver.read(deliver.path_for(dict(story=job["story"], destination="youtube"), home))
-            sent = outcome("youtube", record) == "held"  # Otherwise somebody has already sent it.
+            where = deliver.path_for(dict(story=job["story"], destination="youtube"), home)
+            record = deliver.read(where) if where.is_file() else dict(state="failed")
+            sent = record["state"] == "failed"  # Nothing is on YouTube yet. Otherwise somebody has already sent or removed it.
             if sent:
                 used, folder = post.used_today("youtube", home), home / "runs" / job["publisher_run"]
                 if job["story"] not in used and len(used) >= spare:
