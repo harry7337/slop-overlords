@@ -708,10 +708,7 @@ def wrapped_lights(p, m, t, **_):
 
 
 def train(p, m, t, **_):
-    """An engine and a carriage on their own rails. The engine leads to the right."""
-    p(m, box(-420, -8, 840, 10), "6B6F78", None)
-    for x in range(-400, 401, 80):
-        p(m, box(x-8, 0, 16, 14), "6B412D", None)
+    """An engine and a carriage. The engine leads to the right. The rails belong to the stage, so they stay still."""
     for left, colour, windows in ((-400, "B5533C", (-370, -280, -190, -100)), (12, "8F3B2B", (40, 130))):
         p(m, box(left, -200, 376, 160, 14), colour)
         for x in windows:
@@ -722,6 +719,36 @@ def train(p, m, t, **_):
     for x in (-330, -110, 80, 310):
         p(m, oval(x, -34, 30), "2B2B33")
         p(m, oval(x, -34, 12), "B9A98A", None)
+
+
+def _keep_right(p, m, x, y, size):
+    """A plain H with an arrow, for Sweden's 1967 switch. Not a copy of the campaign's own logo."""
+    k = within(m, x, y, 0, size)
+    for path in (bar(-26, -34, -26, 34, 13), bar(26, -34, 26, 34, 13), bar(-26, 0, 26, 0, 13)):
+        p(k, path, "3D63B8", None)
+    p(k, "m 20 -52 l 58 -34 20 -16", GOLD, INK, 3)
+
+
+def carton(p, m, t, **_):
+    """A milk carton with the logo on it."""
+    p(m, "m -56 -150 l 56 -150 36 -206 -36 -206", "E4EEF2")
+    p(m, box(-40, -226, 80, 24, 5), WHITE)
+    p(m, box(-56, -152, 112, 152, 6), WHITE)
+    p(m, box(-56, -30, 112, 30, 6), "3D63B8")
+    _keep_right(p, m, 0, -88, 1)
+
+
+def pants(p, m, t, **_):
+    """A pair of underpants with the logo on them, held up by nobody."""
+    p(m, "m -96 -170 l 96 -170 104 -96 b 70 -92 34 -62 26 -18 l -26 -18 b -34 -62 -70 -92 -104 -96", WHITE)
+    p(m, box(-99, -184, 198, 26, 8), "3D63B8")
+    _keep_right(p, m, 0, -100, .8)
+
+
+def peach(p, m, t, **_):
+    p(m, "m 0 -84 b 48 -100 66 -60 52 -28 b 40 0 14 2 0 0 b -14 2 -40 0 -52 -28 b -66 -60 -48 -100 0 -84", "F2A15F")
+    p(m, "m 0 -84 b -16 -60 -14 -30 0 -2", "F2A15F", "C9713B", 4)
+    p(m, "m 2 -86 b 14 -116 46 -116 58 -104 b 44 -86 20 -80 2 -86", LEAF, INK, 4)
 
 
 def smoke(p, m, t, seed=0, still=False, **_):
@@ -735,7 +762,8 @@ def smoke(p, m, t, seed=0, still=False, **_):
 PROPS = dict(ship=ship, cannon=cannon, tent=tent, flag=flag, crop=crop, grave=grave, glass=glass, truck=truck, gun=gun,
              camera=camera, wheat=wheat, medal=medal, bottle=bottle, fish=fish, kettle=kettle,
              shield=shield, smoke=smoke, lights=lights, wrapped_lights=wrapped_lights, train=train,
-             patrol_ship=patrol_ship, trawler=trawler, net=net, cutter=cutter, gramophone=gramophone, submarine=submarine)
+             patrol_ship=patrol_ship, carton=carton, pants=pants, peach=peach,
+             trawler=trawler, net=net, cutter=cutter, gramophone=gramophone, submarine=submarine)
 LOOKS = {*COSTUMES, *FLAGS}
 
 
@@ -957,7 +985,7 @@ def chart(p, t, land):
         p(FLAT, shape, LAND, COAST, 6)
 
 
-def field(p, t, sea=False, dusk=False, road=False):
+def field(p, t, sea=False, dusk=False, road=False, rails=False):
     sky, far, near = ("E9B48C", "A97E72", "7E8A5A") if dusk else (SKY, "A9CF86", GREEN)
     p(FLAT, box(0, 0, W, H), sky, None)
     p(FLAT, oval(850, 420, 92), "FFE08A" if not dusk else "F7D9A0", None)
@@ -981,6 +1009,12 @@ def field(p, t, sea=False, dusk=False, road=False):
             p(FLAT, box(0, y, W, 7), WHITE, None, 0, 0x50)
         for x in range(20, W, 180):
             p(FLAT, box(x, 1160, 100, 10), WHITE, None)
+    if rails:  # Two lines across the whole frame, one for each way.
+        for y in (1129, 1267):
+            p(FLAT, box(0, y-16, W, 34), "B9A98A", None)
+            for x in range(12, W, 60):
+                p(FLAT, box(x, y-10, 26, 24), "6B412D", None)
+            p(FLAT, box(0, y-6, W, 8), "5C616B", None)
     for i in range(26):
         x, y = 30 + i*211 % 1030, 1290 + i*i*43 % 600
         p(FLAT, f"m {x} {y} l {x+5} {y-22} {x+10} {y} {x+17} {y-16} {x+20} {y}", LEAF, None, 0, 0x50)

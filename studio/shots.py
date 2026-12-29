@@ -12,22 +12,22 @@ from .vertical import _width
 # Feet positions, in thousandths of the canvas.
 SLOTS = dict(off_left=-260, far_left=125, left=235, mid_left=365, centre=500, mid_right=635, right=765, far_right=875,
              off_right=1260)
-GROUND = dict(field=655, sea=662, dusk=655, room=662, burst=610, globe=640, map=600, road=540)  # People wait on the far verge.
+GROUND = dict(field=655, sea=662, dusk=655, room=662, burst=610, globe=640, map=600, road=540, rails=540)  # People wait on the far verge.
 LANES = dict(far=588, near=660)
 SIZES = dict(tiny=.6, small=.85, normal=1.3, big=1.7, huge=2.1)
 # Height of each drawing at size 1, in pixels, so speech starts above the head.
 TALL = dict(figure=375, emu=375, pig=165, ship=300, cannon=100, tent=262, flag=205, crop=85, grave=230, glass=95,
             truck=215, gun=150, camera=275, wheat=140, medal=175, bottle=215, fish=115, kettle=190, shield=262, smoke=170,
-            lights=332, wrapped_lights=346, train=202, patrol_ship=246, trawler=250, net=86, cutter=200, gramophone=290, submarine=200)
+            lights=332, wrapped_lights=346, train=202, patrol_ship=246, carton=226, pants=184, peach=110, trawler=250, net=86, cutter=200, gramophone=290, submarine=200)
 WIDE = dict(figure=150, emu=230, truck=420, ship=390, gun=270, tent=250, grave=230, pig=250, fish=235, kettle=200, shield=165, smoke=90,
-            lights=90, wrapped_lights=116, train=840, patrol_ship=400, trawler=560, net=170, cutter=180, gramophone=200, submarine=430)
+            lights=90, wrapped_lights=116, train=840, patrol_ship=400, carton=112, pants=200, peach=110, trawler=560, net=170, cutter=180, gramophone=200, submarine=430)
 LEFT = {"pig", "emu", "fish"}  # Drawn facing left. Everything else faces right.
 ZOOM = dict(wide=470, region=900, close=1500)
 CAST = {"who", "slot", "up", "size", "back", "mood", "pose", "facing", "at", "until", "enter", "goes", "talks", "says", "then",
         "crowd", "by", "geo", "ghost", "munch", "hat", "eaten", "flag", "cuts", "sound", "lane"}
 SCENE = {"id", "youtube", "tiktok", "uses", "basis", "note", "stamp", "set", "place", "from", "zoom", "colours", "map",
          "cast", "numbers", "labels", "pins", "paper", "bang", "extra"}
-SETS = ("field", "sea", "dusk", "road", "room", "burst", "globe", "map")
+SETS = ("field", "sea", "dusk", "road", "rails", "room", "burst", "globe", "map")
 
 
 def _slot(value):
@@ -42,7 +42,7 @@ def _stage(scene):
     kind = scene.get("set", "field")
     if kind not in SETS:
         raise ValueError(f"unknown set {kind}. Use {', '.join(SETS)}.")
-    if kind in ("sea", "dusk", "road"):
+    if kind in ("sea", "dusk", "road", "rails"):
         return kind, {"kind": "field", kind: True}
     if kind == "burst":
         return kind, dict(kind="burst", colours=scene.get("colours", ["E9C46A", "F0D28A"]))
@@ -57,8 +57,8 @@ def _stage(scene):
 
 
 def _lane(name, kind):
-    if kind != "road" or name not in LANES:
-        raise ValueError(f"unknown lane {name}. Use near or far, on the road set.")
+    if kind not in ("road", "rails") or name not in LANES:
+        raise ValueError(f"unknown lane {name}. Use near or far, on the road or rails set.")
     return LANES[name]
 
 
@@ -68,6 +68,10 @@ def _actor(actor, kind, ground):
     if unknown:
         raise ValueError(f"unknown cast setting {', '.join(sorted(unknown))}.")
     who = actor["who"]
+    if who == "train":
+        if kind != "rails":
+            raise ValueError("a train needs the rails set, so its track stays still.")
+        actor = dict({"lane": "near"}, **actor)
     drawing = who if who in TALL and who != "figure" else "figure"
     item = dict(kind=drawing)
     if drawing == "figure":
@@ -133,7 +137,7 @@ def stage(scene):
         raise ValueError(f"unknown setting {', '.join(sorted(unknown))}.")
     kind, setting = _stage(scene)
     items, speech = [], []
-    for actor in sorted(scene.get("cast", []), key=lambda a: (not a.get("back"), {"far": 1, "near": 2}.get(a.get("lane"), 0))):
+    for actor in sorted(scene.get("cast", []), key=lambda a: (not a.get("back"), {"far": 1, "near": 2}.get(a.get("lane", "near" if a["who"] == "train" else None), 0))):
         item, head = _actor(actor, kind, GROUND[kind])
         items.append(item)
         said = actor.get("says", [])

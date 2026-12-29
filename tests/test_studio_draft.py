@@ -110,6 +110,16 @@ class DraftTests(unittest.TestCase):
         self.assertNotIn("20,000", shown(20_000, .3))
         self.assertIn("20,000", shown(20_000, .7))
 
+    def test_a_train_runs_on_rails_that_stay_still(self):
+        stage, items = shots.stage(dict(set="rails", cast=[dict(who="train", slot="left", goes=dict(to="off_right", at=0)),
+                                                           dict(who="train", lane="far", facing="left")]))
+        self.assertEqual((stage, [i["y"] for i in items]), (dict(kind="field", rails=True), [shots.LANES["far"], shots.LANES["near"]]))
+        scene = animate.Scene(dict(stage=stage, items=[]), [dict(start_ms=0, end_ms=3000, text="Trains.")], 90)
+        rails = [[d for d in scene.draw(t) if "6B412D"[4:] + "6B412D"[2:4] + "6B412D"[:2] in d] for t in (.5, 2)]
+        self.assertTrue(rails[0] and rails[0] == rails[1])
+        with self.assertRaisesRegex(ValueError, "a train needs the rails set"):
+            shots.stage(dict(set="field", cast=[dict(who="train")]))
+
     def test_a_pin_stays_on_its_place_as_the_globe_turns(self):
         place = [-18.5, 65]
         setting, items = shots.stage(dict(set="globe", place=[-19, 63], pins=[dict(text="ICELAND", place=place, ring=7)]))

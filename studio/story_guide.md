@@ -41,6 +41,7 @@ Describe who is there and which words bring them in. Code does the layout. A cue
 
 - `set`: {sets}. A globe takes `place` as longitude and latitude, and `zoom` as wide, region or close.
 - On the `road` set, give trucks a `lane`, `near` or `far`. We watch from the side, so near-lane traffic facing right is **driving on the right**, and near-lane traffic facing left is driving on the left. The far lane goes the other way. `goes` can name a `lane` too, and then the truck crosses the line. People wait on the far verge.
+- On the `rails` set, two tracks cross the frame and trains take the same lanes. A `train` works only there.
 - `who`, people: {people}. Nations: usa, uk, {nations}. Things: {things}.
 - `slot`: {slots}, or a number from 0 to 1000 across the frame. `up` lifts someone, such as onto a truck. `size`: {sizes}, or a number. `"back": true` puts someone further away.
 - `mood`: {moods}. `pose`: {poses}. `facing`: left or right, towards the middle by default.
@@ -49,7 +50,7 @@ Describe who is there and which words bring them in. Code does the layout. A cue
 - Keep something happening. After about three seconds with nothing new, a scene feels stuck.
 - `crowd`: 2 to 30 of the same figure. It fills the half of the frame its slot is in, or all of it from `centre`.
 - `says`: `[cue, words, optional end cue]`. Up to 20 characters a line, with `\n` for a second line.
-- `ship` has sails. Use `patrol_ship` for warships and coast guards from the twentieth century on, and `trawler` for a fishing boat with its net out. Its net is gone with `"then": {"at": "a phrase", "eaten": true}`. `net` is a full net on its own and `cutter` is the hook that cut them. `grave` is a pig's headstone with a snout on it, so never use it for people. For a death, let the scene go quiet: calm faces, no jokes and no lettering.
+- `ship` has sails. Use `patrol_ship` for warships and coast guards from the twentieth century on, and `trawler` for a fishing boat with its net out. Its net is gone with `"then": {"at": "a phrase", "eaten": true}`. `carton` and `pants` carry Sweden's keep-right logo. `net` is a full net on its own and `cutter` is the hook that cut them. `grave` is a pig's headstone with a snout on it, so never use it for people. For a death, let the scene go quiet: calm faces, no jokes and no lettering.
 - `hat` for an emu: {hats}. `munch`, `ghost`, `eaten` and `flag` are for the things that need them.
 - `numbers` over 20 climb to their figure in about half a second. Bring them in just before the voice says them. Smaller ones appear as they are.
 - `numbers`, `labels`, `paper` and `bang` add lettering. Use at most one of them with speech.
