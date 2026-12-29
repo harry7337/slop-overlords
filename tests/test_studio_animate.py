@@ -55,15 +55,15 @@ class AnimateTests(unittest.TestCase):
                 self.noise_bed(seconds)
                 mix = voice[:]
                 under = animate._add_music(mix, Path(tmp))
-                self.assertTrue(-19 < under < -14, under)
+                self.assertTrue(-14 < under < -9, under)
                 self.assertEqual(len(mix), len(voice))
                 bed = [m-v for m, v in zip(mix, voice)]
                 self.assertEqual((bed[0], bed[-1]), (0, 0))
                 middle = bed[rate:2*rate]
                 ratio = sum(v*v for v in middle)/sum(v*v for v in voice[rate:2*rate])
-                self.assertTrue(.015 < ratio < .04, ratio)
-                self.assertLessEqual(max(map(abs, bed)), 4096)
-                self.assertLess(max(map(abs, bed[:240])), 60)
+                self.assertTrue(.05 < ratio < .12, ratio)
+                self.assertLessEqual(max(map(abs, bed)), 8192)
+                self.assertLess(max(map(abs, bed[:240])), 110)
                 self.assertLess(max(map(abs, bed[-240:])), 10)
 
     def test_a_tune_buried_in_bass_is_still_heard_on_a_phone(self):
@@ -74,7 +74,7 @@ class AnimateTests(unittest.TestCase):
             out.writeframes(tune.tobytes())
         mix = array("h", (v//9 for v in array("h", Random(10).randbytes(8*rate))))
         under = animate._add_music(mix, self.folder)
-        self.assertTrue(-24 < under < -12, under)
+        self.assertTrue(-20 < under < -8, under)
 
     def test_music_fallback_is_explicit_and_a_broken_recording_is_refused(self):
         mix = array("h", [100] * heart.RATE)

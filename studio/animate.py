@@ -27,7 +27,7 @@ OUT = Path(__file__).resolve().parents[1] / "library" / "animations"
 MUSIC = OUT.parent / "music" / "animation.wav"
 # Bass that a phone can't play would set the level and hide the tune, so take it out before measuring.
 MUSIC_TONE = "highpass=f=200:p=2,highpass=f=200:p=2,treble=g=6:f=700"
-MUSIC_DB = -16  # Beside the narration. Subtle, but still there on a phone.
+MUSIC_DB = -11  # Beside the narration. The creator could hear –16 and asked for more.
 
 STAGES = dict(globe={"from", "to", "move", "cy"}, map={"land"}, field={"sea", "dusk"}, room=set(), burst={"colours"})
 ENTER = ("pop", "left", "right", "top", "bottom", "none")
@@ -421,12 +421,12 @@ def _add_music(mix, work):
             bed[i-overlap] = round(bed[i-overlap] + (bed[i] - bed[i-overlap]) * i / overlap)
         bed.extend(loop[:len(mix)-len(bed)])
 
-    # A single loud note is trimmed at –18 dBFS. It must not turn the whole tune down.
+    # A single loud note is trimmed at –12 dBFS. It must not turn the whole tune down.
     gain = 10**(MUSIC_DB/20) * (sum(v*v for v in mix) / sum(v*v for v in bed)) ** .5
     intro, outro = heart.RATE // 2, heart.RATE * 3 // 2
     for i, v in enumerate(bed):
         fade = min(1, i/intro, (len(mix)-1-i)/outro)
-        bed[i] = round(max(-4096, min(4096, v*gain))*fade)
+        bed[i] = round(max(-8192, min(8192, v*gain))*fade)
     under = _on_a_phone(bed, work) - _on_a_phone(mix, work)
     for i, v in enumerate(bed):
         mix[i] = max(-32768, min(32767, mix[i] + v))

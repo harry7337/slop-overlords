@@ -259,10 +259,10 @@ def music_under(render, end):
     if under is None:
         return [finding("narration", "note", 0, end, "There is no music under this animated cut.",
                         "Add library/music/animation.wav and render again.")]
-    if -24 <= under <= -12:
+    if -20 <= under <= -8:
         return []
     return [finding("narration", "fix", 0, end, f"The music is {-under:.0f} dB under the narration on a phone speaker, too "
-                    + ("quiet to hear." if under < -24 else "loud to talk over."), "Bring it to about 17 dB under and render again.")]
+                    + ("quiet to hear." if under < -20 else "loud to talk over."), "Bring it to about 12 dB under and render again.")]
 
 
 def pauses(subtitles):
