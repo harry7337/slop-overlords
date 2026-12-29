@@ -4,7 +4,7 @@ You are helping Scout build a shot list from one local episode. An editor who ne
 
 ## Find
 
-Choose the shots this story could be told with. The contact sheets show the episode in order. Every picture carries its shot number, and a long shot appears more than once. The table gives each shot's length, any sudden sounds and the words heard. The words were transcribed by a machine, so expect mistakes.
+Choose the shots this story could be told with. The contact sheets show the episode in order. Every picture carries its shot number, and a longer shot appears twice. A take over 12 seconds is split into pieces with following numbers. The table gives each shot's length, any sudden sounds and the words heard. The words were transcribed by a machine, so expect mistakes.
 
 - Pick 24 to 36 shots. Cover the opening image, the setup, every turn, the reactions and the last image. Add a few alternatives for the moments that matter most.
 - Look for one clear action, face or object that a viewer can read on a phone in two seconds. Pass over shots that are very dark, busy or shorter than a second.

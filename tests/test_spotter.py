@@ -77,6 +77,10 @@ class SpotterTests(unittest.TestCase):
         score[33] = 14
         self.assertEqual(spotter.cuts([(i*42, s) for i, s in enumerate(score)]), [420, 1386])
 
+    def test_long_take_is_split_but_never_across_a_cut(self):
+        numbered = spotter.shots(dict(cuts=[4000, 4300, 34000], duration_ms=40000))
+        self.assertEqual(numbered, {1: (0, 3958), 3: (4300, 14186), 4: (14186, 24072), 5: (24072, 33958), 6: (34000, 39958)})
+
     def test_study_finds_true_boundaries_words_and_sudden_sounds_once(self):
         run = self.begin()
         index = spotter.read_json(Path(spotter.read_json(run/"run.json")["study"])/"index.json")

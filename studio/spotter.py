@@ -181,9 +181,14 @@ def study(path, checksum, root=EPISODES):
 
 
 def shots(index):
-    """Number every stretch between two cuts. Stop a frame early so rounding can't show the next shot."""
-    edges = [0, *(t for t in index["cuts"] if t > 0), index["duration_ms"]]
-    return {n: (a, b-math.ceil(FRAME)) for n, (a, b) in enumerate(zip(edges, edges[1:]), 1) if b-FRAME-a >= SHORTEST}
+    """Number every stretch between two cuts. Stop a frame early so rounding can't show the next shot.
+    A long take becomes several pieces, so an agent can point at one part of it."""
+    edges, pieces = [0, *(t for t in index["cuts"] if t > 0), index["duration_ms"]], []
+    for a, b in zip(edges, edges[1:]):
+        b -= math.ceil(FRAME)
+        parts = math.ceil((b-a)/10000) if b-a > LONGEST else 1
+        pieces += [(a + (b-a)*k//parts, a + (b-a)*(k+1)//parts) for k in range(parts)]
+    return {n: (a, b) for n, (a, b) in enumerate(pieces, 1) if b-a >= SHORTEST}
 
 
 # --- Pictures for the agents ----------------------------------------------------------------
@@ -229,10 +234,10 @@ def _crop(pan):
 
 
 def overview(home, index, numbered, folder):
-    """One still per shot, or up to three for a long one, on numbered contact sheets."""
+    """One still per shot, or two for one over ten seconds, on numbered contact sheets."""
     cells = []
     for n, (a, b) in numbered.items():
-        count = min(3, 1 + (b-a)//8000)
+        count = 1 + (b-a > 10000)
         for k in range(count):
             slot = round((a + (b-a)*(2*k+1)/(2*count) + index["offset_ms"])/500)
             still = home/"stills"/f"{slot:06}.jpg"
