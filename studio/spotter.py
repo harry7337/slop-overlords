@@ -38,7 +38,7 @@ milliseconds since the shot began, inside the frames shown. at lists [time, left
 sound_ms is null or 125 to 6000. Leave out a shot that shows nothing useful.""",
     check="""Return only one JSON object, without markdown fences, with one entry for every id in the assignment.
 {"shots": [{"id": "...", "description": "right" or "wrong", "crop": "keeps", "loses" or "none",
- "sound": "fits", "no" or "none", "problem": ""}]}. No other keys.""")
+ "sound": "fits", "no" or "none", "problem": "", "correction": ""}]}. No other keys.""")
 
 
 # --- Study the episode once, on this Mac ----------------------------------------------------
@@ -271,19 +271,19 @@ def strips(path, numbered, folder):
 
 
 def proofs(path, entries, folder):
-    """The full picture and, where one was chosen, the exact crop from start to end."""
+    """Nine moments from each shot. With a crop, five show exactly what a phone would and four the full picture between them."""
     def one(entry):
         output, length = folder/f"{entry['id']}.jpg", entry["available_ms"]
         with tempfile.TemporaryDirectory(dir=folder) as tmp:
             tmp = Path(tmp)
             chains = ["scale=500:-2"] + ([f"{_crop(entry['pan'])},scale=300:534"] if "pan" in entry else [])
-            made, at = _frames(path, round(entry["start"]*1000), _spread(length-FRAME, 5 if "pan" in entry else 6), chains, tmp, "f")
+            made, at = _frames(path, round(entry["start"]*1000), _spread(length-FRAME, 9), chains, tmp, "f")
             stamps = [f"{entry['id']}  {t/1000:.1f}s" for t in at]
             if "pan" not in entry:
                 _sheet(made[0], stamps, 3, "null", output)
             else:
-                _sheet(made[0][::2], stamps[::2], 3, "null", tmp/"wide.jpg")
-                _sheet(made[1], [f"{t/1000:.1f}s" for t in at], 5, "null", tmp/"tall.jpg")
+                _sheet(made[0][1::2], stamps[1::2], 4, "null", tmp/"wide.jpg")
+                _sheet(made[1][::2], stamps[::2], 5, "null", tmp/"tall.jpg")
                 roughcut._run(["-i", str(tmp/"tall.jpg"), "-i", str(tmp/"wide.jpg"), "-filter_complex",
                                "[0:v]scale=1500:-2[a];[1:v]scale=1500:-2[b];[a][b]vstack", "-frames:v", "1", "-q:v", "3", str(output)],
                               "Couldn't lay out the frames.")
@@ -329,6 +329,10 @@ def pan_for(keep, start, end, dar):
     return round(x/(100-width), 3)
 
 
+def usable(text):
+    return isinstance(text, str) and 0 < len(text.strip()) <= 600 and text.isprintable() and not ADULT.search(text)
+
+
 def entry(row, numbered, code, index):
     """Turn one description into a shot Crafter can use. Times come from the cuts, never from the agent."""
     text, begin, end = row["description"], row["from_ms"], row["to_ms"]
@@ -340,7 +344,7 @@ def entry(row, numbered, code, index):
     end = min(end, b-a, begin+LONGEST)
     if end-begin < SHORTEST:
         raise ValueError("It is too short to use.")
-    if not isinstance(text, str) or not 0 < len(text.strip()) <= 600 or not text.isprintable() or ADULT.search(text):
+    if not usable(text):
         raise ValueError("Its description is missing, too long or not usable.")
     keep = row["keep"]
     if (not isinstance(keep, list) or not keep or not all(isinstance(k, dict) and k.keys() == {"what", "at"} and isinstance(k["what"], str)
@@ -408,19 +412,23 @@ def describe(folder, path, numbered, code, index):
 
 
 def judge(folder, entries):
-    """Apply the second pair of eyes. A wrong description goes, a bad crop becomes the full frame."""
-    verdicts = {row["id"]: row for row in answer(folder, "shots", {"id", "description", "crop", "sound", "problem"}) if isinstance(row["id"], str)}
+    """Apply the second pair of eyes. A wrong description is replaced or left out, and a bad crop becomes the full frame."""
+    verdicts = {row["id"]: row for row in answer(folder, "shots", {"id", "description", "crop", "sound", "problem", "correction"})
+                if isinstance(row["id"], str)}
     if verdicts.keys() != {s["id"] for s in entries}:
         raise ValueError("Check every id in the assignment once, and no others.")
     kept, dropped, notes = [], [], []
     for shot in entries:
         v, shot = verdicts[shot["id"]], dict(shot)
         if (v["description"] not in ("right", "wrong") or v["crop"] not in (("keeps", "loses") if "pan" in shot else ("none",))
-                or v["sound"] not in (("fits", "no") if "original_ms" in shot else ("none",)) or not isinstance(v["problem"], str)):
+                or v["sound"] not in (("fits", "no") if "original_ms" in shot else ("none",)) or not isinstance(v["problem"], str) or not isinstance(v["correction"], str)):
             raise ValueError(f"The answer for {shot['id']} doesn't match what was asked.")
         if v["description"] == "wrong":
-            dropped.append(dict(id=shot["id"], reason=v["problem"] or "The description was wrong."))
-            continue
+            if not usable(v["correction"]):
+                dropped.append(dict(id=shot["id"], reason=v["problem"] or "The description was wrong."))
+                continue
+            shot["description"] = " ".join(v["correction"].split())
+            notes.append(f"{shot['id']}: description corrected. {v['problem']}")
         if v["crop"] == "loses":
             del shot["pan"]
             notes.append(f"{shot['id']}: full frame only. {v['problem']}")

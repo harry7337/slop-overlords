@@ -46,7 +46,7 @@ def described(shot, name, text, keep, **changes):
 
 
 def verdict(name, **changes):
-    return dict(dict(id=name, description="right", crop="none", sound="none", problem=""), **changes)
+    return dict(dict(id=name, description="right", crop="none", sound="none", problem="", correction=""), **changes)
 
 
 STILL = [[0, 71, 78], [1500, 71, 78], [2900, 71, 78]]
@@ -118,7 +118,7 @@ class SpotterTests(unittest.TestCase):
         self.assertEqual({s["id"]: "pan" in s for s in middle["shots"]},
                          {"box-drifts": True, "a-guess": True, "box-still": True, "box-bangs": True, "box-crosses": False})
         self.reply(run, dict(shots=[verdict("box-bangs", crop="keeps", sound="fits"), verdict("box-still", crop="loses", problem="Too near the edge."),
-                                    verdict("box-drifts", crop="keeps"), verdict("box-crosses"),
+                                    verdict("box-drifts", crop="keeps", description="wrong", problem="It is grey.", correction="A pale box  drifts."), verdict("box-crosses"),
                                     verdict("a-guess", description="wrong", crop="loses", problem="There is no man.")]))
         made = spotter.read_json(run/"shots.json")
         self.assertEqual([(s["id"], round(s["start"], 1), s["available_ms"], "pan" in s) for s in made["shots"]],
@@ -126,8 +126,9 @@ class SpotterTests(unittest.TestCase):
         bang, = [s for s in made["shots"] if "original_ms" in s]
         self.assertEqual(bang["original_ms"], 900)
         self.assertAlmostEqual(bang["gain_db"], -7, delta=1)  # The bang fills most of 0.4 s at about -15 dBFS.
+        self.assertEqual(made["shots"][0]["description"], "A pale box drifts.")
         report = (run/"report.md").read_text()
-        for text in ("a-guess: There is no man.", "box-still: full frame only. Too near the edge.", "no-name"):
+        for text in ("a-guess: There is no man.", "box-still: full frame only. Too near the edge.", "no-name", "box-drifts: description corrected. It is grey."):
             self.assertIn(text, report)
 
         given = crafter.prepare(SimpleNamespace(shots=run/"shots.json", sources=None, topic="Who saw the box?", instructions=crafter.INSTRUCTIONS),

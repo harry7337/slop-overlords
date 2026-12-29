@@ -25,10 +25,11 @@ Say what is visible in each shot. Each image is one shot. Its frames run left to
 
 ## Check
 
-You did not write these descriptions. Judge each one against its frames, as if you were about to publish it. Each image is one entry, stamped with its id and time. Tall frames show the phone crop. Wide frames show the full picture for the same shot.
+You did not write these descriptions. Judge each one against its frames, as if you were about to publish it. Each image is one entry, stamped with its id and time. Tall frames show the phone crop. Wide frames show the full picture for the same shot, at the moments in between.
 
-- `description` is `right` only if every person, thing and action it names is really there, at the time it says. Otherwise it is `wrong`. Do not forgive a guess because it sounds likely.
+- `description` is `right` only if every person, thing and action it names is really there, at the time it says. Otherwise it is `wrong`. Do not forgive a guess because it sounds likely. Something that would only happen between two frames is not an error.
+- When the shot is still worth using, put a full replacement description in `correction`, in one to three plain sentences that say only what these frames show. Judge `crop` against your replacement. Leave `correction` empty when the description is right, or when the shot should be dropped.
 - `crop` is `keeps` if everything the description names stays inside the tall frames, from start to end, large enough to recognise on a phone. It is `loses` if any of it is cut off or drifts out. Use `none` when there are no tall frames.
 - `sound` applies when `sound_ms` is given. It is `fits` if a visible action or reaction in that first stretch could hold attention without narration, otherwise `no`. Use `none` when there is no `sound_ms`.
-- If two frames in one entry come from different camera setups, the description is `wrong`. Say where the cut is.
+- If two frames in one entry come from different camera setups, the description is `wrong` with no correction. Say where the cut is.
 - `problem` says what is wrong in one sentence. Leave it empty when nothing is.
