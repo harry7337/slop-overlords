@@ -2,7 +2,7 @@
 
 [Build guide](BUILD.md) · [Media](phases/01-media.md) · [Studio](phases/02-studio.md) · [Distribution](phases/03-distribution.md) · [Optimisation](phases/04-optimisation.md)
 
-**Scout and the local editor through editorial approval are implemented.** Production renders, final approvals and downstream interfaces remain proposed. Use the same field names in test fixtures and adapters. If an interface changes, update both consumers, their examples and this document together.
+**Scout, the local editor through editorial approval, and the publisher are implemented.** Production renders from the studio, analytics and production events remain proposed. Use the same field names in test fixtures and adapters. If an interface changes, update both consumers, their examples and this document together.
 
 ## Existing interface · Scout to studio
 
@@ -120,46 +120,49 @@ Only a complete pass for the current file can advance to final review. Any `fix`
 
 `studio.series` and `studio.animate` save a render record beside each cut as `youtube.json` and `tiktok.json`, with `render_id`, `render_sha256`, `episode_id`, `revision`, `title`, `duration_ms` and `scenes[]`. Each scene has `scene_id`, `start_ms`, `end_ms`, `line`, `original`, `shot` and `marks[]`. An animated story has a null `episode_id` and `revision`, and adds `music_db`, the level of its music against the narration on a phone speaker, or null without music. A record whose digest doesn't match the file is ignored. A row in a shot list may carry `shot`, a description of what is visible, which goes into this record.
 
-## Proposed interface · Studio to distribution
+## Studio to distribution
 
-One immutable release manifest per `(episode_id, revision)`. Supply `final_approval_id` alongside it. Look up the approval and verify the manifest digest on the server. Use deterministic UTF-8 JSON with sorted keys, no insignificant whitespace and no floats for the approved payload. Keep expiring access URLs out of that payload. Use a SHA-256 digest of the actual file bytes for `render_sha256`.
+**Implemented** in [the publisher](../distribution/post.py), one manifest per destination because each has its own file. The studio doesn't create one yet. Approval happens in a terminal.
 
-This abbreviated example shows one destination. IDs and digests are illustrative. Fixtures must compute real digests and create corresponding test approvals.
+A run in `.studio/publisher/runs/<run>/` holds `run.json` (`cuts` by destination and `prompt_sha256`), `prompt.md`, `answer.md`, an editable `post.json` and `<destination>.approved.json` with `manifest` and `approval`.
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 2,
+  "story": "Illustrative story · YouTube Shorts",
   "episode_id": "ep-orbit",
   "revision": 3,
-  "editorial_approval_id": "review-3",
   "render_id": "cut-3",
   "render_sha256": "<file digest>",
-  "private_ref": "renders/ep-orbit/3/master.mp4",
-  "duration_ms": 75000,
-  "usage_decision_ids": ["usage-iss-3"],
-  "destinations": {
-    "youtube": {
-      "account_id": "fixture-channel",
-      "title": "Illustrative title",
-      "caption": "Illustrative caption",
-      "cover": {"frame_ms": 1200},
-      "visibility": "public",
-      "credits": ["Crew Earth Observations team at Johnson Space Center"],
-      "disclosures": {},
-      "scheduled_at": "2027-01-15T14:00:00Z"
-    }
-  }
+  "private_ref": "<path to the MP4>",
+  "duration_ms": 52000,
+  "destination": "youtube",
+  "account": {"id": "fixture-channel", "name": "Illustrative channel"},
+  "post": {
+    "title": "Illustrative title",
+    "category": "24",
+    "text": "Illustrative caption\n\n#one #two #three",
+    "hashtags": ["one", "two", "three"],
+    "ai_label": false
+  },
+  "release": {"mode": "at", "at": "2027-01-15T14:00:00Z"}
 }
 ```
 
-Resolve usage decisions as immutable versions. Recheck restrictions and revocations at delivery. A release may contain fewer destinations when the creator explicitly approves a subset. Never silently drop a blocked destination or change metadata to make an upload pass.
+- A TikTok `post` has `cover_ms` in place of `title` and `category`. Its `account` also has `organization_id`. `release.mode` is `draft`, `at` or `now`, and only `at` carries a time.
+- `episode_id` and `revision` are null for an animated story. The manifest comes from the [render record](#qa-report) beside the cut, whose digest must match the file.
+- The approval has `approval_id`, `stage` of `final`, `episode_id`, `revision`, `subject_sha256`, `reviewer_id`, `approved_at`, `revoked_at` and the `confirmed` statements. The digest covers the whole manifest as UTF-8 JSON with sorted keys, no spare whitespace and no floats.
+- Command-line cuts have no saved editorial approval or usage decisions. The first confirmed statement covers the script, footage and music. When the studio creates manifests, add `editorial_approval_id` and `usage_decision_ids` and recheck them at delivery.
+- Approval needs a QA `pass` for the same digest. Changing a file, word, label, account or time needs a new approval. Never change the post to make an upload pass.
 
-## Proposed interface · Distribution to analytics
+## Distribution to analytics
 
-- Key each delivery by `episode_id + revision + destination`. Keep a stable `delivery_id`, `render_id`, `final_approval_id`, `account_id`, `route`, `scheduled_at`, `state`, attempt history and any safe error message.
-- Use `draft`, `queued`, `sending`, `uncertain`, `manual_required`, `failed`, `published` or `cancelled`. The [recovery rules](phases/03-distribution.md#recovery-and-duplicate-prevention) govern retries. Do not start a second route for an uncertain send.
-- Keep `provider_post_id` separate from `platform_post_id`. Only a confirmed `published` record with the platform ID, `permalink` and `published_at` enters live analytics. Use the actual publication time for measurement windows.
-- Join via `render_id` to the final scene timing map and duration. Never attach an earlier post’s metrics to the latest edit.
+**Implemented** in [the delivery records](../distribution/deliver.py), one file per story and destination in `.studio/publisher/deliveries/`. The name comes from the story title without its platform, so a later version finds the earlier post.
+
+- Fields are `delivery_id`, `story`, `destination`, `account_id`, `route` (`youtube-api` or `buffer`), `episode_id`, `revision`, `render_id`, `render_sha256`, `size_bytes`, `subject_sha256`, `final_approval_id`, `scheduled_at`, `state`, `note`, `attempts[]`, `provider_post_id`, `platform_post_id`, `permalink`, `published_at` and the approved `manifest`. Each attempt has `attempt_id`, `started_at`, `ended_at` and `result`.
+- `state` is `draft`, `queued`, `sending`, `uncertain`, `manual_required`, `failed`, `published` or `cancelled`. The [recovery rules](phases/03-distribution.md#when-something-goes-wrong) govern retries.
+- A TikTok record keeps Buffer's `asset_id` and `asset_at`, which identify a post whose reply was lost. A YouTube record keeps the upload `session` until the result is known. Treat that address as private.
+- Only a `published` record with a `platform_post_id`, `permalink` and `published_at` enters live analytics. Join it by `render_id` to the scene timings. Never attach an earlier post's metrics to a later edit.
 
 ## Proposed interface · Analytics to the next draft
 

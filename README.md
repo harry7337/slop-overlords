@@ -62,6 +62,18 @@ It uses the Codex CLI. Add `--handoff` to give the brief to another agent instea
 
 It prints anything to fix with its time. Add `--frames` to let the hosted reviewer see still frames.
 
+### Publish to YouTube and TikTok
+
+[The publisher](docs/phases/03-distribution.md) has an agent write the title, caption and hashtags. You approve the exact video and post, then plain code uploads it. [Connect the accounts](docs/phases/03-distribution.md#connect-the-accounts-once) first.
+
+```sh
+./publisher write .studio/crafter-runs/<run>/cuts
+./publisher approve
+./publisher send --live
+```
+
+Uploads are private drafts unless you approve a time. Leave off `--live` to see exactly what would be sent.
+
 ### Make a fully animated video
 
 Open the studio, choose **Animated stories** and type a topic. Scout collects sources, then gives you a request to paste into a Claude chat, which writes the script. Review each line beside its sources, make both cuts and approve. See [the steps](docs/phases/02-studio.md#from-a-topic-to-an-approved-script).

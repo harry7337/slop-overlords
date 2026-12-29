@@ -11,7 +11,15 @@ Build a private local workflow for **one original movie, TV or comic history vid
 3. **[Crafter](phases/02-studio.md#crafter) makes the cut.** It chooses the shots, writes the lines and decides when the original sound plays. The studio combines the clips, any animation, Heart narration and subtitles into a private export.
 4. **The [QA reviewer](phases/02-studio.md#ai-quality-assurance) checks it.** This Mac measures, listens and reads the subtitles, then a fresh agent judges the picture and story. It flags problems with timestamps and suggests fixes. Check the corrected cut again. The creator approves the exact video and posts before scheduling.
 
+5. **The [publisher](phases/03-distribution.md) writes the post and uploads it.** An agent writes the title, caption and hashtags. After the creator approves, plain code uploads to YouTube, and to TikTok through Buffer.
+
 ## Current progress
+
+**Publisher on 29 December 2026.** [`./publisher`](phases/03-distribution.md) takes a finished cut to YouTube and TikTok through APIs, with no browser. An agent writes the words and code does the upload. TikTok's own API turns away tools made for uploading to your own account, so TikTok goes through Buffer's free plan. YouTube stopped locking uploads from unaudited projects to private on 2 November 2026, so its own API now works for a personal tool.
+
+All 25 publisher tests passed against pretend services, covering dropped uploads, lost replies, two workers at once and changes after approval. Twelve deliberate breaks were each caught, two of them only after the tests were tightened. Every Buffer field used is in its published schema. A fresh agent wrote real posts for the *Fly* pair and they passed the checks. Unverified: signing in, and any real upload. No accounts, uploads or charges.
+
+**Sources for modern footage on 28 December 2026.** The comparison is on the unmerged branch `claude/footage-sources-0e1477` as `da155b9`. No route found supplies chosen shots from current hits for $0–10 a month with clear permission. The creator turned down its advice to start with classics and decides whether to merge it.
 
 **QA reviewer on 29 December 2026.** [`./qa`](phases/02-studio.md#ai-quality-assurance) checks a finished cut on this Mac, then hands the evidence to a fresh reviewer. It measures the file, transcribes the voice, and reads the subtitles off the picture. Four faults planted in a real cut were all caught at the right time. They were a muted sentence, a voice 0.9 seconds late, a covered subtitle and an original sound turned down.
 
@@ -83,7 +91,7 @@ In temporary libraries, headless Helium at 1440 × 1000 and 390 × 844 verified 
 | --- | --- | --- |
 | [1 · Media sourcing](phases/01-media.md) | Working locally. Four pilot topics, three imported silent videos, two topics ready for review. Cloud package prepared, deployment unverified. | [Private imports](phases/01-media.md#private-clip-imports) work locally. Next, match suggested shots to the creator’s local episodes. |
 | [2 · Production studio](phases/02-studio.md) | Local editor with prefilled fan theories in three tones, Kokoro Heart narration, optional edits, vertical review cuts with animated diagrams and combined clip rights review. Animated stories from a topic to an approved script. On-device topic picker and blind rating round. Crafter and the QA reviewer, with one correction round between them. | Turn a picked idea into a checked shot list, the one step between the picker and Crafter that is still done by hand. Then build the [production render](phases/02-studio.md#third-milestone--narrate-caption-and-render) and [final approval](phases/02-studio.md#fourth-milestone--final-review-and-handoff). |
-| [3 · Distribution](phases/03-distribution.md) | Planned. No connected social accounts or scheduler. | Build against a simulated approved release until Phase 2 can export a real one. |
+| [3 · Distribution](phases/03-distribution.md) | The publisher writes, approves and uploads posts, tested against pretend services. No account connected and nothing uploaded. | The creator [connects both accounts](phases/03-distribution.md#connect-the-accounts-once), then one private test upload of a cut that has passed QA. |
 | [4 · Optimisation](phases/04-optimisation.md) | Planned. No live viewing data collected. | Use sample delivery records, scene timings and retention data until a post exists. |
 
 **Checked on 28 December 2026.** All 69 offline tests passed. The creator selected Kokoro Heart. Local CPU synthesis at speed 0.88 matched the opening of the full-length audition after adjusting for volume. Two fresh private pilot drafts measured 13.1 and 33.3 seconds, with audible 24 kHz mono AAC. They took about 4 and 10 seconds to build and reused the cached files on replay. The three original videos and Scout clips stay silent. Provider charges were $0. No cloud synthesis ran.

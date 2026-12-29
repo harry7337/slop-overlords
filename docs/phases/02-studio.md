@@ -355,7 +355,7 @@ Show a player and the exact planned accounts, captions, titles, credits, cover c
 | Change a destination, caption or release time | Create a new render record for the revision. Reuse the unchanged file and timings. Show the new manifest for final approval. |
 | Edit a queued revision | Ask distribution to reconcile the older schedule before sending any replacement. |
 
-Write the [release manifest](../CONTRACTS.md#proposed-interface--studio-to-distribution) and store its approval separately. Phase 3 must verify the current approval from trusted state. Finish with a local handoff and no live uploads.
+Write the [release manifest](../CONTRACTS.md#studio-to-distribution) and store its approval separately. Phase 3 must verify the current approval from trusted state. Finish with a local handoff and no live uploads.
 
 ## Cloud target and verification
 
