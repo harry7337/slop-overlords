@@ -14,7 +14,7 @@ import sys
 import tempfile
 
 from . import heart, music, roughcut, story, toon
-from .vertical import _HEADER, _auto, _clock, _digest, _literal, _size, _width, record
+from .vertical import LOUD, _HEADER, _auto, _clock, _digest, _literal, _size, _width, record
 
 FPS = 30
 STEP = heart.RATE // FPS  # Voice samples in one frame.
@@ -409,7 +409,7 @@ def render(spec, cut, out):
         (work / "sound.pcm").write_bytes(sound)
         roughcut._run(["-f", "concat", "-safe", "0", "-i", "list.txt", "-f", "s16le", "-ar", str(heart.RATE),
                        "-ac", "1", "-i", "sound.pcm", "-map", "0:v", "-map", "1:a", "-c:v", "copy",
-                       "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-ar", "48000", "-c:a", "aac", "-b:a", "160k",
+                       "-af", LOUD, "-ar", "48000", "-c:a", "aac", "-b:a", "160k",
                        "-map_metadata", "-1", "-movflags", "+faststart", "cut.mp4"],
                       "Couldn't join the scenes.", cwd=work, timeout=240)
         check = roughcut._run(["-progress", "pipe:1", "-i", str(work / "cut.mp4"), "-map", "0:v:0", "-map", "0:a:0",

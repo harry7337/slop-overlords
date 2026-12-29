@@ -14,6 +14,8 @@ from . import diagram, heart, importer, music, roughcut, story
 
 FPS = roughcut.FPS
 VERSION = "portrait-v7"
+# Encoding lifts a sudden sound by up to 1.4 dB, so an explosion needs headroom that loudnorm alone does not leave.
+LOUD = "loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,alimiter=limit=0.75:level=false:latency=true"
 DEFAULT = dict(framing="fit", pan_x=500, pan_y=500, position="bottom", captions=None, marks=[], diagram=None)
 INK = "0x10191e"
 HOLD_MS = 200  # Hold the last frame over a gap this short. Longer gaps get a commentary card.
@@ -415,7 +417,7 @@ def render(root, episode, timeline, audio, folder):
             merge.append(f"[v{i}]")
         inputs.extend(["-f", "s16le", "-ar", str(heart.RATE), "-ac", "1", "-i", "sound.pcm"])
         filters.append("".join(merge) + f"concat=n={len(scenes)}:v=1:a=0[base];"
-                       f"[{len(scenes)}:a]loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[audio];"
+                       f"[{len(scenes)}:a]{LOUD}[audio];"
                        "[base]setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709,"
                        "ass=edit.ass[video]")
         roughcut._run([*inputs, "-filter_complex_threads", "2", "-filter_complex", ";".join(filters),
