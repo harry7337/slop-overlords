@@ -144,7 +144,7 @@ All 200 offline tests passed. The viewing page at `library/review-03/index.html`
 
 Every fix still open in this cut came from describing shots by hand, which is what the spotter now replaces.
 
-**Crafter and the sound mix on 29 December 2026.** [Crafter](phases/02-studio.md#crafter) now makes the edit in a fresh session, from a shot list, an animated story's sources or a bare topic. Two instruction files gave different treatments of the same brief. One independent run chose 11 shots from a synthetic list, placed an original sound beat and rendered 44.0 and 66.5 seconds. Codex then ran out of quota, so a run can also be handed to another agent and finished later.
+**Crafter and the sound mix on 29 December 2026.** [Crafter](phases/02-studio.md#crafter) now makes the edit in a fresh session, from a shot list, an animated story's sources or a bare topic. Two instruction files gave different treatments of the same brief. One independent run chose 11 shots from a synthetic list, placed an original sound beat and rendered 44.0 and 66.5 seconds. Codex then ran out of quota, so a run can also be handed to another agent and finished later. The old file `library/music/animation.wav` has no recorded origin. Don't publish with it unless that is confirmed.
 
 TV cuts can play up to six seconds of the show's own sound at a time. Narration and subtitles pause for it. Animated cuts have a quiet instrumental underneath. Ten cuts in `library/review-02/index.html` use these changes, two TV stories and three animated ones. All measured between −14.9 and −15.9 LUFS with peaks under −1 dBFS, inside their length limits, with no black or frozen stretches. Frames around both original-sound beats showed the full action with subtitles off.
 
