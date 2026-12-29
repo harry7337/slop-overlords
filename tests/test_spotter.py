@@ -143,8 +143,11 @@ class SpotterTests(unittest.TestCase):
 
     def test_crop_holds_what_is_named_through_the_real_cutter_filter(self):
         crop = 100*9/16/(16/9)
-        self.assertEqual(spotter.pan_for([dict(what="wide", at=[[0, 10, 60], [1500, 10, 60], [2900, 10, 60]])], 0, 2900, 16/9), None)
+        self.assertEqual(spotter.pan_for([dict(what="wide", at=[[0, 5, 80], [1500, 5, 80], [2900, 5, 80]])], 0, 2900, 16/9), None)
         self.assertEqual(spotter.pan_for([dict(what="gone", at=[[0, 71, 78], [900, 71, 78]])], 0, 2900, 16/9), None)
+        face = spotter.pan_for([dict(what="face", at=[[0, 48, 80], [1500, 50, 84], [2900, 52, 85]])], 0, 2900, 16/9)
+        self.assertTrue(48 < face*(100-crop) < 56, face)  # Wider than the crop, so its outer edges may go.
+        self.assertIsNone(spotter.pan_for([dict(what="face", at=[[0, 48, 80], [1500, 50, 84], [2900, 52, 85]]), dict(what="fly", at=[[0, 86, 89]])], 0, 2900, 16/9))
         for at in (STILL, [[0, 0, 7], [1500, 5, 9], [2900, 10, 15]], [[0, 90, 100], [1500, 85, 95], [2900, 80, 90]]):
             pan = spotter.pan_for([dict(what="box", at=at)], 0, 2900, 16/9)
             left = pan*(100-crop)

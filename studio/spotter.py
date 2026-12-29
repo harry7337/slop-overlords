@@ -311,7 +311,8 @@ def picks(folder, numbered):
 
 
 def pan_for(keep, start, end, dar):
-    """The crop position that holds everything named, or None when only the full frame does."""
+    """The crop position that holds everything named, or None when only the full frame does.
+    A big face or body may lose a fifth of its width on either side. Anything small has to stay whole."""
     width = 100*min(1, 9/16/dar)
     at = []
     for thing in keep:
@@ -322,7 +323,8 @@ def pan_for(keep, start, end, dar):
     # Positions have to be known at the start, middle and end, or a thing could leave the crop unseen.
     if not at or max(b-a for a, b in zip(times, times[1:])) > (end-start)*.6 or times[1]-start > (end-start)*.3 or end-times[-2] > (end-start)*.3:
         return None
-    left, right = min(a for _, a, _ in at)-1.5, max(b for _, _, b in at)+1.5
+    edges = [(a+(b-a)/5, b-(b-a)/5) if b-a > 15 else (a-1.5, b+1.5) for _, a, b in at]
+    left, right = min(a for a, _ in edges), max(b for _, b in edges)
     if width > 99 or min(right, 100)-max(left, 0) > width:
         return None
     x = max(0, min(100-width, (left+right-width)/2))
