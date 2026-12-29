@@ -116,7 +116,7 @@ Editorial rank never changes Scout coverage. `GET /api` returns the matching rec
 
 Only a complete pass for the current file can advance to final review. Any `fix` means `revise`. A missing check, an unavailable model or a changed file means `incomplete`. Earlier reports stay for comparison. A pass grants neither creator approval.
 
-`studio.series` and `studio.animate` save a render record beside each cut as `youtube.json` and `tiktok.json`, with `render_id`, `render_sha256`, `episode_id`, `revision`, `title`, `duration_ms` and `scenes[]`. Each scene has `scene_id`, `start_ms`, `end_ms`, `line`, `original`, `shot` and `marks[]`. An animated story has a null `episode_id` and `revision`. A record whose digest doesn't match the file is ignored. A row in a shot list may carry `shot`, a description of what is visible, which goes into this record.
+`studio.series` and `studio.animate` save a render record beside each cut as `youtube.json` and `tiktok.json`, with `render_id`, `render_sha256`, `episode_id`, `revision`, `title`, `duration_ms` and `scenes[]`. Each scene has `scene_id`, `start_ms`, `end_ms`, `line`, `original`, `shot` and `marks[]`. An animated story has a null `episode_id` and `revision`, and adds `music_db`, the level of its music against the narration on a phone speaker, or null without music. A record whose digest doesn't match the file is ignored. A row in a shot list may carry `shot`, a description of what is visible, which goes into this record.
 
 ## Proposed interface · Studio to distribution
 

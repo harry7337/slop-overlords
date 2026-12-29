@@ -1,7 +1,7 @@
 from array import array
 import copy
 import json
-from math import sin
+from math import sin, tau
 from pathlib import Path
 from random import Random
 import re
@@ -54,21 +54,32 @@ class AnimateTests(unittest.TestCase):
             with self.subTest(seconds=seconds), tempfile.TemporaryDirectory() as tmp:
                 self.noise_bed(seconds)
                 mix = voice[:]
-                animate._add_music(mix, Path(tmp))
+                under = animate._add_music(mix, Path(tmp))
+                self.assertTrue(-19 < under < -14, under)
                 self.assertEqual(len(mix), len(voice))
                 bed = [m-v for m, v in zip(mix, voice)]
                 self.assertEqual((bed[0], bed[-1]), (0, 0))
                 middle = bed[rate:2*rate]
                 ratio = sum(v*v for v in middle)/sum(v*v for v in voice[rate:2*rate])
-                self.assertTrue(.002 < ratio < .009, ratio)
-                self.assertLessEqual(max(map(abs, bed)), 1300)
-                self.assertLess(max(map(abs, bed[:240])), 30)
+                self.assertTrue(.015 < ratio < .04, ratio)
+                self.assertLessEqual(max(map(abs, bed)), 4096)
+                self.assertLess(max(map(abs, bed[:240])), 60)
                 self.assertLess(max(map(abs, bed[-240:])), 10)
+
+    def test_a_tune_buried_in_bass_is_still_heard_on_a_phone(self):
+        rate = heart.RATE
+        tune = array("h", (round(6000*sin(tau*55*i/rate) + 300*sin(tau*523*i/rate)) for i in range(4*rate)))
+        with wave.open(str(animate.MUSIC), "wb") as out:
+            out.setparams((1, 2, rate, 0, "NONE", ""))
+            out.writeframes(tune.tobytes())
+        mix = array("h", (v//9 for v in array("h", Random(10).randbytes(8*rate))))
+        under = animate._add_music(mix, self.folder)
+        self.assertTrue(-24 < under < -12, under)
 
     def test_music_fallback_is_explicit_and_a_broken_recording_is_refused(self):
         mix = array("h", [100] * heart.RATE)
         with self.assertWarnsRegex(UserWarning, "narration and effects only"):
-            animate._add_music(mix, self.folder)
+            self.assertIsNone(animate._add_music(mix, self.folder))
         self.assertEqual(set(mix), {100})
         animate.MUSIC.write_bytes(b"not a WAV")
         with self.assertRaisesRegex(ValueError, "animation.wav"):
@@ -183,6 +194,7 @@ class AnimateTests(unittest.TestCase):
         self.assertIn("48000 Hz", info)
         self.assertRegex(info, "Duration: 00:00:0%d" % int(seconds))
         self.assertIn("A pig.", path.with_suffix(".srt").read_text())
+        self.assertIsInstance(json.loads(path.with_suffix(".json").read_text())["music_db"], float)  # QA judges the level.
 
 
 if __name__ == "__main__":

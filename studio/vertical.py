@@ -356,11 +356,11 @@ def _layout(settings, matrix):
             f"(iw-ow)*{x}/1000:(ih-oh)*{y}/1000,scale=1080:1920:{colour},setsar=1")
 
 
-def record(video, title, scenes, episode_id=None, revision=None):
+def record(video, title, scenes, episode_id=None, revision=None, **sound):
     """Save what a finished cut should show beside it, so a reviewer can point at a scene."""
     data = dict(render_id=str(uuid4()), render_sha256=hashlib.sha256(video.read_bytes()).hexdigest(),
                 episode_id=episode_id, revision=revision, title=title,
-                duration_ms=scenes[-1]["end_ms"], scenes=scenes)
+                duration_ms=scenes[-1]["end_ms"], scenes=scenes, **sound)
     video.with_suffix(".json").write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 
 

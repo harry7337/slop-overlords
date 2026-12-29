@@ -25,6 +25,9 @@ HOLD_MS = 900  # Rest on the last picture.
 CAPTION_Y = 1450  # Keeps two lines above the buttons and description on both apps.
 OUT = Path(__file__).resolve().parents[1] / "library" / "animations"
 MUSIC = OUT.parent / "music" / "animation.wav"
+# Bass that a phone can't play would set the level and hide the tune, so take it out before measuring.
+MUSIC_TONE = "highpass=f=200:p=2,highpass=f=200:p=2,treble=g=6:f=700"
+MUSIC_DB = -16  # Beside the narration. Subtle, but still there on a phone.
 
 STAGES = dict(globe={"from", "to", "move", "cy"}, map={"land"}, field={"sea", "dusk"}, room=set(), burst={"colours"})
 ENTER = ("pop", "left", "right", "top", "bottom", "none")
@@ -379,16 +382,29 @@ def _sound(name):
     return out
 
 
+def _on_a_phone(samples, work):
+    """Average level in dB through a filter as weak in the bass as a phone speaker."""
+    samples = array("h", samples)
+    if sys.byteorder != "little":
+        samples.byteswap()
+    path = work / "level.pcm"
+    path.write_bytes(samples.tobytes())
+    log = roughcut._run(["-f", "s16le", "-ar", str(heart.RATE), "-ac", "1", "-i", str(path), "-af",
+                         "highpass=f=350:p=2,highpass=f=350:p=2,volumedetect", "-f", "null", "-"], "Couldn't measure the music.").stderr
+    return float(re.search(r"mean_volume: (-?[\d.]+) dB", log)[1])
+
+
 def _add_music(mix, work):
-    """Loop a private instrumental beneath the finished narration and effects."""
+    """Loop a private instrumental beneath the finished narration and effects.
+    Return how far below them it sits on a phone, in dB, or None without music."""
     if not MUSIC.exists():
         warnings.warn("No library/music/animation.wav. Rendering narration and effects only.", stacklevel=2)
-        return
+        return None
     if MUSIC.is_symlink() or not MUSIC.is_file():
         raise ValueError("Use a regular local WAV file for the animation music.")
     pcm = work / "music.pcm"
     roughcut._run(["-protocol_whitelist", "file", "-f", "wav", "-i", str(MUSIC),
-                   "-map", "0:a:0", "-ac", "1", "-ar", str(heart.RATE), "-t", str(len(mix)/heart.RATE),
+                   "-map", "0:a:0", "-af", MUSIC_TONE, "-ac", "1", "-ar", str(heart.RATE), "-t", str(len(mix)/heart.RATE),
                    "-f", "s16le", str(pcm)], "Couldn't read library/music/animation.wav.")
     bed = array("h", pcm.read_bytes())
     del bed[len(mix):]
@@ -405,13 +421,16 @@ def _add_music(mix, work):
             bed[i-overlap] = round(bed[i-overlap] + (bed[i] - bed[i-overlap]) * i / overlap)
         bed.extend(loop[:len(mix)-len(bed)])
 
-    # Set average energy 21 dB below the main mix and cap unexpected peaks at –28 dBFS.
-    ratio = (sum(v*v for v in mix) / sum(v*v for v in bed)) ** .5
-    gain = min(10**(-21/20) * ratio, 1300/max(map(abs, bed)))
+    # A single loud note is trimmed at –18 dBFS. It must not turn the whole tune down.
+    gain = 10**(MUSIC_DB/20) * (sum(v*v for v in mix) / sum(v*v for v in bed)) ** .5
     intro, outro = heart.RATE // 2, heart.RATE * 3 // 2
     for i, v in enumerate(bed):
         fade = min(1, i/intro, (len(mix)-1-i)/outro)
-        mix[i] = max(-32768, min(32767, mix[i] + round(v*gain*fade)))
+        bed[i] = round(max(-4096, min(4096, v*gain))*fade)
+    under = _on_a_phone(bed, work) - _on_a_phone(mix, work)
+    for i, v in enumerate(bed):
+        mix[i] = max(-32768, min(32767, mix[i] + v))
+    return round(under, 1)
 
 
 def _mix(rows, work):
@@ -426,10 +445,10 @@ def _mix(rows, work):
                 at = start + round(item["at"]*heart.RATE)
                 for i, v in enumerate(_sound(item["spec"]["sound"])[:max(0, total-at)]):
                     mix[at+i] = max(-32768, min(32767, mix[at+i]+round(v)))
-    _add_music(mix, work)
+    music_db = _add_music(mix, work)
     if sys.byteorder != "little":
         mix.byteswap()
-    return mix.tobytes()
+    return mix.tobytes(), music_db
 
 
 def render(spec, cut, out):
@@ -441,7 +460,8 @@ def render(spec, cut, out):
     with tempfile.TemporaryDirectory(dir=cache) as temp:
         work = Path(temp)
         (work / "list.txt").write_text("".join(f"file '{s.resolve()}'\n" for s in segments))
-        (work / "sound.pcm").write_bytes(_mix(rows, work))
+        sound, music_db = _mix(rows, work)
+        (work / "sound.pcm").write_bytes(sound)
         roughcut._run(["-f", "concat", "-safe", "0", "-i", "list.txt", "-f", "s16le", "-ar", str(heart.RATE),
                        "-ac", "1", "-i", "sound.pcm", "-map", "0:v", "-map", "1:a", "-c:v", "copy",
                        "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-ar", "48000", "-c:a", "aac", "-b:a", "160k",
@@ -463,7 +483,7 @@ def render(spec, cut, out):
         (work / "cut.mp4").replace(out / f"{cut}.mp4")
     record(out / f"{cut}.mp4", spec["title"], [
         dict(scene_id=row["scene"]["id"], start_ms=row["first"]*1000//FPS, end_ms=(row["first"]+row["frames"])*1000//FPS,
-             line=row["scene"]["line"], original=False, shot=row["scene"]["basis"], marks=[]) for row in rows])
+             line=row["scene"]["line"], original=False, shot=row["scene"]["basis"], marks=[]) for row in rows], music_db=music_db)
     return out / f"{cut}.mp4", sum(r["frames"] for r in rows)/FPS
 
 

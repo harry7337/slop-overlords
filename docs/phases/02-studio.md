@@ -153,7 +153,7 @@ Cuts share the 24-scene and three-minute limits. They are review files, with no 
 - **Items.** Sixteen costumed figures, a figure in the colours of 17 more countries, a pig, an emu, ships, a truck, guns, tents, flags, crops, speech bubbles, counters, route lines and labels. Figures blink, bob, change mood and talk.
 - **Timing.** An item appears on a phrase from the line, such as `"at": "two channels"`. The time comes from the measured subtitles, so it's close but not word-exact. A phrase missing from the line is an error.
 - **Sound.** Heart narration, small effects made in code, and one loudness pass towards −14 LUFS. Heart says years in pairs, such as "eighteen fifty-nine", and large numbers and money in full.
-- **Music.** A quiet instrumental plays under every cut when `library/music/animation.wav` exists. It loops, sits 21 dB below the narration and fades at both ends. Without the file the cut has narration and effects only, and the command says so. Use music you made or may publish, and note where it came from. The file stays out of Git.
+- **Music.** A quiet instrumental plays under every cut when `library/music/animation.wav` exists. The deep bass is taken out first, because a phone can't play it and it hid the tune. The rest sits 16 dB below the narration, loops and fades at both ends. `MUSIC_DB` in `studio/animate.py` sets the level. Without the file the cut has narration and effects only, and the command says so. Use music you made or may publish, and note where it came from. The file stays out of Git.
 - **Map accuracy.** The world outline is hand-placed and simplified, with no borders. Local charts are invented plans marked **NOT TO SCALE**.
 
 The [Whisky War example](../../examples/whisky_war.json) uses a running visual joke and lets the longer cut spend time on the island and its history.
@@ -298,7 +298,7 @@ Point it at one MP4 with its SRT, a folder with both cuts, or a Crafter run. Wit
 | Check | Who | What it catches |
 | --- | --- | --- |
 | `file` | This Mac | Wrong size or length, bad loudness, a blank picture, a picture stuck for over 2.5 seconds |
-| `narration` | This Mac | Subtitled words the voice never says, dead air, original sound that is missing, too quiet or too loud |
+| `narration` | This Mac | Subtitled words the voice never says, dead air, original sound that is missing, too quiet or too loud, music under an animated cut that a phone can't play or that crowds the voice |
 | `subtitles` | This Mac | Subtitles out of step with the voice, unreadable on screen, over a face or under the app's buttons, and speech with no subtitle |
 | `picture` | Reviewer | A shot that doesn't show what the line says, a ring or arrow off its target, a hidden clue |
 | `story` | Reviewer | A weak opening, no payoff, a theory told as fact, a line that claims more than the shot shows |

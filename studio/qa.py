@@ -241,6 +241,20 @@ def loudness_of(beats, samples, subtitles):
     return out
 
 
+def music_under(render, end):
+    """The animator measures its music through a phone-like filter while it is still apart from the voice."""
+    if "music_db" not in render:
+        return []
+    under = render["music_db"]
+    if under is None:
+        return [finding("narration", "note", 0, end, "There is no music under this animated cut.",
+                        "Add library/music/animation.wav and render again.")]
+    if -24 <= under <= -12:
+        return []
+    return [finding("narration", "fix", 0, end, f"The music is {-under:.0f} dB under the narration on a phone speaker, too "
+                    + ("quiet to hear." if under < -24 else "loud to talk over."), "Bring it to about 17 dB under and render again.")]
+
+
 def pauses(subtitles):
     """Without a scene list, a long subtitle gap between lines is taken as original sound."""
     return [[a["end_ms"], b["start_ms"]] for a, b in zip(subtitles, subtitles[1:]) if b["start_ms"]-a["end_ms"] > 1000]
@@ -353,7 +367,7 @@ def prepare(video, frames=False, instructions=INSTRUCTIONS, root=RUNS):
     limits = ["No person has listened to this cut. The Mac transcribed the voice, which can miss an odd tone or stress."]
     if not scenes:
         limits.append("No scene list matches this file, so findings can't name a scene.")
-    found = technical(m, platform) + reading(subtitles, end) + loudness_of(beats, samples, subtitles)
+    found = technical(m, platform) + reading(subtitles, end) + loudness_of(beats, samples, subtitles) + music_under(render, end)
     checks = dict(file="pass", narration="pass", subtitles="pass", picture="missing", story="missing")
     if heard is None:
         checks["narration"] = "missing"
