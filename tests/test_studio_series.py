@@ -137,6 +137,14 @@ class SeriesTests(unittest.TestCase):
         with patch.dict(self.rows[0], gain_db=1), self.assertRaises(ValueError):
             series.validate(self.spec)
 
+    @patch.object(series, "TARGETS", {})
+    @patch.object(series.vertical, "takes", return_value=([], 0))
+    def test_original_sound_never_outlasts_its_shot(self, takes):
+        lengths = [125, 1200, 1325, 6000]
+        frames, _ = series.timing(dict(tone="playful", scenes=[dict(original_ms=ms) for ms in lengths]), self.media)
+        for count, ms in zip(frames, lengths):
+            self.assertTrue(0 <= ms - count*1000/series.vertical.FPS < 1000/series.vertical.FPS, (count, ms))
+
     @patch("studio.heart.synthesize", side_effect=fake_voice)
     @patch.object(series, "TARGETS", {"youtube": (1400, 1600), "tiktok": (2400, 2600)})
     def test_action_audio_has_its_own_timing_receipt_and_caption_gap(self, speak):

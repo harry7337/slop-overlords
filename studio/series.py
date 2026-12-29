@@ -71,7 +71,7 @@ def timing(spec, folder):
     rows = spec["scenes"]
     audio, chars = vertical.takes([s["line"] for s in rows if "line" in s], folder, story.pace(spec))
     spoken = iter(audio)
-    frames = [round(s["original_ms"] * vertical.FPS / 1000) if "original_ms" in s else
+    frames = [s["original_ms"] * vertical.FPS // 1000 if "original_ms" in s else  # Rounding up could run past the shot.
               math.ceil(next(spoken).stat().st_size / (2 * roughcut.SAMPLES_PER_FRAME)) for s in rows]
     for platform, (low, high) in TARGETS.items():
         duration = sum(f for f, s in zip(frames, rows)
