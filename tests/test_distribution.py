@@ -293,6 +293,28 @@ class ApprovalTests(Case):
 
 
 class YouTubeTests(Case):
+    def test_goes_public_as_soon_as_it_is_sent_unless_told_otherwise(self):
+        folder = self.written()
+        self.assertEqual(post.approve(folder, None, None, lambda *a: True, self.home, self.runs), ["youtube", "tiktok"])
+        self.assertEqual([post.approved(folder, p)[0]["release"] for p in ("youtube", "tiktok")], [dict(mode="now"), dict(mode="draft")])
+        self.assertEqual(post.holds(folder, "youtube", self.home, self.runs), [])
+        record = deliver.send(*post.approved(folder, "youtube"), home=self.home)
+        self.assertEqual((record["state"], self.google.body["status"]["privacyStatus"]), ("published", "public"))
+        self.assertNotIn("publishAt", self.google.body["status"])
+
+    def test_an_agent_cannot_schedule_or_hide_a_youtube_post(self):
+        folder = self.written()
+        deliver.save(self.home/"standing.json", dict(given_at="2026-12-29", words="Publish, don't schedule.", daily_limit=5))
+        def refused(*extra):
+            with patch.object(cli.deliver, "HOME", self.home), patch.object(cli.sys, "stderr", io.StringIO()) as err, self.assertRaises(SystemExit):
+                cli.main(["approve", str(folder), "--standing", *extra])
+            return err.getvalue()
+        for extra in (["--at", "2099-01-01 18:00"], ["--draft"], ["--platform", "youtube", "--at", "2099-01-01 18:00"]):
+            with self.subTest(extra):
+                self.assertIn("public as soon as they are sent", refused(*extra))
+        self.assertIn("full QA pass", refused("--platform", "tiktok", "--at", "2099-01-01 18:00"))  # TikTok can still wait for a time.
+        self.assertEqual(self.google.starts, 0)
+
     def test_each_kind_of_release(self):
         for release, state, status in ((dict(mode="draft"), "draft", "private"), (dict(mode="at", at="2099-01-01T10:00:00Z"), "queued", "private"),
                                        (dict(mode="now"), "published", "public")):

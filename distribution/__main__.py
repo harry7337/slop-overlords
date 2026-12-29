@@ -85,7 +85,7 @@ def write(args):
         return
     folder = post.finish(args.finish) if args.finish else post.write(args.path, args.home)
     print(folder)
-    for platform, m in post.draft(folder, None, dict(mode="draft"), args.home):
+    for platform, m in post.draft(folder, None, None, args.home):
         print("\n" + shown(platform, m))
     print(f"\nChange anything in {folder/'post.json'}. Then run ./publisher approve")
 
@@ -96,8 +96,10 @@ def approve(args):
         raise ValueError("The standing permission is off. Run ./publisher approve in a terminal instead.")
     if not permission:
         person()
-    release = dict(mode="at", at=post.moment(args.at)) if args.at else dict(mode="now" if args.now else "draft")
     folder = newest(args.run, args.home)
+    if permission and (args.at or args.draft) and "youtube" in (args.platform or post.posts(folder)[1]):
+        raise ValueError("The creator wants YouTube posts public as soon as they are sent. Leave out --at and --draft, or add --platform tiktok.")
+    release = dict(mode="at", at=post.moment(args.at)) if args.at else dict(mode="now") if args.now else dict(mode="draft") if args.draft else None
     done = post.approve(folder, args.platform, release, ask, args.home, permission=permission)
     print(f"\nApproved: {', '.join(deliver.NAMES[p] for p in done) or 'nothing'}." + (" Next, run ./publisher send --live" if done else ""))
 
@@ -108,7 +110,7 @@ def send(args):
         m, approval = post.approved(folder, platform)
         held = post.holds(folder, platform, args.home) if approval else ["You haven't approved it yet."]
         if not args.live:
-            m = m or next(iter(post.draft(folder, [platform], dict(mode="draft"), args.home)))[1]
+            m = m or next(iter(post.draft(folder, [platform], None, args.home)))[1]
             print("\n" + shown(platform, m) + "\n  Request  " + json.dumps(
                 youtube.request(m["post"], m["release"]) if platform == "youtube" else
                 tiktok.request(m["post"], m["release"], m["account"] or dict(id="<not connected>")), ensure_ascii=False))
@@ -154,9 +156,9 @@ def main(argv=None):
     step.add_argument("--platform", action="append", choices=deliver.ROUTES)
     step.add_argument("--standing", action="store_true", help="Use the creator's standing permission. Needs a full QA pass")
     when = step.add_mutually_exclusive_group()
-    when.add_argument("--draft", action="store_true", help="Upload privately and publish by hand (the default)")
+    when.add_argument("--draft", action="store_true", help="Upload privately and publish by hand (the default for TikTok)")
     when.add_argument("--at", metavar='"2027-01-15 18:00"', help="Go public at this local time")
-    when.add_argument("--now", action="store_true", help="Go public as soon as it is sent")
+    when.add_argument("--now", action="store_true", help="Go public as soon as it is sent (the default for YouTube)")
     step = steps.add_parser("send", help="Show what would be uploaded. Add --live to upload approved posts")
     step.add_argument("run", type=Path, nargs="?", help="Defaults to the newest run")
     step.add_argument("--platform", action="append", choices=deliver.ROUTES)

@@ -17,7 +17,7 @@ The publisher has two halves. **An agent writes the post**: title, caption, hash
 | Step | What happens |
 | --- | --- |
 | `write` | One fresh agent writes both posts from the lines, shot notes and times. Add `--handoff` to give the brief to another agent, then `--finish <run>`. Edit `post.json` to change anything. |
-| `approve` | Creator only, in a terminal, unless `--standing` is added. Shows each post and asks two questions, plus one for each fix QA left open. Choose `--draft` (the default), `--at "2027-01-15 18:00"` in local time, or `--now`. |
+| `approve` | Creator only, in a terminal, unless `--standing` is added. Shows each post and asks two questions, plus one for each fix QA left open. YouTube goes public as soon as it is sent and TikTok waits as a draft, unless you add `--now`, `--draft` or `--at "2027-01-15 18:00"` in local time. |
 | `send` | Shows the exact request and anything holding it up. Sends nothing. |
 | `send --live` | Uploads what was approved. Running it twice changes nothing. |
 | `status` | Reads every upload back from its platform. |
@@ -26,13 +26,14 @@ The publisher has two halves. **An agent writes the post**: title, caption, hash
 
 | Timing | YouTube | TikTok |
 | --- | --- | --- |
-| `--draft` | Uploads as private. Publish it in YouTube Studio. | Saves a draft in Buffer. Schedule it there. |
+| Nothing chosen | Public straight away | Saves a draft in Buffer. Schedule it there. |
+| `--draft` | Uploads as private. Publish it in YouTube Studio. | The same draft in Buffer |
 | `--at` | Uploads as private now. YouTube makes it public at that time, which leaves time to notice a copyright claim. | Buffer holds it and posts at that time. |
 | `--now` | Public straight away | Posts straight away |
 
 ## Standing permission
 
-On 29 December 2026 the creator paused the approval step, because answering in a terminal is a chore. While `.studio/publisher/standing.json` exists, an agent can approve a post with `./publisher approve <run> --standing --now` or `--at`. Delete the file to go back to approving each post. Anything approved but not yet sent is then held.
+On 29 December 2026 the creator paused the approval step, because answering in a terminal is a chore. While `.studio/publisher/standing.json` exists, an agent can approve a post with `./publisher approve <run> --standing --now`. For TikTok alone it can use `--platform tiktok --at`. The creator wants YouTube posts published, not scheduled, so `--standing` refuses `--at` and `--draft` for YouTube. Delete the file to go back to approving each post. Anything approved but not yet sent is then held.
 
 ```json
 {"given_at": "2026-12-29", "words": "<what the creator said>", "daily_limit": 5}
