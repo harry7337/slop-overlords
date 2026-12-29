@@ -17,7 +17,7 @@ Build a private local workflow for **one original movie, TV or comic history vid
 
 **Five stories posted, on 29 December 2026.** The creator asked for music under film and TV cuts, up to five videos that day, and no approval step for now. All ten cuts passed QA in full and went out on the [standing permission](phases/03-distribution.md#standing-permission).
 
-| Story | Tune | YouTube, TikTok | Correction rounds | Public |
+| Story | Tune | YouTube, TikTok | Correction rounds | Public, planned |
 | --- | --- | --- | --- | --- |
 | The Whisky War, animated | `hop` | 48.5, 68.9 s | None | 14:30 |
 | *Stranger Things*, the alphabet wall as a text message | `sneak` | 50.6, 66.0 s | One | 15:45 |
@@ -25,6 +25,7 @@ Build a private local workflow for **one original movie, TV or comic history vid
 | *Breaking Bad*, who killed the RV's battery | `sneak` | 53.7, 67.7 s | Two | 19:00 |
 | *Prisoner of Azkaban*, the clue 26 minutes early | `caper` | 50.8, 65.4 s | Three | 20:30 |
 
+- **Two TikTok posts went out early.** Buffer had *The Boys* and *Breaking Bad* set for 17:30 and 19:00, then both were moved to 15:01 within a second of each other. The publisher never edits a post, so the change came from Buffer's side. YouTube kept its times.
 - **Fresh reviewers were worth it.** All four film and TV pairs came back once with a real fault, such as a light said to blink that didn't. The second Azkaban reviewer doubted "Nobody asks". The film has someone ask "What?" there.
 - **Check quoted moments against the dialogue.** The spotter's episode index has every line with its time, so a claim about what is said takes seconds to settle.
 - **Dark shots.** Scenes lit by candles were almost black on a phone. The cutter now [brightens them](phases/02-studio.md#local-episode-cuts).
