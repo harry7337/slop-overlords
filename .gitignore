@@ -11,6 +11,9 @@ searches/
 
 .studio/
 
+# Local B2 credentials
+/backblaze*.txt
+
 # Sign-in files downloaded from Google or Buffer. The keys belong in the macOS Keychain.
 *oauth*.json
 client_secret*.json

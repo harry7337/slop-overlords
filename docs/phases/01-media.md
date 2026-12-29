@@ -14,7 +14,13 @@ For each idea, name the exact moment to show and pass searches or reference link
 
 ## On-demand footage proposal
 
-The creator wants to keep the film and TV library off the Mac and fetch footage after the picker chooses a story. The scheduled workflow still uses local files. No account, purchase, upload or removal is part of this proposal.
+The creator wants to keep the film and TV library off the Mac and fetch footage after the picker chooses a story. The scheduled workflow still uses local files.
+
+### Backblaze pilot
+
+The creator chose Backblaze B2 for a one-off transfer within the account's free 10 GB. The [comparison below](#which-source-to-try) predates that choice. Use the specified private bucket. A bucket-scoped key can check its versions and unfinished uploads but cannot measure other buckets on the account. Do not add billing or assume fresh space on a later run.
+
+Use only complete, stable sources with no recorded production use. Keep the private selection, file hashes, remote version IDs and verification results under `.studio/b2/`. Check each [uploaded part](https://www.backblaze.com/docs/cloud-storage-large-files) against the local checksum before completing a file. Recheck its stored size and version and compare sample reads. A sampled read does not establish a complete restore. For recovery, retrieve the exact version and compare its full SHA-256 with the local record before use. Scheduled cleanup never removes source files.
 
 ### Which source to try
 
