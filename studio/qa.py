@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -210,13 +211,17 @@ def lettering(text, seen):
     return min(product(*found), key=lambda boxes: (max(tops(boxes)) - min(tops(boxes)), -min(tops(boxes)))), None
 
 
-def on_screen(subtitles, seen):
-    """Check the burned-in lettering in the middle of each subtitle, and any face behind it."""
+def on_screen(subtitles, seen, sure=True):
+    """Check the burned-in lettering in the middle of each subtitle, and any face behind it.
+    The plainer reader misses good lettering, so what it can't read is a question for the reviewer."""
     out = []
     for cue, frame in zip(subtitles, seen):
         a, b = cue["start_ms"], cue["end_ms"]
         boxes, unread = lettering(cue["text"], frame["text"])
-        if unread is not None:
+        if unread is not None and not sure:
+            out.append(finding("subtitles", "note", a, b, f"The plainer reader couldn't read “{unread}”.",
+                               "Look at it on the subtitles sheet. It needs a fix if it is hard to read, cut off or over a face."))
+        elif unread is not None:
             out.append(finding("subtitles", "fix", a, b, f"“{unread}” couldn't be read on screen.",
                                "Move the subtitle off the busy area or the lettering behind it."))
         else:
@@ -284,7 +289,7 @@ def pauses(subtitles):
 
 # --- On-device listening and reading --------------------------------------------------------
 
-def _senses(*args, lines=()):
+def _senses(*args, lines=(), timeout=240):
     """Apple's own speech and vision tools. The cut never leaves this Mac."""
     binary = CACHE / ("senses-" + hashlib.sha256(SENSES.read_bytes()).hexdigest()[:16])
     try:
@@ -296,7 +301,7 @@ def _senses(*args, lines=()):
                                check=True, capture_output=True, timeout=240)
                 made.replace(binary)
         result = subprocess.run([str(binary), *args], input="".join(f"{line}\n" for line in lines), text=True,
-                                capture_output=True, check=True, timeout=240)
+                                capture_output=True, check=True, timeout=timeout)
         return [json.loads(line) for line in result.stdout.splitlines()]
     except (OSError, ValueError, subprocess.SubprocessError):
         return None
@@ -308,8 +313,14 @@ def hear(wav):
 
 
 def look(frames):
-    found = _senses("look", lines=frames)
-    return found if found and len(found) == len(frames) else None
+    """Read every frame, and say which reader did. macOS can lose the careful one until a restart."""
+    for args in (["look"], ["look", "fast"]):
+        if len(args) == 1 and not _senses(*args, lines=frames[:1], timeout=20):
+            continue
+        found = _senses(*args, lines=frames)
+        if found and len(found) == len(frames):
+            return found, args[-1]
+    return None, None
 
 
 def _pick(times, fps):
@@ -380,7 +391,7 @@ def prepare(video, frames=False, instructions=INSTRUCTIONS, root=RUNS):
     stills, sheets, step = pictures(video, m, subtitles, [k for s in scenes for k in s["marks"]], folder)
     with ThreadPoolExecutor(2) as pool:
         heard, seen = pool.submit(hear, folder / "voice.wav"), pool.submit(look, stills)
-        heard, seen = heard.result(), seen.result()
+        heard, (seen, reader) = heard.result(), seen.result()
     samples = array("h", (folder / "voice.wav").read_bytes()[-(end*RATE//1000)*2:])
     if sys.byteorder != "little":
         samples.byteswap()
@@ -400,7 +411,15 @@ def prepare(video, frames=False, instructions=INSTRUCTIONS, root=RUNS):
         checks["subtitles"] = "missing"
         limits.append("The burned-in subtitles weren't read. It needs macOS 26 and Xcode.")
     else:
-        found += on_screen(subtitles, seen)
+        read = on_screen(subtitles, seen, reader != "fast")
+        found += read
+        if reader == "fast":
+            limits.append("The burned-in subtitles were read with macOS's plainer reader, because the careful one wasn't working.")
+            doubts = [s for c, s in zip(subtitles, stills) if any(f["severity"] == "note" and f["start_ms"] == c["start_ms"] for f in read)]
+            if doubts:
+                sheets += _enlarge(doubts, folder)
+                if not frames:
+                    checks["subtitles"] = "missing"
     found.sort(key=lambda f: f["start_ms"])
     for old in stills:
         old.unlink(missing_ok=True)
@@ -414,7 +433,8 @@ def prepare(video, frames=False, instructions=INSTRUCTIONS, root=RUNS):
                           for s in scenes]
     if frames:
         pics = (f"{len(sheets)} image files: " + ", ".join(p.name for p in sheets) + f". sheet files hold one frame every {step/1000:.2f} s, "
-                "left to right and top to bottom, each stamped with its time. marks files show the start, middle and end of each ring or arrow, one per row.")
+                "left to right and top to bottom, each stamped with its time. marks files show the start, middle and end of each ring or arrow, one per row. "
+                "subtitles files enlarge only the lines this Mac couldn't read, in the order of its notes.")
     else:
         pics = 'None were supplied. Set the picture check to "missing" and judge the story from the text.'
     prompt = (instructions.read_text(encoding="utf-8").strip() + "\n\n## Output\n" + CONTRACT + "\n\n## Frames\n" + pics
@@ -428,6 +448,15 @@ def prepare(video, frames=False, instructions=INSTRUCTIONS, root=RUNS):
     save(folder / "run.json", run)
     _publish(folder, run["report"], scenes)
     return folder
+
+
+def _enlarge(stills, folder):
+    with tempfile.TemporaryDirectory(dir=folder) as tmp:
+        for i, still in enumerate(stills):
+            shutil.copy(still, Path(tmp) / f"{i:03}.jpg")
+        roughcut._run(["-i", str(Path(tmp) / "%03d.jpg"), "-vf", "scale=400:-2,tile=3x2:padding=4", "-fps_mode", "passthrough",
+                       "-q:v", "3", str(folder / "subtitles-%d.jpg")], "Couldn't enlarge the unread subtitles.")
+    return sorted(folder.glob("subtitles-*.jpg"))
 
 
 def judge(answer, end, seen):

@@ -1,6 +1,7 @@
 // Hears and reads a private cut with macOS alone. Nothing leaves this Mac and nothing is downloaded.
 // Usage: senses hear <audio file>      One JSON array of timed words.
 //        senses look < frame paths     One JSON object per frame with its lettering and faces.
+//        senses look fast < paths      The same, with the plainer reader that doesn't need the Neural Engine.
 // Exit 2 means the speech model is not installed. Boxes run from 0 to 1000, from the top left.
 import AVFoundation
 import Foundation
@@ -51,13 +52,13 @@ func box(_ r: CGRect) -> Box {
     Box(x: Int(r.minX * 1000), y: Int((1 - r.maxY) * 1000), w: Int(r.width * 1000), h: Int(r.height * 1000))
 }
 
-func look(_ path: String) throws {
+func look(_ path: String, _ level: VNRequestTextRecognitionLevel) throws {
     // A whole frame can hide one short subtitle, so read both subtitle bands on their own too.
     let areas = [CGRect(x: 0, y: 0, width: 1, height: 1), CGRect(x: 0, y: 0.14, width: 1, height: 0.18),
                  CGRect(x: 0, y: 0.80, width: 1, height: 0.16)]
     let reads = areas.map { area in
         let read = VNRecognizeTextRequest()
-        read.recognitionLevel = .accurate
+        read.recognitionLevel = level
         read.recognitionLanguages = ["en-US"]
         read.usesLanguageCorrection = false
         read.regionOfInterest = area
@@ -82,8 +83,8 @@ let arguments = Array(CommandLine.arguments.dropFirst())
 do {
     if arguments.count == 2, arguments[0] == "hear" {
         try await hear(arguments[1])
-    } else if arguments == ["look"] {
-        while let path = readLine() { try look(path) }
+    } else if arguments == ["look"] || arguments == ["look", "fast"] {
+        while let path = readLine() { try look(path, arguments.count == 2 ? .fast : .accurate) }
     } else {
         exit(64)
     }

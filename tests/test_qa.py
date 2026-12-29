@@ -37,6 +37,9 @@ def lettering(text, x=200, y=740, w=500, h=40):
 CUES = [cue(*line) for line in LINES]
 
 
+LOOK = qa.look  # The tests below replace it.
+
+
 class ListeningTests(unittest.TestCase):
     def compare(self, heard, beats=(), cues=CUES):
         return [(f["check"], f["severity"]) for f in qa.compare(cues, heard, beats, 5000)]
@@ -175,7 +178,7 @@ class CutTests(unittest.TestCase):
 
     def look(self, frames):
         self.assertTrue(all(Path(f).is_file() for f in frames))
-        return [dict(text=[lettering(line) for line in c["text"].split("\n")], faces=[]) for c in CUES]
+        return [dict(text=[lettering(line) for line in c["text"].split("\n")], faces=[]) for c in CUES], "look"
 
     def place(self, name):
         self.video.write_bytes((self.master / f"{name}.mp4").read_bytes())
@@ -240,10 +243,42 @@ class CutTests(unittest.TestCase):
             self.assertAlmostEqual(found[key]["start_ms"], 2000, delta=80)
             self.assertAlmostEqual(found[key]["end_ms"], 4000, delta=80)
 
+    def test_a_stuck_reader_falls_back_to_the_plainer_one_and_says_so(self):
+        for stuck, used, calls in ((True, "fast", [("look",), ("look", "fast")]), (False, "look", [("look",), ("look",)])):
+            made = []
+            def senses(*args, lines=(), timeout=240):
+                made.append(args)
+                return None if stuck and args == ("look",) else [dict(text=[], faces=[])]*len(lines)
+            with patch.object(qa, "_senses", senses):
+                seen, reader = LOOK(["a", "b"])
+            self.assertEqual((len(seen), reader, made), (2, used, calls))
+        with patch.object(qa, "_senses", return_value=None):
+            self.assertEqual(LOOK(["a"]), (None, None))
+        with patch.object(qa, "look", lambda frames: (self.look(frames)[0], "fast")):
+            report = qa.read(qa.prepare(self.video, True, root=self.runs) / "report.json")
+        self.assertEqual((report["checks"]["subtitles"], report["findings"]), ("pass", []))
+        self.assertIn("plainer reader", " ".join(report["limitations"]))
+
+    def test_what_the_plainer_reader_misses_goes_to_the_reviewer(self):
+        def miss(frames):
+            seen = self.look(frames)[0]
+            seen[0]["text"] = [lettering("smudge")]
+            return seen, "fast"
+        with patch.object(qa, "look", miss):
+            folder = qa.prepare(self.video, True, root=self.runs)
+            alone = qa.read(qa.prepare(self.video, False, root=self.runs) / "report.json")
+        report = qa.read(folder / "report.json")
+        self.assertEqual([(f["check"], f["severity"]) for f in report["findings"]], [("subtitles", "note")])
+        self.assertEqual((report["checks"]["subtitles"], alone["checks"]["subtitles"]), ("pass", "missing"))
+        self.assertTrue((folder / "subtitles-1.jpg").is_file())
+        self.assertIn("subtitles-1.jpg", (folder / "prompt.md").read_text())
+        self.answer(folder, findings=[dict(check="subtitles", severity="fix", start_ms=0, end_ms=900, problem="Smeared.", fix="Move it.")])
+        self.assertEqual(qa.read(qa.finish(folder) / "report.json")["checks"]["subtitles"], "fix")
+
     def test_missing_tools_or_scene_list_are_reported_as_gaps(self):
         self.heard = None
         self.video.with_suffix(".json").write_text(json.dumps(dict(render_sha256="old", scenes=[1])))
-        with patch.object(qa, "look", return_value=None):
+        with patch.object(qa, "look", return_value=(None, None)):
             folder = qa.prepare(self.video, True, root=self.runs)
         self.answer(folder)
         report = qa.read(qa.finish(folder) / "report.json")
