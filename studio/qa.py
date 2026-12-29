@@ -132,7 +132,7 @@ def compare(subtitles, heard, beats, end):
         if op == "equal":
             for n in range(a, b):
                 if first[said[n][1]] == n:
-                    starts[said[n][1]] = voice[c+n-a][1]["start_ms"]
+                    starts[said[n][1]] = voice[c+n-a][1]
             continue
         lost, extra = [w for w, _ in said[a:b]], [w for w, _ in voice[c:d]]
         if lost:
@@ -154,7 +154,10 @@ def compare(subtitles, heard, beats, end):
                 out.append(finding("subtitles", "fix", loose[0][1]["start_ms"], min(end, loose[-1][1]["end_ms"]),
                                    f"“{' '.join(w for w, _ in loose)}” is spoken without a subtitle.",
                                    "Add the words, or remove the speech."))
-    drift = {i: subtitles[i]["start_ms"]-at for i, at in starts.items() if abs(subtitles[i]["start_ms"]-at) > 700}
+    # The transcriber can count the pause before a word as part of it, so allow for that before calling a subtitle late.
+    drift = {i: subtitles[i]["start_ms"]-h["start_ms"] for i, h in starts.items()
+             if subtitles[i]["start_ms"] < h["start_ms"]-700
+             or subtitles[i]["start_ms"] > min(h["start_ms"]+1000, max(h["start_ms"]+700, h["end_ms"]+100))}
     if len(drift) > 5 and len({late > 0 for late in drift.values()}) == 1:  # The whole track has slipped. Say so once.
         usual = sorted(drift.values())[len(drift)//2]
         out.append(finding("subtitles", "fix", subtitles[min(drift)]["start_ms"], min(end, subtitles[max(drift)]["end_ms"]),
@@ -162,7 +165,7 @@ def compare(subtitles, heard, beats, end):
                            "Line the voice and subtitles up again."))
         drift = {}
     for i, late in drift.items():
-        cue, at = subtitles[i], starts[i]
+        cue, at = subtitles[i], starts[i]["start_ms"]
         out.append(finding("subtitles", "fix", min(at, cue["start_ms"]), min(end, cue["end_ms"]),
                            f"“{' '.join(cue['text'].split())}” appears {abs(late)/1000:.1f} s {'after' if late > 0 else 'before'} it is spoken.",
                            "Move the subtitle to the words."))
