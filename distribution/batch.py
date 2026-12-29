@@ -92,8 +92,8 @@ def current(home, slot):
     left = min(config["per_batch"] - len(state["jobs"]), capacity(home, config))
     if state["slot"] != slot or left < 1:
         raise ValueError("Batch or daily limit reached.")
-    if any(any(job["results"].get(p) not in DONE for p in PLATFORMS)
-           for job in state["jobs"]):
+    if any(result not in DONE for job in state["jobs"]
+           for result in (*(job["results"].get(p) for p in PLATFORMS), *(cut["state"] for cut in job.get("late", [])))):
         raise ValueError("A previous delivery needs review. Stop this batch.")
     return config, path, state, left
 
@@ -137,6 +137,42 @@ def outcome(platform, record):
     return record["state"]
 
 
+def late(slot, config, state, home, runs):
+    """YouTube just took a new story, so offer it the oldest cut it was too full for. At most one goes out.
+    The rest of today's new stories keep their places in the daily limit."""
+    later = sum(h > int(slot[-2:]) for h in HOURS)
+    spare = config["daily_limit"] - config["per_batch"]*(later+1) + len(state["jobs"])
+    out = []
+    for path in sorted((home / "batches").glob("*/batch.json")):
+        batch = state if path.parent.name == slot else deliver.read(path)
+        for job in batch["jobs"]:
+            if job["results"].get("youtube") != "held":
+                continue
+            record = deliver.read(deliver.path_for(dict(story=job["story"], destination="youtube"), home))
+            sent = outcome("youtube", record) == "held"  # Otherwise somebody has already sent it.
+            if sent:
+                used, folder = post.used_today("youtube", home), home / "runs" / job["publisher_run"]
+                if job["story"] not in used and len(used) >= spare:
+                    continue
+                try:
+                    post.approve(folder, ["youtube"], dict(mode="now"), None, home, runs, permission=grant(config, slot))
+                    why = " ".join(post.holds(folder, "youtube", home, runs))
+                except (ValueError, KeyError, TypeError, OSError) as exc:
+                    why = str(exc)
+                if why:  # A missing or changed cut never blocks the ones behind it.
+                    out.append(dict(story=job["story"], state="held", note=why))
+                    continue
+                try:
+                    record = deliver.send(*post.approved(folder, "youtube"), home=home)
+                except (ValueError, OSError) as exc:  # Refused before anything was uploaded.
+                    return out + [dict(story=job["story"], state="held", note=str(exc))]
+            job["results"]["youtube"] = outcome("youtube", record)
+            deliver.save(path, batch)
+            if sent:
+                return out + [dict(story=job["story"], state=job["results"]["youtube"], link=record.get("permalink"), note=record.get("note"))]
+    return out
+
+
 def publish(slot, folder, home, runs, live=False):
     """Reserve before any external call. An uncertain delivery stays counted and needs review."""
     _, path, _, _ = current(home, slot)
@@ -162,6 +198,12 @@ def publish(slot, folder, home, runs, live=False):
             deliver.save(path, state)
             if job["results"][p] not in DONE:
                 raise ValueError(f"{p} returned {job['results'][p]}. Stop and check delivery.")
+        if job["results"]["youtube"] == "published":
+            job["late"] = late(slot, config, state, home, runs)
+            deliver.save(path, state)
+            for cut in job["late"]:
+                if cut["state"] not in DONE:
+                    raise ValueError(f"{story} is out. The held YouTube cut of {cut['story']} returned {cut['state']}. Stop and check delivery.")
         return job
 
 

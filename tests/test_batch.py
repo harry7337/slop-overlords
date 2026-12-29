@@ -4,7 +4,7 @@ import os
 from unittest.mock import patch
 
 from distribution import batch, deliver, post
-from tests.test_distribution import Case
+from tests.test_distribution import ANSWER, Case
 
 
 class BatchTests(Case):
@@ -138,14 +138,72 @@ class BatchTests(Case):
             batch.publish(slot, self.pair("Another story"), self.home, self.runs, live=True)
         self.assertEqual((self.google.starts, len(self.buffer.files)), (1, 1))
 
-    def test_a_full_youtube_still_posts_to_tiktok_and_the_batch_carries_on(self):
+    def held(self, *titles):
+        """A batch in which YouTube was full. Each story keeps its own files, as real ones do."""
         slot = batch.start(self.home)
-        self.google.trouble = ["full"]
-        job = batch.publish(slot, self.pair(), self.home, self.runs, live=True)
-        self.assertEqual(job["results"], dict(youtube="held", tiktok="queued"))
-        self.assertEqual((self.google.starts, len(self.buffer.posts)), (0, 1))
-        job = batch.publish(slot, self.pair("Another story"), self.home, self.runs, live=True)  # Room again.
-        self.assertEqual((job["results"]["youtube"], self.google.starts, len(self.buffer.posts)), ("published", 1, 2))
+        for title in titles:
+            self.google.trouble = ["full"]
+            self.assertEqual(self.go(slot, title)["results"], dict(youtube="held", tiktok="queued"))
+        return slot
+
+    def go(self, slot, title):
+        self.cuts = self.root/title
+        self.cuts.mkdir()
+        return batch.publish(slot, self.pair(title), self.home, self.runs, live=True)
+
+    def results(self, slot):
+        return [job["results"]["youtube"] for job in deliver.read(self.home/"batches"/slot/"batch.json")["jobs"]]
+
+    def test_a_full_youtube_still_posts_to_tiktok_and_a_later_batch_sends_the_rest(self):
+        first = self.held("Story one", "Story two")
+        self.assertEqual((self.google.starts, len(self.buffer.posts)), (0, 2))
+        self.now += timedelta(hours=5)
+        batch.clock.return_value = self.now
+        slot = batch.start(self.home)
+        job = self.go(slot, "Story three")
+        self.assertEqual([(c["story"], c["state"]) for c in job["late"]], [("story-one", "published")])  # Oldest first, one at a time.
+        self.assertEqual((self.google.body["snippet"]["title"], self.google.body["status"]["privacyStatus"]), (ANSWER["youtube"]["title"], "public"))
+        self.assertEqual((self.results(first), self.google.starts, len(self.buffer.posts)), (["published", "held"], 2, 3))
+        self.assertEqual(self.go(slot, "Story four")["late"][0]["story"], "story-two")
+        self.assertEqual(self.go(slot, "Story five")["late"], [])
+        self.assertEqual((self.results(first), self.google.starts, len(self.buffer.posts)), (["published"]*2, 5, 5))
+
+    def test_a_held_cut_waits_while_youtube_is_full(self):
+        slot = self.held("Story one")
+        self.google.trouble = [None, None, "full"]  # Room for the new story and no more.
+        self.assertEqual(self.go(slot, "Story two")["late"][0]["state"], "held")
+        self.assertEqual((self.results(slot), self.google.starts), (["held", "published"], 1))
+        self.assertEqual(self.go(slot, "Story three")["late"][0]["state"], "published")
+        self.assertEqual(self.results(slot), ["published"]*3)
+
+    def test_held_cuts_from_other_days_never_take_the_place_of_new_stories(self):
+        slot = self.held("Story one")
+        path, = (self.home/"runs").glob("*/youtube.approved.json")
+        saved = deliver.read(path)
+        saved["approval"]["approved_at"] = "2026-01-01T00:00:00Z"
+        deliver.save(path, saved)
+        for limit, sent in ((14, []), (15, ["story-one"])):  # The rest of today's new stories come first.
+            deliver.save(self.home/"schedule.json", dict(self.schedule, daily_limit=limit))
+            with self.subTest(limit):
+                self.assertEqual([c["story"] for c in self.go(slot, f"New {limit}")["late"]], sent)
+
+    def test_a_held_cut_that_changed_or_went_out_by_hand_is_not_sent(self):
+        slot = self.held("Story one", "Story two", "Story three")
+        (self.root/"Story one"/"youtube.mp4").unlink()
+        where = deliver.path_for(dict(story="story-two", destination="youtube"), self.home)
+        deliver.save(where, dict(deliver.read(where), state="published", note=None))
+        job = self.go(slot, "Story four")
+        self.assertEqual([(c["story"], c["state"]) for c in job["late"]], [("story-one", "held"), ("story-three", "published")])
+        self.assertEqual((self.results(slot), self.google.starts), (["held", "published", "published", "published"], 2))
+
+    def test_trouble_with_a_held_cut_stops_the_batch_after_the_new_story(self):
+        slot = self.held("Story one")
+        self.google.trouble = [None, None, "refuse"]
+        with self.assertRaisesRegex(ValueError, "story-two is out. The held YouTube cut of story-one returned failed"):
+            self.go(slot, "Story two")
+        with self.assertRaisesRegex(ValueError, "needs review"):
+            self.go(slot, "Story three")
+        self.assertEqual((self.google.starts, len(self.buffer.posts)), (1, 2))
 
     def test_any_other_youtube_refusal_still_stops_before_tiktok(self):
         slot = batch.start(self.home)
