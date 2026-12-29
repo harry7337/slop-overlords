@@ -46,7 +46,7 @@ class ListeningTests(unittest.TestCase):
 
     def test_numbers_and_apostrophes_match_however_they_are_written(self):
         for a, b in (("In 1932, a fifty-year-old", "in nineteen thirty two a 50-year-old"), ("His kid's 2,140 birds", "his kids 2140 birds"),
-                     ("Twenty thousand emus", "20,000 emus"), ("Zero", "0")):
+                     ("Twenty thousand emus", "20,000 emus"), ("Zero", "0"), ("Thirty percent of it", "30% of it")):
             self.assertEqual(qa.words(a), qa.words(b))
 
     def test_clean_reading_and_small_slips_need_no_fix(self):

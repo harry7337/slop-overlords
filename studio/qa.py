@@ -114,7 +114,7 @@ def cues(path):
 
 def words(text):
     """Compare what is said, so "1932," matches "nineteen thirty-two" and "kid's" matches "kids"."""
-    return re.findall(r"[^\W_]+", heart.aloud(text).lower().replace("'", "").replace("’", ""))
+    return re.findall(r"[^\W_]+", heart.aloud(text.replace("%", " percent")).lower().replace("'", "").replace("’", ""))
 
 
 def alike(a, b):
