@@ -45,6 +45,31 @@ This slice runs with local files and no paid services. It supports Scout’s sil
 - **Try another line** offers the other take in the current tone.
 - The pilot shots have hand-written lines. Every other shot uses a template around its description, so scripts for new topics will repeat until [story drafting](#draft-the-selected-story) is built.
 
+## Crafter
+
+[Crafter](../../studio/crafter.py) is the creative agent between the topic picker and the [QA reviewer](#ai-quality-assurance). It picks the shots and their order, writes the narration, decides when Heart stops for the original sound, and sets framing, subtitles and marks. Each run is a fresh session that sees only its brief.
+
+```sh
+./crafter "Who left the door open?" --shots .studio/shots.json --media "/path/to/show" --render
+./crafter "The Emu War" --sources library/stories/emu-war/sources.json --render
+./crafter "A silent short about a pigeon and a revolving door"
+```
+
+The first makes two TV cuts, the second two animated cuts, and the third a written pitch.
+
+- **Direction.** [The initial instructions](../../studio/crafter.md) are plain text. Edit them, or pass another file with `--instructions` to compare directions on the same brief. Each run keeps the instructions it used.
+- **Shot list.** [The example](../../examples/crafter_shots.json) shows the format. Someone has to look at the episode first and record `id`, `episode`, `start`, `available_ms` and a `description` of what is visible. Add `original_ms` (up to 6 seconds, from the same start) and `gain_db` to a shot whose own sound is worth hearing. Crafter can only play sound that is listed here.
+- **What leaves the Mac.** The brief carries the topic, instructions, shot descriptions, lengths and crops, or an animated story's public sources. Episode codes, clock times, paths, frames and audio stay here.
+- **Checks.** Code rejects an unknown or repeated shot, narration over original sound, a mark outside its shot, a line that outlasts its verified shot, and a cut outside its [length limits](#fully-animated-episodes). It can't tell whether a joke works.
+- **Files.** Runs go to `.studio/crafter-runs/<run>/` with the brief, answer, script and `cuts/`. They carry no approval.
+
+**Without Codex.** The command uses the Codex CLI and its ChatGPT sign-in. To use another agent, or when Codex is out of quota, add `--handoff`. Give a fresh agent only the `prompt.md` it names, save the reply beside it as `answer.md`, then finish the run. In Claude, use a subagent, because a script started by the Claude app can't use its sign-in.
+
+```sh
+./crafter "Who left the door open?" --shots .studio/shots.json --handoff
+./crafter --finish .studio/crafter-runs/<run> --media "/path/to/show" --render
+```
+
 ## Local episode cuts
 
 [The cutter](../../studio/series.py) takes an ordered shot list from an editor or writing agent. Use [these commands](../../README.md#cut-a-local-tv-episode-two-ways) on one show folder. It searches nested folders for a single MKV or MP4 matching each episode code. It does not decide which shot proves a theory. Check frames and choose the in points on the exact local edition.
@@ -65,9 +90,10 @@ Keep the JSON under `.studio/`. This abbreviated example shows two rows. Add eno
 
 - Use up to 24 scenes. A line with `extra: true` appears only on TikTok. Include at least one shared and one extra scene. `start` is in seconds. A null or omitted `pan` keeps the full frame. A number from 0 to 1 chooses the horizontal crop from left to right.
 - Add `position`, `captions`, `marks` or a `diagram` using the [scene settings](../CONTRACTS.md#local-implementation). Check your punchline with the sound off. A full frame often works better than a tight crop for a handoff.
-- Heart measures the lines first. Each excerpt runs the length of the take rounded up to the next frame. FFmpeg strips all original sound, subtitles, chapters and metadata. A missing or ambiguous file, short shot, size limit or invalid duration stops the pair. The source stays in place.
+- **Original sound.** Replace `line` with `original_ms` from 125 to 6000 to hear the show for that beat, such as a fall or a throw. `gain_db` from −18 to 18 evens out its level. Narration and automatic subtitles pause. Only that interval is extracted, as mono, and it is stored apart from the silent clip. In the editor, an empty line plays the sound and a typed line replaces it. At least one shared scene needs narration.
+- Heart measures the lines first. Each excerpt runs the length of the take rounded up to the next frame. FFmpeg strips all other sound, subtitles, chapters and metadata. A missing or ambiguous file, short shot, size limit or invalid duration stops the pair. The source stays in place.
 - The new directory holds a private studio, plus initial MP4 and SRT snapshots for both platforms. Each episode opens directly on a vertical preview. Edits stay within that version. Use the player downloads for revised files. Recheck durations after edits. The creator reviews the script, footage, license and intended use for each version. Final release approval remains separate.
-- Ordinary shortlist drafts still have one timeline. Automatic shot selection and the [scheduled handoff](../local-schedule.md) remain proposals.
+- Ordinary shortlist drafts still have one timeline. [Crafter](#crafter) can choose from a verified shot list. Finding shots in an episode and the [scheduled handoff](../local-schedule.md) remain proposals.
 
 ## Vertical editor
 
@@ -117,6 +143,7 @@ Cuts share the 24-scene and three-minute limits. They are review files, with no 
 - **Items.** Sixteen costumed figures, a figure in the colours of 17 more countries, a pig, an emu, ships, a truck, guns, tents, flags, crops, speech bubbles, counters, route lines and labels. Figures blink, bob, change mood and talk.
 - **Timing.** An item appears on a phrase from the line, such as `"at": "two channels"`. The time comes from the measured subtitles, so it's close but not word-exact. A phrase missing from the line is an error.
 - **Sound.** Heart narration, small effects made in code, and one loudness pass towards −14 LUFS. Heart says years in pairs, such as "eighteen fifty-nine", and large numbers and money in full.
+- **Music.** A quiet instrumental plays under every cut when `library/music/animation.wav` exists. It loops, sits 21 dB below the narration and fades at both ends. Without the file the cut has narration and effects only, and the command says so. Use music you made or may publish, and note where it came from. The file stays out of Git.
 - **Map accuracy.** The world outline is hand-placed and simplified, with no borders. Local charts are invented plans marked **NOT TO SCALE**.
 
 The [Whisky War example](../../examples/whisky_war.json) uses a running visual joke and lets the longer cut spend time on the island and its history.

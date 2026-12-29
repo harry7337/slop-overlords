@@ -2,6 +2,16 @@
 
 Scout is a private production tool for a daily movie and TV analysis channel. Read the [work log](#work-log) for the latest changes and [the build guide](docs/BUILD.md) for current progress, then [the shared contracts](docs/CONTRACTS.md) and the brief for the phase the user requested. These files carry context between chats.
 
+## Standing creator instructions
+
+- Record every creator change to a plan, phase, workflow or creative direction here **before implementation**, including changes during a task. Keep this section current across chats and propagate decisions to the relevant guides, contracts and agent instructions. Keep private examples, media and credentials out of Git.
+- **Crafter** is the creative agent after the topic picker. Choose the specific clips, narration, cuts, framing, subtitles, visual emphasis and audio timing. Keep the conversational humour and let an action or reaction land on its own when that works better.
+- The daily workflow has three agents in order. The **picker** finds the story, **Crafter** makes the edit and decides when narration gives way to the original sound, and the **QA reviewer** checks the finished cut. The reviewer never edits or approves.
+- Run creative trials by invoking **Crafter independently**, with a fresh context and its own editable initial instructions. Change those instructions to test creative direction. The main chat coordinates and checks the result without trying out the ideas itself.
+- For TV and film, keep narration over most of the cut. Select occasional brief moments from the supplied recording where the original sound carries the joke or story, such as a swing and fall or a throw and landing. Pause narration and its captions for those moments. A cut may need none. Keep the remainder of the show audio out.
+- For fully animated stories, add a very quiet original instrumental bed by default. Keep the narration and intentional sound effects clear.
+- Commit and push each finished piece as you go, in small logical commits. The creator does not review commits, so tests and the work log are the check. Hold the push while the GitHub repository is public.
+
 ## What we are building
 
 **Long-term goal.** Release one original movie, TV or comic history video every day, in two lengths: under 60 seconds for YouTube Shorts and 65–90 seconds for TikTok, aiming around 70. Instagram Reels waits for a later phase. Scout finds a story people want to watch, checks the footage, drafts a narrated cut and learns from the results. The creator approves the script and footage, then the exact finished video and posts. Aim for $0 a month, with $5–10 available if needed.
@@ -13,6 +23,7 @@ Scout is a private production tool for a daily movie and TV analysis channel. Re
 | Scene editor | Drafts, narrates and edits an episode up to editorial approval, in a Storyteller, Playful or Gen Z tone | Working locally. Starter lines for new topics are templates |
 | AI topic picker | Collects viewer questions and creator ideas, keeps those with a real on-screen moment, ranks them on-device and sends them to Scout | Working locally on request. No schedule yet |
 | Topic evaluation | Blind creator ratings of Scout's picks against random ideas, to test whether it consistently finds good stories | First round rated on 28 December 2026. The ideas are good. The ranking is not proven better than random |
+| Crafter | Creative agent that picks the shots, writes the narration, chooses when the original sound plays and saves both cuts | Working locally from a verified shot list or animated sources, through Codex or a [handoff](docs/phases/02-studio.md#crafter) to any fresh agent |
 | Vertical editing | Full-shot or portrait framing, editable subtitles, moving rings and arrows for each scene, rendered to a private 1080 × 1920 review cut | Default studio view. Two local TV pairs passed independent private review. Creator review remains open |
 | Animated diagrams | Maps and timelines that explain a theory inside a vertical scene | Working locally in the studio. Richer illustration like [The Second Look](examples/eye_trace/README.md) is hand-made |
 | Fully animated episodes | Turns a topic into a sourced script, scenes and two cuts for YouTube and TikTok, with an original globe, maps and mini figures | Working locally in the studio up to script approval. Claude writes the script in a chat. Examples include [The Pig War](examples/pig_war.json), [the Emu War](examples/emu_war_script.json) and [the Whisky War](examples/whisky_war.json) |
@@ -23,6 +34,8 @@ Scout is a private production tool for a daily movie and TV analysis channel. Re
 | Daily local run | Starts the picker, writer and independent review in order | [Proposed](docs/local-schedule.md). No scheduled task is active |
 
 **Local TV cuts.** See [shot lists and timing](docs/phases/02-studio.md#local-episode-cuts), `studio/series.py` and `tests/test_studio_series.py`. Keep scripts and media private.
+
+**Crafter files.** `./crafter`, `studio/crafter.py`, its instructions `studio/crafter.md`, `examples/crafter_shots.json` and `tests/test_crafter.py`. Original sound runs through `studio/series.py`, `studio/roughcut.py` and `studio/vertical.py`. Music is mixed in `studio/animate.py`.
 
 **Vertical editing files.** `studio/vertical.py`, `studio/diagram.py`, `studio/web/vertical.js`, `studio/web/diagram.js`, the `.vertical` styles in `studio/web/studio.css`, `tests/test_studio_vertical.py` and `tests/test_studio_diagram.py`. It also uses `portrait` and the `compose` action in `studio/store.py`, and `/api/vertical` in `studio/__main__.py`.
 
@@ -51,6 +64,8 @@ Keep entries short and factual. Leave out secrets, private ideas and blind-test 
 
 | Date | Work | State | Result and next step |
 | --- | --- | --- | --- |
+| 29 Dec 2026 | QA reviewer | In progress | Check a finished cut on this Mac, then hand the evidence to an independent reviewer. Files are `studio/qa.py`, `studio/Senses.swift`, `studio/reviewer.md`, `tests/test_qa.py` and guides. |
+| 29 Dec 2026 | Crafter and the sound mix | In progress | Resumed by Claude after the first agent ran out of tokens. The code, ten sound-review cuts and one independent trial exist. Left to do are a way to run Crafter without Codex, the guides and the commits. |
 | 29 Dec 2026 | Animated history pair | Done | [The Whisky War](examples/whisky_war.json) runs 48.5 and 69.0 seconds. Both versions passed independent review after correcting the animation and a pronunciation. Script and subtitles match. Next, creator feedback on tone. |
 | 29 Dec 2026 | Vertical studio and local TV cuts | Done | `studio.series` cuts two private drafts from one shot list. The editor opens at 9:16. [Daily agent plan](docs/local-schedule.md) proposed. 169 tests passed. Desktop and mobile browser checks and independent review of two corrected pairs passed. Next, creator phone review and a supervised daily trial. |
 | 28 Dec 2026 | Automatic story drafting for animated episodes | Done | **Animated stories** in the studio collects sources for a topic, shows each line beside the sentences it came from, and records approval of that exact script and scenes. Claude writes the script in a chat, since Apple's on-device model refused or invented facts. First story: [the Emu War](examples/emu_war_script.json), 56.6 and 87.4 seconds. Also fixed the voice reading 10,000 as "ten, zero zero zero" in every draft, and remade the Pig War. All 164 tests, a browser check at desktop and phone widths, and an independent review whose 14 fixes were rechecked here only. Not heard by ear or watched on a phone. Next, the creator reviews the Emu War and picks how daily scripts get written. |

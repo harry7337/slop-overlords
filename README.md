@@ -31,6 +31,16 @@ Give [the local cutter](docs/phases/02-studio.md#local-episode-cuts) a private s
 .venv/bin/python -m studio .studio/pair/report.json --data .studio/pair --open --port 0
 ```
 
+### Let Crafter make the edit
+
+[Crafter](docs/phases/02-studio.md#crafter) is the creative agent. Give it a topic and a [shot list](examples/crafter_shots.json) or an animated story's sources. It picks the shots, writes the lines, decides when to let the original sound play and saves both cuts.
+
+```sh
+./crafter "Your angle" --shots .studio/shots.json --media "/path/to/show" --render
+```
+
+It uses the Codex CLI. Add `--handoff` to give the brief to another agent instead. Change its taste in [its instructions](studio/crafter.md).
+
 ### Make a fully animated video
 
 Open the studio, choose **Animated stories** and type a topic. Scout collects sources, then gives you a request to paste into a Claude chat, which writes the script. Review each line beside its sources, make both cuts and approve. See [the steps](docs/phases/02-studio.md#from-a-topic-to-an-approved-script).

@@ -8,10 +8,14 @@ Build a private local workflow for **one original movie, TV or comic history vid
 
 1. **The [AI topic picker](phases/02-studio.md#ai-topic-picker) finds the story.** It works locally on request. It collects viewer questions and creator ideas, then recommends a hook, the exact shot to look for and backup ideas. A daily schedule remains proposed.
 2. **Scout checks the footage.** Keep the most interesting pitch visible even if a shot is missing. Start the narrated draft with the highest-ranked idea that has the required footage. The creator reviews the script, clips and intended uses before production.
-3. **The studio makes the cut.** Combine the chosen clips, any animation, Heart narration and subtitles. Save the private export.
+3. **[Crafter](phases/02-studio.md#crafter) makes the cut.** It chooses the shots, writes the lines and decides when the original sound plays. The studio combines the clips, any animation, Heart narration and subtitles into a private export.
 4. **The [AI QA agent](phases/02-studio.md#ai-quality-assurance) watches and listens.** It flags problems with timestamps and suggests fixes. Check the corrected cut again. The creator approves the exact video and posts before scheduling.
 
 ## Current progress
+
+**Crafter and the sound mix on 29 December 2026.** [Crafter](phases/02-studio.md#crafter) now makes the edit in a fresh session, from a shot list, an animated story's sources or a bare topic. Two instruction files gave different treatments of the same brief. One independent run chose 11 shots from a synthetic list, placed an original sound beat and rendered 44.0 and 66.5 seconds. Codex then ran out of quota, so a run can also be handed to another agent and finished later.
+
+TV cuts can play up to six seconds of the show's own sound at a time. Narration and subtitles pause for it. Animated cuts have a quiet instrumental underneath. Ten cuts in `library/review-02/index.html` use these changes, two TV stories and three animated ones. All measured between −14.9 and −15.9 LUFS with peaks under −1 dBFS, inside their length limits, with no black or frozen stretches. Frames around both original-sound beats showed the full action with subtitles off.
 
 **Animated history on 29 December 2026.** [The Whisky War](../examples/whisky_war.json) adds two private animated cuts of 48.5 and 69.0 seconds. Run `.venv/bin/python -m studio.animate examples/whisky_war.json` to reproduce them locally. Both passed independent review after fixing overlapping labels, the bottle exchange and a mispronunciation in the longer script. Both subtitle files match the script. Audio measured −14.9 and −15.0 LUFS. Checked both versions in the viewing page alongside the TV cuts. Creator review of the humour and timing remains open.
 
