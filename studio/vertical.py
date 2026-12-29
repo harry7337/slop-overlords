@@ -13,7 +13,7 @@ from uuid import uuid4
 from . import diagram, heart, importer, music, roughcut, story
 
 FPS = roughcut.FPS
-VERSION = "portrait-v6"
+VERSION = "portrait-v7"
 DEFAULT = dict(framing="fit", pan_x=500, pan_y=500, position="bottom", captions=None, marks=[], diagram=None)
 INK = "0x10191e"
 HOLD_MS = 200  # Hold the last frame over a gap this short. Longer gaps get a commentary card.
@@ -208,7 +208,7 @@ def _auto(line, pcm, limit):
 
 def _clock(ms, ass=False):
     if ass:
-        ms = ((ms+5)//10)*10
+        ms = ms//10*10  # Rounding up would leave a shot's lettering on the next shot's first frame.
         return f"{ms//3600000}:{ms//60000%60:02}:{ms//1000%60:02}.{ms%1000//10:02}"
     return f"{ms//3600000:02}:{ms//60000%60:02}:{ms//1000%60:02},{ms%1000:03}"
 

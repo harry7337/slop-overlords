@@ -249,6 +249,13 @@ class VerticalTests(unittest.TestCase):
         self.cut()
         self.assertEqual(speak.call_args.args[0], ["Rewritten"])
 
+    def test_lettering_ends_with_its_shot_to_the_frame(self, speak):
+        for frame in range(1, 24*90):
+            hours, minutes, seconds = vertical._clock(frame*1000//vertical.FPS, True).split(":")
+            shown = int(minutes)*60 + float(seconds)
+            self.assertLessEqual(shown, frame/vertical.FPS)
+            self.assertGreater(shown, (frame-1)/vertical.FPS)
+
     def test_srt_matches_custom_cues_on_the_episode_clock(self, speak):
         self.compose(1, captions=[dict(start_ms=100, end_ms=600, text="Look\nhere")])
         timeline = self.cut()
