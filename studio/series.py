@@ -15,6 +15,7 @@ from .picker import ADULT
 from .store import Store, now, uid
 
 LABELS = {"youtube": "YouTube Shorts", "tiktok": "TikTok"}
+PHONE_LEVEL = .17  # Average brightness, from 0 to 1, that a dark shot is lifted towards.
 
 
 def number(value, low, high):
@@ -117,6 +118,24 @@ def _sound(path, demux, start, frames, gain, target):
         raise ValueError("Original sound is incomplete or silent. Check the source interval.")
 
 
+def lift(path, demux, start, frames):
+    """Brighten a shot too dark for a phone. Keeps black as black and leaves normal shots alone."""
+    log = roughcut._run(["-protocol_whitelist", "file", "-f", demux, "-ss", f"{start/1000:.3f}", "-threads", "3",
+                         "-t", f"{frames/vertical.FPS:.3f}", "-i", str(path), "-map", "0:v:0", "-an", "-sn", "-dn",
+                         "-vf", "fps=12,scale=320:-2,format=yuv420p,signalstats,metadata=print:file=-", "-f", "null", "-"],
+                        "Unable to measure how dark the shot is.").stdout
+    def middle(key):
+        found = sorted(float(v) for v in re.findall(rf"signalstats\.{key}=([\d.]+)", log))
+        return max(0, (found[len(found)//2] - 16) / 219) if found else 1
+    level, black = middle("YAVG"), min(.04, .6*middle("YLOW"))
+    if level >= PHONE_LEVEL:
+        return 1, ""
+    level = max(.004, (level - black) / (1 - black))
+    gamma = round(max(1, min(2, math.log(level) / math.log(PHONE_LEVEL))), 2)
+    return gamma, (f",lutyuv=y='clip(16+219*pow(max(0,(val-16)/219-{black:.4f})/{1-black:.4f},{1/gamma:.4f}),16,235)'"
+                   f",eq=saturation={1 + (gamma-1)/2:.3f}")
+
+
 def select(root, media, row, frames, work):
     path, checksum = media
     start = round(row["start"] * 1000)
@@ -124,11 +143,12 @@ def select(root, media, row, frames, work):
     demux = "matroska" if path.suffix.lower() == ".mkv" else "mov"
     assets = root / "assets"
     assets.mkdir(mode=0o700, exist_ok=True)
+    gamma, brighten = lift(path, demux, start, frames)
     with tempfile.TemporaryDirectory(dir=root) as tmp:
         raw, proxy = Path(tmp)/"shot.mp4", Path(tmp)/"proxy.mp4"
         roughcut._run(["-protocol_whitelist", "file", "-f", demux, "-ss", f"{start/1000:.3f}",
                        "-threads", "3", "-i", str(path), "-map", "0:v:0", "-an", "-sn", "-dn",
-                       "-map_metadata", "-1", "-map_chapters", "-1", "-vf", f"fps={vertical.FPS},format=yuv420p",
+                       "-map_metadata", "-1", "-map_chapters", "-1", "-vf", f"fps={vertical.FPS},format=yuv420p{brighten}",
                        "-frames:v", str(frames), "-c:v", "libx264", "-crf", "16", "-preset", "veryfast",
                        "-threads", "3", "-fs", str(excerpts.MAX_BYTES), str(raw)],
                       f"Unable to extract the requested shot from {code}.")
@@ -139,7 +159,7 @@ def select(root, media, row, frames, work):
         receipt = dict(title=f"{work} · {code} · {start/1000:g}s", page_url="", credit=f"{work} · {code}",
                        basis="Creator-supplied episode. Check the license for this use.",
                        constraints="Private review. Verify terms and credit before approval.",
-                       origin="episode", episode_sha256=checksum, in_ms=start, confirmed=False, reviewer=None,
+                       origin="episode", episode_sha256=checksum, in_ms=start, lift=gamma, confirmed=False, reviewer=None,
                        shot_key=key, asset_id=uid(), destinations=[], expires_at=None, cost_usd=None,
                        imported_at=now(), extension=ext, size_bytes=raw.stat().st_size, duration_ms=round(duration*1000),
                        sha256=digest(raw), preview_sha256=digest(proxy))

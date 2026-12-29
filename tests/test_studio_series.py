@@ -145,6 +145,28 @@ class SeriesTests(unittest.TestCase):
         for count, ms in zip(frames, lengths):
             self.assertTrue(0 <= ms - count*1000/series.vertical.FPS < 1000/series.vertical.FPS, (count, ms))
 
+    def test_dark_shots_are_lifted_and_normal_shots_left_alone(self):
+        def halves(*values):  # Two flat halves, so black can be checked apart from the rest.
+            path = self.media / f"{values[0]}-{values[1]}.mkv"
+            left, right = (f"color=c=0x{v:02x}{v:02x}{v:02x}:s=64x72:r=24:d=1" for v in values)
+            subprocess.run([ffmpeg(), "-y", "-v", "error", "-f", "lavfi", "-i", left, "-f", "lavfi", "-i", right,
+                            "-filter_complex", "hstack=2,format=yuv420p", "-c:v", "libx264", str(path)], check=True)
+            return path
+
+        def seen(path, filters):
+            raw = subprocess.run([ffmpeg(), "-v", "error", "-i", str(path), "-frames:v", "1", "-vf",
+                                  f"format=yuv420p{filters},extractplanes=y", "-f", "rawvideo", "-"],
+                                 check=True, capture_output=True).stdout
+            return raw[36*128 + 32], raw[36*128 + 96]
+
+        dark = halves(0, 24)
+        gamma, filters = series.lift(dark, "matroska", 0, 24)
+        self.assertGreater(gamma, 1.3)
+        self.assertLessEqual(seen(dark, filters)[0], 18)
+        self.assertGreater(seen(dark, filters)[1], seen(dark, "")[1] + 15)
+        self.assertEqual(series.lift(halves(0, 150), "matroska", 0, 24), (1, ""))
+        self.assertEqual(series.lift(halves(0, 0), "matroska", 0, 24)[0], 2)
+
     @patch("studio.heart.synthesize", side_effect=fake_voice)
     @patch.object(series, "TARGETS", {"youtube": (1400, 1600), "tiktok": (2400, 2600)})
     def test_action_audio_has_its_own_timing_receipt_and_caption_gap(self, speak):
