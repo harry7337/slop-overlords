@@ -23,20 +23,21 @@ All 272 tests passed. The 11 [batch tests](../tests/test_batch.py) use fake plat
 
 | Story | TikTok | State | Public, planned |
 | --- | --- | --- | --- |
-| The Emu War | 87.4 s | Scheduled | 29 December, 17:30 |
-| The Pig War | 79.2 s | Scheduled | 29 December, 19:00 |
-| The Kettle War | 72.5 s | Scheduled | 29 December, 20:30 |
-| The Cod Wars | 76.2 s | Scheduled | 29 December, 22:00 |
-| Sweden's switch to driving on the right | 74.3 s | Scheduled | 30 December, 12:30 |
-| Liechtenstein's 81 men | 75.6 s | Scheduled | 30 December, 17:00 |
-| The 1904 Olympic marathon | 76.6 s | Scheduled | 30 December, 20:00 |
+| The Emu War | 87.4 s | Live | 29 December, 17:30 |
+| The Pig War | 79.2 s | Live | 29 December, 19:00 |
+| The Kettle War | 72.5 s | Live | 29 December, 20:30 |
+| The Cod Wars | 76.2 s | Live | 29 December, 22:00 |
+| Sweden's switch to driving on the right | 74.3 s | Live | 30 December, 12:30 |
+| Liechtenstein's 81 men | 75.6 s | Live | 30 December, 17:00 |
+| The 1904 Olympic marathon | 76.6 s | Live | 30 December, 20:00 |
 
+- **All seven went public early.** Buffer published six between 17:01 and 17:03 on 29 December and the marathon at 17:11, not at the planned times. The publisher never edits a post, so the change came from Buffer's side, as it did with two posts earlier that day. Who or what made it isn't known.
 - **Most faults were in the drawing kit, not the scripts.** All five new stories came back at least once. A train dragged its rails along, a crowd of seven drew nine, small counters showed the wrong number while they climbed, and a flag on a shirt was mirrored when its owner faced left. Each is fixed in the code with a test, so later stories get the fix.
 - **New in the kit.** Place names pinned to the globe, snowy mountains, railway tracks, a doctor, and props including a trawler, net, net cutter, gramophone and milk carton. [The guide](../studio/story_guide.md) lists them for writers.
 - **Choose the cover by eye.** Two of the cover times picked from the script alone landed on a weak frame, one showing "0 kettles hurt". Look at the frame before approving.
 - **Unverified.** Nobody has listened to or watched these cuts in full. Reviewers saw stills. The creator should watch each one before paying to promote it. TikTok restricts alcohol in ads. The Pig War mentions whisky, and the marathon briefly shows a brown bottle.
 - **Checks.** All 278 tests passed. The careful subtitle reader worked again on the last cut without a restart.
-- **Next.** Run `./publisher status` after each time to confirm the post went public. The creator then chooses which ones to promote. The YouTube cuts are below.
+- **Next.** The creator chooses which ones to promote. The YouTube cuts are below.
 
 **YouTube versions of the same seven, on 29 December 2026.** The creator then asked for these to go out too. Each needed its own review, because they are different edits.
 
@@ -52,7 +53,7 @@ All 272 tests passed. The 11 [batch tests](../tests/test_batch.py) use fake plat
 
 - **The channel's daily cap.** YouTube accepted ten uploads between 13:50 and 17:25 and refused the eleventh. The first should drop out of the 24 hours at 13:50 on 30 December.
 - **Effect on the daily batches.** The [batch guard](../distribution/batch.py) sends to YouTube first and stops when it refuses, so TikTok doesn't get that pair either. Batches before 13:50 on 30 December are likely to stop this way. The planned maximum of 20 a day is also above the cap seen here. The creator has to choose what happens then.
-- **A wrong detail.** The marathon's hitchhiker called out "Morning!", but the race started at 3 PM. The YouTube cut now says "Afternoon!". The TikTok cut in Buffer still has the old word.
+- **A wrong detail.** The marathon's hitchhiker called out "Morning!", but the race started at 3 PM. The YouTube cut now says "Afternoon!". The TikTok cut went live with the old word.
 
 **Five stories posted, on 29 December 2026.** The creator asked for music under film and TV cuts, up to five videos that day, and no approval step for now. All ten cuts passed QA in full and went out on the [standing permission](phases/03-distribution.md#standing-permission).
 
