@@ -60,8 +60,10 @@ class SeriesTests(unittest.TestCase):
     @patch("studio.heart.synthesize", side_effect=fake_voice)
     @patch.object(series, "TARGETS", {"youtube": (800, 1500), "tiktok": (1750, 2500)})
     def test_measured_take_must_fit_supplied_shot_before_reading_media(self, speak):
-        with self.assertRaisesRegex(ValueError, "Scene 2 exceeds"):
+        with self.assertRaisesRegex(ValueError, r"shot: scene 2 runs 1000 ms, its shot 999 ms\.$"):
             series.build(self.spec, self.media, self.output, limits=[1000, 999])
+        with self.assertRaisesRegex(ValueError, "scene 1 runs .*; scene 2 runs"):
+            series.build(self.spec, self.media, self.output, limits=[900, 900])
         self.assertFalse(self.output.exists())
 
     @patch("studio.heart.synthesize", side_effect=fake_voice)

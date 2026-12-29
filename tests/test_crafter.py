@@ -122,7 +122,7 @@ class CrafterTests(unittest.TestCase):
     def test_measured_voice_overrun_stops_before_media_access(self):
         self.answer = json.dumps(self.plan)
         with patch.object(series, "timing", return_value=([24, 73, 24], 0)), \
-                patch.object(series, "locate") as locate, self.assertRaisesRegex(ValueError, "Scene 2 exceeds"):
+                patch.object(series, "locate") as locate, self.assertRaisesRegex(ValueError, "scene 2 runs 3042 ms"):
             self.trial(shots=self.shots, media=self.root, render=True)
         locate.assert_not_called()
         folder, = self.runs.iterdir()

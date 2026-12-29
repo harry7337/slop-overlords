@@ -192,9 +192,10 @@ def build(spec, media, output, *, limits=None):
         if limits is not None:
             if len(limits) != len(frames):
                 raise ValueError("Each selected shot needs a duration limit.")
-            for i, (count, limit) in enumerate(zip(frames, limits), 1):
-                if count * 1000 > limit * vertical.FPS:
-                    raise ValueError(f"Scene {i} exceeds its verified shot of {limit} ms.")
+            over = [f"scene {i} runs {math.ceil(count * 1000 / vertical.FPS)} ms, its shot {limit} ms"
+                    for i, (count, limit) in enumerate(zip(frames, limits), 1) if count * 1000 > limit * vertical.FPS]
+            if over:
+                raise ValueError("Shorten each line that outlasts its verified shot: " + "; ".join(over) + ".")
         rows = spec["scenes"]
         edits = [settings(row, n) for row, n in zip(rows, frames)]
         files = locate(media, {s["episode"] for s in rows})
