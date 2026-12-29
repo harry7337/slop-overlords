@@ -15,6 +15,8 @@ Build a private local workflow for **up to five new stories per batch, four batc
 
 ## Current progress
 
+**On-demand film and TV footage on 29 December 2026.** The creator wants to move the source library off the Mac. The [sourcing proposal](phases/01-media.md#on-demand-footage-proposal) recommends trying a private Hetzner Storage Box for existing files and assessing Find Scene separately for missing scenes. The [lookup](CONTRACTS.md#proposed-cloud-source-lookup) would run after ranking. Spotter and the cutter still require local files and hash the whole source repeatedly. No provider was connected, footage transferred or batch behaviour changed. Next, verify the price and permitted uses before testing a single cleared file and a known scene.
+
 **Cleanup after both uploads on 29 December 2026.** The [local cleanup agent](phases/03-distribution.md#cleanup-after-both-uploads) runs after live publishing and before the scheduled disk check. It uses confirmed delivery records and verified local exports. The first pass removed 260 files totalling 364.68 MiB across nine pairs. The other 1,800 files inventoried in the 13 cut folders, publisher runs, deliveries, batches and QA folders were unchanged by digest. Three pairs awaiting YouTube stayed intact. A repeat pass found zero files.
 
 All 312 tests passed. Buffer confirmation during a batch now updates the delivery record. The publisher also uses the creation of the run record to order drafts created in the same second. No new live uploads were needed. Next, verify the first unattended cleanup and monitor disk use. There was about 2.7 GiB free after the pass. Source assets, editable project files and final exports still accumulate.
@@ -297,7 +299,7 @@ Open the same project root. Copy the line for the work you want to start. Each p
 | Distribution | One delivery record per platform, including the real platform post ID when known | Analytics |
 | Analytics | Results tied to a version and a proposed experiment | Next topic and script review |
 
-The [shared contracts](CONTRACTS.md) define these handoffs. Keep original episodes and private cuts on the creator’s machine. The [local schedule](local-schedule.md) uses one local trigger with explicit handoffs. The earlier optional cloud design uses Cloud Scheduler for daily work, a private Cloud Run web service, short Cloud Run Jobs, Firestore for state and private Cloud Storage for media. Save state and exit while waiting for an approval. Reconsider Spot only if measured costs justify interruption recovery.
+The [shared contracts](CONTRACTS.md) define these handoffs. Keep original episodes and private cuts on the creator’s machine pending the [cloud source pilot](phases/01-media.md#on-demand-footage-proposal). The [local schedule](local-schedule.md) uses one local trigger with explicit handoffs. The earlier optional cloud design uses Cloud Scheduler for daily work, a private Cloud Run web service, short Cloud Run Jobs, Firestore for state and private Cloud Storage for media. Save state and exit while waiting for an approval. Reconsider Spot only if measured costs justify interruption recovery.
 
 The [existing cloud package](../CLOUD.md) runs the Phase 1 pilot only. The [planning brief](https://chatgpt.com/space/page_dd11cf394b2c81918c2832681df4d15b) and [research notes](https://chatgpt.com/space/page_b2691ab63fc08191b612d8d80d655a51) contain background, channel examples and cost assumptions. The local guides are sufficient if those Pages are unavailable.
 

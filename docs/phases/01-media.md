@@ -12,6 +12,28 @@
 
 For each idea, name the exact moment to show and pass searches or reference links to Scout in the existing brief. Keep the picker’s editorial ranking separate from Scout’s footage coverage. For example, a theory about Walt’s reaction to Gus can lead the shortlist while the lab shot is still missing. Keep the idea for later, show the gap and offer the next ready topic. Once the clip is available, verify it and have the creator review its intended use before production.
 
+## On-demand footage proposal
+
+The creator wants to keep the film and TV library off the Mac and fetch footage after the picker chooses a story. The scheduled workflow still uses local files. No account, purchase, upload or removal is part of this proposal.
+
+### Which source to try
+
+| Source | What Scout could get | Cost and limits checked 29 December 2026 |
+| --- | --- | --- |
+| [Hetzner Storage Box BX11](https://www.hetzner.com/storage/storage-box/bx11/) | First choice for an existing private collection. Use [SFTP with a read-only sub-account](https://docs.hetzner.com/storage/storage-box/general/) limited to the source folder. | 1 TB, unlimited traffic, ten concurrent connections. A [published estimate](https://www.whtop.com/plans/hetzner.com/128269) is €3.20 a month before VAT. Verify the local quote before choosing. |
+| [Backblaze B2](https://www.backblaze.com/cloud-storage/pricing) | Alternative for S3 access with a small library or infrequent reads. | US West example rate of $6.95 per TB per 30 days. Downloads above three times average storage cost $0.01 per GB. Budget for retries and initial restores too. |
+| [Find Scene](https://find-scene.com/docs) | Trial for a missing title. Search by dialogue, visual action or timestamp and request an MP4 excerpt. Verify the precise episode, edition and action. | [20 starter credits, $5 for 50 monthly](https://find-scene.com/pricing). [Terms](https://find-scene.com/terms) charge separately for standard searches and downloads, cap individual cuts at ten minutes and leave rights checks to the user. Catalogue coverage and provenance are unverified. |
+
+At 20 stories a day, one fresh 2 GB file per story would mean 1.2 TB of downloads per 30 days. A 400 GB B2 library would just cover that traffic before retries. At one successful search and one download per story, the same workload would take 1,200 Find Scene credits. An excerpt service makes more sense for occasional gaps. No source reviewed guarantees any chosen scene with permission to publish on both platforms. [Sony's clip licensing process](https://www.sonypicturesstudios.com/filmclipandstilllicensing.php) offers a request route when needed. Scout sends no requests.
+
+### Pilot before migration
+
+1. Test with one cleared source and a known checksum. Upload under a separate account with write access, then restore and compare the full file. Keep an independent backup. Preserve originals, including hard-linked files, during testing.
+2. Keep a private catalogue on the Mac. Resolve the chosen work, year, edition and episode to one [source record](../CONTRACTS.md#proposed-cloud-source-lookup). Check permission for cloud storage, processing, scheduled review and both destinations. Hold missing or ambiguous matches and try the next ready idea.
+3. Have local code fetch just that file once into a private folder. Reserve space for the file, the render and the batch's 2 GiB floor before downloading. Verify size and SHA-256 before making it visible to [Spotter](02-studio.md#spotter). Reuse it through every handoff, both cuts and corrections. A network mount can transfer the entire file repeatedly because the cutter hashes it on each lookup.
+4. Test interrupted transfers, wrong editions, corrupt files, low space and reusing a cached file. Keep held work. Only a verified temporary copy could become eligible for cleanup after both posts are confirmed public and the remote original is recoverable. Existing cleanup has no such rule. Removing local originals requires a separate migration decision.
+5. For a missing title, test discovery independently on known scenes. Check accuracy, credits, watermarks and evidence for the intended use. An excerpt has its own timeline and cannot silently replace a full episode. The [private importer](#private-clip-imports) accepts only documented silent excerpts within its limits. Unresolved material stays a lead.
+
 ## What exists
 
 | Responsibility | Code to inspect |

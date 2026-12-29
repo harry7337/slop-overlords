@@ -21,6 +21,12 @@ Import an episode from a `ready` topic. Require an eligible `imported` source fo
 
 **Unit boundary.** Scout times are seconds relative to the source. Convert them to integer milliseconds once on import, rounding to the nearest millisecond. A missing start means zero and a missing end means the source duration. Source trim boundaries and final video timings are different fields.
 
+## Proposed cloud source lookup
+
+After ranking, [on-demand retrieval](phases/01-media.md#on-demand-footage-proposal) would resolve a work, year, edition and episode to a single private catalogue entry. Record the source ID, remote reference, size in bytes, SHA-256 and usage evidence including storage constraints. Keep credentials and remote paths out of model prompts. A catalogue match alone grants no usage decision.
+
+Only a verified local copy would enter the existing episode cutter. A third-party excerpt needs its own identity, timing and use evidence. Missing, ambiguous or unverified sources leave a gap without changing the picker ranking. This proposal leaves current receipts and scheduled cleanup unchanged.
+
 ## Studio records
 
 Use UTC timestamps with a zone, such as `2026-12-27T15:00:00Z`. Use stable opaque IDs and increasing integer revisions. New drafts use `youtube` and `tiktok`. Existing revisions and receipts can retain `instagram`. Map them from Scout’s display labels. Keep account credentials outside every record and fixture.
