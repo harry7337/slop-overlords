@@ -127,9 +127,12 @@ def brief(mode, topic, instructions, material, root, history="", **origin):
     return folder
 
 
-def revise(folder, reviews, root=RUNS):
-    """Start a new run from an earlier cut and what the QA reviewer found in it. The earlier run stays as it was."""
+def revise(folder, reviews, root=RUNS, shots=None):
+    """Start a new run from an earlier cut and what the QA reviewer found in it. The earlier run stays as it was.
+    A review can trace a fault to the shot list, so a corrected one may replace it."""
     meta, notes = read_json(folder/"run.json"), []
+    if shots and meta["mode"] != "tv":
+        raise ValueError("Only a TV run has a shot list to correct.")
     if meta["status"] != "rendered":
         raise ValueError("Only a run with finished cuts can be revised.")
     for review in reviews:
@@ -147,8 +150,13 @@ def revise(folder, reviews, root=RUNS):
                + "\n\n## What the reviewer found\nSolve every item marked fix, in your own way. Weigh the notes yourself. "
                "Leave alone what already works. Return the whole answer again, not just the changes.\n"
                + json.dumps(notes, ensure_ascii=False))
+    material = read_json(folder/"material.json")
+    if shots and read_json(shots) != material:
+        material = read_json(shots)
+        history += ("\n\nThe shot list in this assignment was corrected after your previous answer. Some ids, lengths, crops "
+                    "and descriptions changed, so read it again and use only what it says now.")
     return brief(meta["mode"], read_json(folder/"input.json")["topic"], (folder/"instructions.md").read_text(encoding="utf-8"),
-                 read_json(folder/"material.json"), root, history, revises=folder.name)
+                 material, root, history, revises=folder.name)
 
 
 def check(mode, media, render):
@@ -232,9 +240,9 @@ def main():
         if bool(args.revise) != bool(args.review):
             raise ValueError("Use --revise with at least one --review.")
         if args.revise:
-            if args.topic or args.shots or args.sources or args.media or args.render:
-                raise ValueError("--revise uses the topic and material saved with the run.")
-            handed(revise(args.revise, args.review))
+            if args.topic or args.sources or args.media or args.render:
+                raise ValueError("--revise uses the topic saved with the run. Only --shots can replace its shot list.")
+            handed(revise(args.revise, args.review, shots=args.shots))
             return
         if args.finish:
             if args.topic or args.shots or args.sources:

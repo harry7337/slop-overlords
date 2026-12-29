@@ -186,6 +186,16 @@ class CrafterTests(unittest.TestCase):
         self.assertEqual((meta["status"], meta["revises"]), ("waiting", first.name))
         self.assertEqual(crafter.read_json(second / "material.json"), self.catalog)
         self.assertEqual({p.name: p.read_bytes() for p in first.iterdir() if p.is_file()}, before)
+        self.assertNotIn("was corrected", prompt)
+        fixed = self.root / "fixed.json"
+        crafter.save(fixed, dict(self.catalog, shots=[dict(self.catalog["shots"][0], description="The door, seen whole.")]
+                                 + self.catalog["shots"][1:]))
+        third = crafter.revise(first, [review], self.runs, fixed)
+        prompt = (third / "prompt.md").read_text()
+        self.assertIn("The door, seen whole.", prompt)
+        self.assertIn("was corrected", prompt)
+        self.assertEqual(crafter.read_json(third / "material.json"), crafter.read_json(fixed))
+        self.assertEqual(crafter.read_json(first / "material.json"), self.catalog)
         for change in (dict(render_sha256="0"*64), dict(findings=[dict(fault, severity="note")])):
             crafter.save(review / "report.json", dict(report, **change))
             with self.assertRaises(ValueError):
