@@ -182,7 +182,7 @@ class Scene:
             at = max(0, when(item.get("at", 0)) - .06)  # A hair early reads as in time.
             until = when(item["until"]) if "until" in item else None
             go = max(at, when(item["go"])) if "go" in item else at  # Stand first, then set off.
-            by = when(item["by"]) if "by" in item else min(go+1.1, self.length)
+            by = when(item["by"]) if "by" in item else min(go+(.6 if item["kind"] == "counter" else 1.1), self.length)
             talk = item.get("talk")
             then = (when(item["then"]["at"]), {k: v for k, v in item["then"].items() if k != "at"}) if "then" in item else None
             self.items.append(dict(spec=item, at=at, until=until, go=go, by=max(by, go+.2), then=then, seed=n*1.3+.4,
@@ -256,7 +256,7 @@ class Scene:
         if kind == "pin":
             return toon.pin(p, view, *s["geo"], size, s["text"], _literal, _width, s.get("ring", 0), toon.ease(now/.8))
         if kind == "counter":
-            first = s.get("from", 0)
+            first = s.get("from", 0 if s["count"] > 20 else s["count"])  # A small number climbing reads as the wrong number.
             number = f"{round(first+(s['count']-first)*travel):,}"
             return toon.counter(p, x, y, size, s["text"], number, _literal, _width, s.get("colour", toon.INK))
         if kind == "paper":

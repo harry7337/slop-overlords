@@ -99,6 +99,17 @@ class DraftTests(unittest.TestCase):
                 self.assertEqual(len(set(spots)), n)
                 self.assertTrue(all(40 < x < 1040 for x, _ in spots), (n, slot))
 
+    def test_a_small_number_is_never_shown_wrong_and_a_big_one_settles_fast(self):
+        def shown(count, t):
+            stage, items = shots.stage(dict(numbers=[dict(label="WATER STOP", count=count, at=0)]))
+            scene = animate.Scene(dict(stage=stage, items=items), [dict(start_ms=0, end_ms=3000, text="One stop.")], 90)
+            return [text.rpartition("}")[2] for text in scene.draw(t)]
+        for t in (.2, .4, 2):
+            self.assertIn("1", shown(1, t))
+            self.assertNotIn("0", shown(1, t))
+        self.assertNotIn("20,000", shown(20_000, .3))
+        self.assertIn("20,000", shown(20_000, .7))
+
     def test_a_pin_stays_on_its_place_as_the_globe_turns(self):
         place = [-18.5, 65]
         setting, items = shots.stage(dict(set="globe", place=[-19, 63], pins=[dict(text="ICELAND", place=place, ring=7)]))
