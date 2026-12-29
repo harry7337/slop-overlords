@@ -253,6 +253,10 @@ class BatchTests(Case):
                         batch.publish(slot, folder, self.home, self.runs, live=True)
                 else:
                     self.assertEqual(batch.publish(slot, folder, self.home, self.runs, live=True)["results"]["tiktok"], result)
+                    m, _ = post.approved(folder, "tiktok")
+                    saved = deliver.read(deliver.path_for(m, self.home))
+                    self.assertEqual(saved["state"], "published")
+                    self.assertTrue(saved["published_at"])
                 self.assertEqual(sleep.call_count, 2)
         with self.assertRaisesRegex(ValueError, "needs review"):
             batch.current(self.home, slot)

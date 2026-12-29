@@ -162,6 +162,12 @@ A run in `.studio/publisher/runs/<run>/` holds `run.json` (`cuts` by destination
 
 `schedule.json` under the private publisher folder holds the start date, permission date and words, batch and daily limits, and snapshots of the original standing permission and connected accounts. A scheduled approval adds `slot` to its standing record. The publisher rechecks the date, time window, grant, original permission and accounts, even for a later manual send. Missing or changed permission holds the post. No configuration or account snapshots belong in Git.
 
+### Cleanup receipts
+
+[Cleanup](../distribution/cleanup.py) reads delivery records under the delivery lock. Require both destinations for the same story and export directory, published status with provider ID and time and no outstanding note. The delivery manifest digest, each render ID, file size and SHA-256 must still match. Buffer polling updates the durable delivery record. A batch result alone cannot authorize removal.
+
+A private `.studio/publisher/cleanup/<digest>.json` receipt uses a digest of the ordered YouTube and TikTok render hashes. It records the time, delivery IDs, render hashes and each removed cache path relative to the cut directory and its byte count. An existing receipt skips repeat work. Cleanup never changes approvals, QA evidence or release files. A cleanup error never causes an upload retry.
+
 ## Distribution to analytics
 
 **Implemented** in [the delivery records](../distribution/deliver.py), one file per story and destination in `.studio/publisher/deliveries/`. The name comes from the story title without its platform, so a later version finds the earlier post.

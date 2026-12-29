@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 from scout.storage import digest
 from studio import qa
-from . import deliver, post, review, tiktok, youtube
+from . import cleanup, deliver, post, review, tiktok, youtube
 
 HOURS = (0, 5, 10, 15)
 PLATFORMS = ("youtube", "tiktok")
@@ -70,6 +70,7 @@ def start(home):
     slot, elapsed = window(now)
     if elapsed or now.minute >= 45:
         raise ValueError("Missed the start window. Do not backfill.")
+    cleanup.automatic(home, refresh=True)
     if capacity(home, config) < 1 or free_gib(home) < 2:
         raise ValueError("Daily limit reached or less than 2 GiB free.")
     folder = home / "batches" / slot
@@ -124,7 +125,7 @@ def verify(folder, home, runs, state):
     return story
 
 
-def outcome(platform, record):
+def outcome(platform, record, home):
     """How a delivery ended. Buffer takes a minute or two to hand a post to TikTok, so wait up to three for its answer."""
     if platform == "youtube" and record["state"] == "failed" and (record.get("note") or "").startswith(youtube.FULL):
         return "held"
@@ -133,7 +134,8 @@ def outcome(platform, record):
             break
         time.sleep(15)
         try:
-            record = dict(record, **tiktok.look(record, record["manifest"]))
+            # Persist Buffer's confirmation so cleanup and later batches see the same result.
+            record, = deliver.refresh(home, target=record["manifest"])
         except (ValueError, KeyError, TypeError, AttributeError, OSError):  # The post is already with Buffer. The next look may work.
             pass
     return record["state"]
@@ -169,7 +171,7 @@ def late(slot, config, state, home, runs):
                     record = deliver.send(*post.approved(folder, "youtube"), home=home)
                 except (ValueError, OSError) as exc:  # Refused before anything was uploaded.
                     return out + [dict(story=job["story"], state="held", note=str(exc))]
-            job["results"]["youtube"] = outcome("youtube", record)
+            job["results"]["youtube"] = outcome("youtube", record, home)
             deliver.save(path, batch)
             if sent:
                 return out + [dict(story=job["story"], state=job["results"]["youtube"], link=record.get("permalink"), note=record.get("note"))]
@@ -197,7 +199,7 @@ def publish(slot, folder, home, runs, live=False):
             record = deliver.send(*post.approved(folder, p), home=home)
             job["results"][p] = record["state"]
             deliver.save(path, state)
-            job["results"][p] = outcome(p, record)
+            job["results"][p] = outcome(p, record, home)
             deliver.save(path, state)
             if job["results"][p] not in DONE:
                 raise ValueError(f"{p} returned {job['results'][p]}. Stop and check delivery.")
@@ -207,6 +209,7 @@ def publish(slot, folder, home, runs, live=False):
             for cut in job["late"]:
                 if cut["state"] not in DONE:
                     raise ValueError(f"{story} is out. The held YouTube cut of {cut['story']} returned {cut['state']}. Stop and check delivery.")
+        cleanup.automatic(home)
         return job
 
 

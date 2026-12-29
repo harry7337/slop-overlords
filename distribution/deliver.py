@@ -139,13 +139,18 @@ def settled(manifest, home=HOME):
     return None if record["state"] in (*AGAIN, "uncertain") else record
 
 
-def refresh(home=HOME, only=None):
+def refresh(home=HOME, only=None, *, pending_only=False, target=None):
     """Read every open delivery back from its platform. Nothing is sent."""
     out = []
-    for where in sorted((home / "deliveries").glob("*.json")):
+    paths = [path_for(target, home)] if target else sorted((home / "deliveries").glob("*.json"))
+    for where in paths:
         with _locked(home):
             record = read(where)
             if only and record["destination"] not in only:
+                continue
+            if target and record["subject_sha256"] != sealed(target):
+                raise ValueError("The delivery changed during the status check.")
+            if pending_only and (record["state"] not in ("sending", "queued") or not record.get("provider_post_id")):
                 continue
             if record["state"] not in AGAIN:
                 started = datetime.strptime(record["attempts"][-1]["started_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)

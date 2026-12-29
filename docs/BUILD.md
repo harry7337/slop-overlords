@@ -15,6 +15,10 @@ Build a private local workflow for **up to five new stories per batch, four batc
 
 ## Current progress
 
+**Cleanup after both uploads on 29 December 2026.** The [local cleanup agent](phases/03-distribution.md#cleanup-after-both-uploads) runs after live publishing and before the scheduled disk check. It uses confirmed delivery records and verified local exports. The first pass removed 260 files totalling 364.68 MiB across nine pairs. The other 1,800 files inventoried in the 13 cut folders, publisher runs, deliveries, batches and QA folders were unchanged by digest. Three pairs awaiting YouTube stayed intact. A repeat pass found zero files.
+
+All 312 tests passed. Buffer confirmation during a batch now updates the delivery record. The publisher also uses the creation of the run record to order drafts created in the same second. No new live uploads were needed. Next, verify the first unattended cleanup and monitor disk use. There was about 2.7 GiB free after the pass. Source assets, editable project files and final exports still accumulate.
+
 **Viewers all over the world, on 29 December 2026.** The creator asked for videos to reach everywhere, India especially, and for an agent that checks the hashtags. [How it works](phases/03-distribution.md#viewers-all-over-the-world).
 
 - **Already live.** Nothing was limited to the UK. All ten YouTube videos are public with no country blocks, and their titles, captions and hashtags match what was approved. The captions and hashtags of all 13 TikToks were read on their public pages and match too.

@@ -8,7 +8,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-from . import accounts, deliver, post, review, tiktok, wire, youtube
+from . import accounts, cleanup, deliver, post, review, tiktok, wire, youtube
 
 STATES = dict(draft="Private draft", queued="Scheduled", sending="Uploading", uncertain="Not sure it arrived", failed="Failed",
               manual_required="Needs you", published="Live", cancelled="Removed")
@@ -156,6 +156,8 @@ def send(args):
             print(f"{deliver.NAMES[platform]}: {exc}")
     if not args.live:
         print("\nNothing was sent.")
+    else:
+        cleanup.automatic(args.home)
     return bad
 
 

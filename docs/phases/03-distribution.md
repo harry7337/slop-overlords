@@ -68,6 +68,14 @@ The [local schedule](../local-schedule.md) starts on 30 December 2026. Use the b
 
 The preview checks the exact publisher folder locally. With `--live`, the guard calls the same approval and upload code with public release at send time. When YouTube's [daily cap](#why-these-routes) is full, the story still goes to TikTok and the YouTube cut is recorded as `held`. After each new story YouTube accepts, the guard sends the oldest held cut too, on a fresh approval with every check repeated. Any other YouTube failure stops the batch before TikTok. After sending to TikTok, the guard waits up to three minutes for Buffer's answer. The services can succeed separately. Stop and reconcile ambiguous results, including Buffer posts still processing. Disabling the schedule permission or changing the connected accounts holds pending scheduled approvals. Pausing the automation prevents new triggers.
 
+## Cleanup after both uploads
+
+The [cleanup agent](../../distribution/cleanup.py) runs locally without a model. The live publisher and batch commands call it after delivery. Each scheduled batch also checks pending posts before the disk check, so a slow Buffer confirmation or a later YouTube release can unlock cleanup. Standalone commands from the project root are `./cleanup` for a local preview and `./cleanup --apply` to remove eligible files. Neither command uploads or posts anything.
+
+Both platform records must confirm publication of the same pair. A draft, queue entry, held YouTube cut or unresolved delivery keeps the files. The agent checks the private [delivery and render records](../CONTRACTS.md#cleanup-receipts) and final MP4 bytes before deleting anything. It handles Crafter cut folders and the private campaign and music trial exports. It removes generated animation segments, stills, voice and sound caches, and review videos identical to retained final exports. It skips links, newer files, unknown names and earlier draft folders.
+
+Keep both final MP4s, subtitles, footage, studio assets, scripts, databases, reviews and all delivery evidence. Reopening an editor can rebuild its preview. Storage still grows with retained projects. The 2 GiB batch floor stays in place.
+
 ## Connect the accounts once
 
 The creator does these steps. Keys go in the macOS Keychain. `.studio/publisher/accounts.json` holds only names and IDs.
