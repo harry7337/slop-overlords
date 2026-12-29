@@ -13,6 +13,22 @@ Build a private local workflow for **one original movie, TV or comic history vid
 
 ## Current progress
 
+**QA reviewer on 29 December 2026.** [`./qa`](phases/02-studio.md#ai-quality-assurance) checks a finished cut on this Mac, then hands the evidence to a fresh reviewer. It measures the file, transcribes the voice, and reads the subtitles off the picture. Four faults planted in a real cut were all caught at the right time. They were a muted sentence, a voice 0.9 seconds late, a covered subtitle and an original sound turned down.
+
+It also found a real fault that earlier reviews had missed. Subtitles ran up to 1.1 seconds out of step around written numbers such as "986 emus". The timing is fixed, and the Emu War, Pig War and Whisky War were rendered again and checked. Older renders of these stories keep the fault until they are made again, including the ones under `library/stories/` and `library/animations/`.
+
+**First real run through both agents.** Crafter cut a story from Breaking Bad's *Fly* in a fresh session and chose to play the show's own sound at the fall and the final smack. Two separate reviewers asked for changes. Three of those traced back to the shot list, which had a wrong description, cuts it didn't mention and crops that lost the action. The list was corrected and Crafter made one revision, at 52.4 and 70.7 seconds.
+
+Fresh reviewers passed the story on both, and every local check passed. They still want three picture fixes, and the frames confirm each one:
+
+- "Except he's holding Jesse's ladder" plays mostly over Jesse's back, at 35.0 seconds on YouTube and 45.6 on TikTok. The wide ladder shot shows it better.
+- The crop cuts off the fly when it "lands next to Jesse", at 37.3 seconds on YouTube. The full frame has it.
+- Walt's hand is too dark to read at 52.2 seconds on TikTok.
+
+All 200 offline tests passed. The viewing page at `library/review-03/index.html` played all 12 cuts at desktop and phone widths in headless Helium. Nobody has listened by ear or watched on a phone. The Codex route for the reviewer is untested because its quota ran out. No provider charges, approvals or uploads.
+
+**Next.** Every fix still open in this cut came from describing shots by hand. Build the step that turns a picked idea into a checked shot list, with real cut points and crops that keep the thing being named in view.
+
 **Crafter and the sound mix on 29 December 2026.** [Crafter](phases/02-studio.md#crafter) now makes the edit in a fresh session, from a shot list, an animated story's sources or a bare topic. Two instruction files gave different treatments of the same brief. One independent run chose 11 shots from a synthetic list, placed an original sound beat and rendered 44.0 and 66.5 seconds. Codex then ran out of quota, so a run can also be handed to another agent and finished later.
 
 TV cuts can play up to six seconds of the show's own sound at a time. Narration and subtitles pause for it. Animated cuts have a quiet instrumental underneath. Ten cuts in `library/review-02/index.html` use these changes, two TV stories and three animated ones. All measured between −14.9 and −15.9 LUFS with peaks under −1 dBFS, inside their length limits, with no black or frozen stretches. Frames around both original-sound beats showed the full action with subtitles off.
@@ -62,7 +78,7 @@ In temporary libraries, headless Helium at 1440 × 1000 and 390 × 844 verified 
 | Phase | Last verified state | Next action |
 | --- | --- | --- |
 | [1 · Media sourcing](phases/01-media.md) | Working locally. Four pilot topics, three imported silent videos, two topics ready for review. Cloud package prepared, deployment unverified. | [Private imports](phases/01-media.md#private-clip-imports) work locally. Next, match suggested shots to the creator’s local episodes. |
-| [2 · Production studio](phases/02-studio.md) | Local editor with prefilled fan theories in three tones, Kokoro Heart narration, optional edits, vertical review cuts with animated diagrams and combined clip rights review. Animated stories from a topic to an approved script. On-device topic picker and blind rating round. | Check [the local episode cuts](phases/02-studio.md#local-episode-cuts) on a phone. Then build the [production render](phases/02-studio.md#third-milestone--narrate-caption-and-render) and [final approval](phases/02-studio.md#fourth-milestone--final-review-and-handoff). |
+| [2 · Production studio](phases/02-studio.md) | Local editor with prefilled fan theories in three tones, Kokoro Heart narration, optional edits, vertical review cuts with animated diagrams and combined clip rights review. Animated stories from a topic to an approved script. On-device topic picker and blind rating round. Crafter and the QA reviewer, with one correction round between them. | Turn a picked idea into a checked shot list, the one step between the picker and Crafter that is still done by hand. Then build the [production render](phases/02-studio.md#third-milestone--narrate-caption-and-render) and [final approval](phases/02-studio.md#fourth-milestone--final-review-and-handoff). |
 | [3 · Distribution](phases/03-distribution.md) | Planned. No connected social accounts or scheduler. | Build against a simulated approved release until Phase 2 can export a real one. |
 | [4 · Optimisation](phases/04-optimisation.md) | Planned. No live viewing data collected. | Use sample delivery records, scene timings and retention data until a post exists. |
 
@@ -77,6 +93,8 @@ Headless Helium at 1440 × 1000 and 390 × 844 verified unmuted playback, silent
 The local pilot includes playable footage from two early films and the ISS. The acting analysis for *Interstellar* and the *Breaking Bad* idea remain blocked because the exact scenes are unavailable. The ISS video supports a separate science angle. It cannot establish what an actor did.
 
 The [pilot input](../examples/pilot.json) ships with the code. The generated `library/` directory is local and ignored. Another checkout can reproduce the pilot using [the Phase 1 instructions](phases/01-media.md) or use synthetic data for offline development. Catalog availability may change.
+
+**Finding clips on 28 December 2026.** [Trial notes](clip-discovery.md). Three viewing references found, none with an editable file or checked timecodes. The proposed **Find this shot** action is not built.
 
 ## Run the local studio
 
