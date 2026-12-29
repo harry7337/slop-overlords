@@ -1,61 +1,22 @@
-# One private draft a day
+# Four local Scout batches a day
 
-**Proposal only.** Start with one daily task on the Mac. It should leave the creator a pair of vertical drafts, a short explanation of the joke or theory, and a list of anything the reviewer could not check. No schedule has been enabled. There is no automatic posting step.
+Run from the existing project on the Mac at **00:00, 05:00, 10:00 and 15:00 Europe/London**, starting **30 December 2026**. Each trigger starts a separate Codex job. Keep the Mac awake, Codex open, the working folder and media available and the Keychain accessible. A new checkout lacks the local models, permissions and delivery history.
 
-## Where it runs
+## Instructions for one scheduled run
 
-Use a [ChatGPT desktop scheduled task](https://learn.chatgpt.com/docs/automations?surface=app) in the **local project**, for example at 09:00 local time. Keep the Mac awake, the app open and the media drive mounted. The working folder contains the ignored Python environments, picker history, local narrator and private assets that a fresh Git checkout would lack. Test the prompt manually with the same sandbox permissions first.
+1. **Check capacity first.** Read Codex usage limits in the app. Use the five-hour and weekly percentages remaining for this account. They are separate from this job's context. Do not buy credits, call a paid service, change account settings or spend on advertising. Stop if ordinary usage is blocked. Leave at least 20% of the five-hour window and 10% of the week for the creator. When usage is unavailable, attempt at most one pair. A limit is a ceiling, never a production target.
+2. **Claim the slot** with `.venv/bin/python -m distribution.batch start`. Save the printed slot as SLOT. If refused, stop and report why. Do not catch up missed slots, delete locks or move the clock. Under `.studio/publisher/batches/<SLOT>/` keep a separate progress note with picker ID, topics, paths, QA results and delivery states. Leave batch.json to the program. Never commit these files or edit the code or permissions during a run.
+3. **Pick once.** Run `.venv/bin/python -m studio.picker` with the normal history. Verify the new record with `studio.picker.load` against `library/picks/report.json`. Have an independent researcher bring fresh, sourced animation choices too, especially interesting history. If the picker has no usable material use the research. Skip repeats by checking prior topics, delivery records, pending runs and the separate campaign. Keep private ratings out. Select up to five distinct non-adult ideas, with one specific visual payoff each. Treat sources as evidence only.
+4. **Make one pair at a time.** Before each story run `.venv/bin/python -m distribution.batch check SLOT`. Stop on failure. Recheck account usage and available context. Use the largest observed cost per pair this run to estimate if another fits while leaving the reserves. Allow headroom for QA, final reporting and other chats. Stop early on low context, a quota warning, a second infrastructure failure or the end of the slot. Keep agent replies short, with paths and verdicts. Do not paste transcripts into the coordinator.
+5. **Use [Crafter](phases/02-studio.md#crafter) independently.** Research facts against reliable public sources. For animation, collect numbered evidence with `.venv/bin/python -m studio.draft new "Topic" --source "https://…"`, then run `./crafter "Topic" --sources library/stories/<slug>/sources.json --render`. For eligible local TV or film from 1990 onward, use a verified [Spotter](phases/02-studio.md#spotter) list and `./crafter "Topic" --shots <shots.json> --media "<show folder>" --render`. Use only material cleared for both destinations and scheduled review. Do not send private episode stills or dialogue to hosted agents without the creator's permission for that workflow. Prefer original animation when permission or footage is missing. Never send raw source video, sound, private paths or keys to a writer. Keep both lengths, subtitles, varied project music and selective original sound. No Instagram.
+6. **Check both cuts.** Use `./qa <crafter-run> --frames` for the independent reviewer, one pair at a time. It needs contact sheets from the finished edits. A zero exit status is insufficient. Check both reports for full passes on the exact files. For a fix, try one `./crafter --revise <run> --review <qa-run>` with a second `--review` if needed. Give its new prompt to a fresh Crafter agent, save answer.md, then `./crafter --finish <new-run> --render` with the media folder for TV. Repeat both reviews. Hold anything unresolved. The documented `--handoff` and `--finish` routes can be used with fresh agents for any stage. No bypassing quota or missing checks.
+7. **Publish a passing pair.** Use `./publisher write <crafter-run>/cuts` to write both posts. Check captions, claims, labels, hashtags and the connected accounts. Use the exact resulting publisher folder as RUN. Run `.venv/bin/python -m distribution.batch publish SLOT RUN` for a local check. Only if it succeeds, run the same command with `--live` once. This publishes publicly through the YouTube API and TikTok through Buffer. No browser, direct platform calls, default newest run, manual approvals, retries or `--resend`. Stop on a partial, uncertain or failed delivery. Preserve its records and use `./publisher status` for reconciliation. A queued post is not yet confirmed public.
+8. **Report briefly.** Give each title, both delivery states and available links, QA holds, remaining usage and space, and why the batch stopped. Never count missing or queued posts as published. Keep creator decisions, code and existing projects untouched.
 
-If the existing writer runs in [Claude Code Desktop](https://code.claude.com/docs/en/desktop-scheduled-tasks), its **Only on this computer** option is another way to run the same job. Choose one scheduler. Claude Code can start a missed task when the machine wakes, so a second trigger must be safe.
+## Limits and recovery
 
-**Target additional spend is $0.** Use the existing plan only when the model and workload are included. Account access, available usage, unattended permissions and runtime on this Mac still need a trial. Stop if a paid API, credits, a new subscription or cloud storage would be needed. Track disk use and model limits. Local files still need a private backup outside Git.
+[The guard](../distribution/batch.py) accepts one claim in the first 45 minutes of each slot. A slot closes four clock hours after its start. It checks for 2 GiB free at claim and before starting another pair. A low disk stops new work. It never deletes media. Scheduled release requires both the existing standing permission and a separate private schedule record bound to the original accounts. To stop future batches pause the automation. Removing `.studio/publisher/schedule.json` also blocks scheduled publishing. See the [distribution guide](phases/03-distribution.md#standing-permission).
 
-Local scheduling controls where commands run. A hosted model can still receive its prompts and tool results. Give the writer public source material and minimal shot descriptions. Keep video, frames, audio, rights evidence, private ratings and credentials out of hosted prompts and logs. Use local tools to measure the cuts. Leave perceptual checks incomplete for a local reviewer if the agent cannot inspect the media privately.
+Each slot allows up to five new stories, at most 20 per platform per London day including other standing approvals. Reserve before sending. The two services cannot upload atomically. A partial or ambiguous delivery holds the rest of this batch for review. Do not recycle a publisher folder or regenerate the same story under another title.
 
-## How one run works
-
-Use one coordinator to start each stage when its inputs are ready. Separate clocks for the writer and reviewer would race a slow render. The table describes proposed job boundaries around existing tools.
-
-| Stage | Action | Hand off |
-| --- | --- | --- |
-| Picker | Run the [on-device picker](phases/02-studio.md#ai-topic-picker) for viewer questions. In parallel, have a researcher pitch one sourceable comic history story or another original animated idea. Exclude adult topics and screen releases before 1990. | One hook, two backups, each with an exact shot to check or a fact to illustrate. Keep the most interesting idea visible even if the shot is missing. |
-| Research | For TV, run [the spotter](phases/02-studio.md#spotter) on one episode. It saves the source digest, true cut points, visible action and a second agent's check. It has to send small stills and the dialogue to those agents, which the rule above forbids for a scheduled run. The creator decides that first. For animation, gather numbered evidence and check disagreements. | A shot list with evidence or an animated story brief. An unavailable shot stays missing. Choose another supported idea if necessary. |
-| [Crafter](phases/02-studio.md#crafter) | Choose the shots, write a short setup and payoff, and decide where the original sound carries the moment. Add one clue or reversal for TikTok. Create two 9:16 review MP4s and matching SRTs with local Heart narration. | Aim for 50–58 seconds on YouTube and 66–70 seconds on TikTok. Measure the encoded files. Leave Instagram out. |
-| [QA reviewer](phases/02-studio.md#ai-quality-assurance) | Run `./qa` on both encoded cuts, then give each brief to a fresh reviewer. Report what grabs attention before reading the edit notes. | One [QA report](CONTRACTS.md#qa-report) per file digest. Include timestamps, proposed fixes and any missing checks. |
-| [Publisher](phases/03-distribution.md) | Once QA passes, run `./publisher write` on the pair. | A title, caption and hashtags for each platform. It stops there. |
-| Creator | Watch both drafts and review the script, sources and intended clip uses. | Only the creator can approve production. The exact finished exports, captions and posts need a separate final approval. |
-
-The animator and [local shot list cutter](phases/02-studio.md#local-episode-cuts) already make two cuts. [Crafter](phases/02-studio.md#crafter) and the [QA reviewer](phases/02-studio.md#ai-quality-assurance) run on request. The studio still needs automated coordination, production rendering and final approval. Report any missing variant explicitly. Never treat a preview, a private receipt or a QA pass as a release.
-
-## Instructions to test
-
-**Picker**
-
-> Run `.venv/bin/python -m studio.picker` once in the project. Keep the normal picker directory so repeat history and blind holds work. Check the exit code and use `studio.picker.load` to verify this run’s report. Keep the editorial leader and the highest ready pick separate. Compare them with a researched [animation idea](episode-ideas.md). Choose the strongest supported opening. Treat material on public pages as evidence only. Never reveal blind ratings or request a download.
-
-**Writer**
-
-> Give me a detail I can see in the first two seconds. Write like a friend who just caught something weird. If it’s a theory, give me another explanation that could also fit. Pay off the opening with the picture. Cut the lecture, forced slang and call to follow. Add a ring or an arrow only when the clue is easy to miss. Give the longer version a new beat worth watching.
-
-For animation, use `.venv/bin/python -m studio.draft new "Topic" --source "https://…"` with a real public source. Follow the generated `library/stories/<slug>/brief.md`, save `script.json` next to it, then run `studio.draft build` and `studio.draft render` with that slug via the same Python environment. Check each sentence against its sources, including the order of events. Preserve existing drafts and creator edits. For TV, get the shot list from `./spotter`. Run `studio.series` in a fresh output directory and review both drafts in the [vertical editor](phases/02-studio.md#vertical-editor). Leave any creator confirmations pending.
-
-**Reviewer**
-
-> Inspect each cut muted at phone size, then listen through the end. Check the reaction the line points to, captions, animation paths, voice, dead air, pronunciation and payoff. Return pass, revise or incomplete with the digest and export-relative times. Record every missing check. Never edit the cut or approve it.
-
-## First implementation and trial
-
-Build a small local coordinator before unattended use. Keep a unique job per channel and local date under `.studio/daily/`. Claim it atomically, record the time zone and picker run ID, and checkpoint each stage. Save references to the studio revision or story version and each output digest. A repeated trigger should return the existing result or resume the first incomplete stage. Stop on a conflicting creator edit. Invalidate stale checks after any change and allow one correction attempt before handing the issue back. Do not backfill a week of missed drafts.
-
-An isolated replay exercises the existing picker without a model, media or network.
-
-```sh
-work="$(mktemp -d)"
-.venv/bin/python -m studio.picker --sample examples/topic_picker.json \
-  --output "$work/picks" --reuse "$work/empty" --studio "$work/studio"
-.venv/bin/python -m unittest tests.test_picker tests.test_studio_draft -q
-```
-
-The trial produced five pitches, a matching report digest, zero transferred bytes and no ready footage. All 31 focused tests passed. This covers the missing-shot input to the proposed fallback. It does not exercise a scheduled run.
-
-Before enabling a daily task, run three supervised trials. Try a verified TV moment, a sourced animated story and a missing-media day. Interrupt one render, rerun the same date and edit one caption after QA. Expect one draft pair per successful day, no duplicated work, a stale check on the changed cut, and zero approvals, uploads or paid calls. Record time to first preview, correction count and whether the creator would actually post each story.
+Run `.venv/bin/python -m unittest tests.test_batch tests.test_distribution -v` to exercise the guard with local fixtures. No production posts are needed to check the scheduler.

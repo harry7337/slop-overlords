@@ -45,6 +45,10 @@ This slice runs with local files and no paid services. It supports Scout’s sil
 - **Try another line** offers the other take in the current tone.
 - The pilot shots have hand-written lines. Every other shot uses a template around its description, so scripts for new topics will repeat until [story drafting](#draft-the-selected-story) is built.
 
+## Scheduled production
+
+[Four local runs](../local-schedule.md) use fresh contexts. The coordinator invokes Crafter and a separate reviewer for one pair at a time, checking the available budget before the next story. Send a pair to the scheduled publisher only when the latest report on each exact export passes all five checks. Preserve both manual approval paths. A scheduled run cannot accept a picture or story fix.
+
 ## Spotter
 
 [The spotter](../../studio/spotter.py) turns a story idea and one local episode into the shot list [Crafter](#crafter) works from. The Mac measures cuts, crops, timing and sound. Fresh agents only say which shots matter and what is in them.
@@ -357,7 +361,7 @@ Point it at one MP4 with its SRT, a folder with both cuts, or a Crafter run. Wit
 | `picture` | Reviewer | A shot that doesn't show what the line says, a ring or arrow off its target, a hidden clue |
 | `story` | Reviewer | A weak opening, no payoff, a theory told as fact, a line that claims more than the shot shows |
 
-- **Verdict.** `revise` if anything needs fixing. `incomplete` if a check is missing or the file changed during the review. `pass` only when all five checks passed on this exact file. A `note` is taste or a small slip and doesn't block. A pass approves nothing. The creator still makes both approvals.
+- **Verdict.** `revise` if anything needs fixing. `incomplete` if a check is missing or the file changed during the review. `pass` only when all five checks passed on this exact file. A `note` is taste or a small slip and doesn't block. A pass approves nothing. The publisher separately checks manual or standing permission.
 - **Privacy.** Speech recognition and text reading use the macOS tools on this Mac. The brief for the reviewer holds lines, shot descriptions, subtitles and times. Add `--frames` to include contact sheets of still frames. Without them the picture check stays missing, so the cut can't pass.
 - **Files.** Each review keeps `report.md` for people and `report.json` for code in `.studio/qa-runs/<run>/`, with the brief and frames. Earlier reviews stay. See [the record](../CONTRACTS.md#qa-report).
 - **Limits.** No one listens by ear. The transcriber mishears names and shouting, which appear as notes. It can't judge tone or whether a word is stressed oddly. The reviewer sees about one frame a second, so a quick flash can slip through. Check one pair at a time. With six cuts at once the text reader gave up, and the subtitle check was reported as missing. Cuts made before 29 December 2026 have no scene list, so their findings give times but no scene. A cut edited in the studio is exported without one too.

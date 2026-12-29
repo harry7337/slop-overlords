@@ -42,6 +42,12 @@ On 29 December 2026 the creator paused the approval step, because answering in a
 - **`daily_limit`** counts stories per platform since midnight on this Mac.
 - **The record is honest.** The approval holds the creator's words, `reviewer_id` is `standing permission` and `confirmed` is empty, because nobody confirmed anything about that cut.
 
+### Scheduled pairs
+
+The [local schedule](../local-schedule.md) starts on 30 December 2026. Use the batch command for these pairs. It leaves ordinary standing approvals under their existing limit. For each scheduled slot it checks both cuts before either approval, reserves up to five stories and counts all standing approvals towards 20 per platform per day. A pair must have been rendered in this slot and must have no prior delivery by story name or file digest.
+
+The preview checks the exact publisher folder locally. With `--live`, the guard calls the same approval and upload code with public release at send time. The services can succeed separately. Stop and reconcile ambiguous results, including Buffer posts still processing. Disabling the schedule permission or changing the connected accounts holds pending scheduled approvals. Pausing the automation prevents new triggers.
+
 ## Connect the accounts once
 
 The creator does these steps. Keys go in the macOS Keychain. `.studio/publisher/accounts.json` holds only names and IDs.

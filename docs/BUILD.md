@@ -1,19 +1,23 @@
 # Scout build guide
 
-Build a private local workflow for **one original movie, TV or comic history video per day, in two lengths**. YouTube Shorts gets a cut under 60 seconds and TikTok gets 65–90 seconds, aiming around 70. Instagram Reels waits for a later phase. The creator watches a narrated preview before approving the script and footage for production and approves each finished cut before release.
+Build a private local workflow for **up to five new stories per batch, four batches daily**. YouTube Shorts gets a cut under 60 seconds and TikTok gets 65–90 seconds, aiming around 70. Instagram Reels waits for a later phase. Manual review remains available. Scheduled releases use the creator’s [standing permission](phases/03-distribution.md#standing-permission) and require two full QA passes.
 
 **Real clips first.** The AI topic picker can consider any non-adult subject, including copyrighted movies, TV shows, YouTube videos and recorded theatre. Look for a moment people will replay, debate or want to see explained. Give ideas equal consideration regardless of public licensing or possible copyright claims. Build around the actual excerpt when one is available. A [fully animated episode](phases/02-studio.md#fully-animated-episodes) needs no footage. Use films and shows from 1990 on. [Starter ideas](episode-ideas.md).
 
-## Where AI fits in the proposed daily run
+## Where AI fits in the daily run
 
-1. **The [AI topic picker](phases/02-studio.md#ai-topic-picker) finds the story.** It works locally on request. It collects viewer questions and creator ideas, then recommends a hook, the exact shot to look for and backup ideas. A daily schedule remains proposed.
-2. **Scout checks the footage.** Keep the most interesting pitch visible even if a shot is missing. Start the narrated draft with the highest-ranked idea that has the required footage. The creator reviews the script, clips and intended uses before production.
+1. **The [AI topic picker](phases/02-studio.md#ai-topic-picker) finds the story.** It works locally on request. It collects viewer questions and creator ideas, then recommends a hook, the exact shot to look for and backup ideas. The [local schedule](local-schedule.md) calls it once per batch.
+2. **Scout checks the footage.** Keep the most interesting pitch visible even if a shot is missing. Start the narrated draft with the highest-ranked idea that has the required footage. Use cleared footage or source a new animated story.
 3. **[Crafter](phases/02-studio.md#crafter) makes the cut.** It chooses the shots, writes the lines and decides when the original sound plays. The studio combines the clips, any animation, Heart narration and subtitles into a private export.
-4. **The [QA reviewer](phases/02-studio.md#ai-quality-assurance) checks it.** This Mac measures, listens and reads the subtitles, then a fresh agent judges the picture and story. It flags problems with timestamps and suggests fixes. Check the corrected cut again. The creator approves the exact video and posts before scheduling.
+4. **The [QA reviewer](phases/02-studio.md#ai-quality-assurance) checks it.** This Mac measures, listens and reads the subtitles, then a fresh agent judges the picture and story. It flags problems with timestamps and suggests fixes. Check the corrected cut again. Hold either version if a check is missing or a fix remains open.
 
-5. **The [publisher](phases/03-distribution.md) writes the post and uploads it.** An agent writes the title, caption and hashtags. After the creator approves, plain code uploads to YouTube, and to TikTok through Buffer.
+5. **The [publisher](phases/03-distribution.md) writes the post and uploads it.** An agent writes the title, caption and hashtags. With the applicable approval, plain code uploads to YouTube, and to TikTok through Buffer.
 
 ## Current progress
+
+**Daily schedule set up on 29 December 2026.** The device-only Codex automation **Scout daily video batches** targets the existing Mac project. First run due at 00:00 on 30 December, then 05:00, 10:00 and 15:00 London time each day. The [instructions](local-schedule.md) cover fresh sessions, usage checks, duplicate prevention and the separate campaign. The previous five-story allowance stays unchanged. A scheduled permission from 30 December covers up to five pairs per slot, 20 per platform per day including other standing approvals.
+
+All 272 tests passed. The 11 [batch tests](../tests/test_batch.py) use fake platforms. The saved automation, project and times were checked. No setup upload or live delivery test. The Mac had roughly 4 GiB free. At less than 2 GiB the next story waits. Next, check the first unattended run for access to local models, the network and Keychain and compare actual usage with the reserves.
 
 **Five stories posted, on 29 December 2026.** The creator asked for music under film and TV cuts, up to five videos that day, and no approval step for now. All ten cuts passed QA in full and went out on the [standing permission](phases/03-distribution.md#standing-permission).
 
@@ -241,7 +245,7 @@ Open the same project root. Copy the line for the work you want to start. Each p
 | Distribution | One delivery record per platform, including the real platform post ID when known | Analytics |
 | Analytics | Results tied to a version and a proposed experiment | Next topic and script review |
 
-The [shared contracts](CONTRACTS.md) define these handoffs. Keep original episodes and private cuts on the creator’s machine. The [daily agent proposal](local-schedule.md) uses one local trigger with explicit handoffs. The earlier optional cloud design uses Cloud Scheduler for daily work, a private Cloud Run web service, short Cloud Run Jobs, Firestore for state and private Cloud Storage for media. Save state and exit while waiting for an approval. Reconsider Spot only if measured costs justify interruption recovery.
+The [shared contracts](CONTRACTS.md) define these handoffs. Keep original episodes and private cuts on the creator’s machine. The [local schedule](local-schedule.md) uses one local trigger with explicit handoffs. The earlier optional cloud design uses Cloud Scheduler for daily work, a private Cloud Run web service, short Cloud Run Jobs, Firestore for state and private Cloud Storage for media. Save state and exit while waiting for an approval. Reconsider Spot only if measured costs justify interruption recovery.
 
 The [existing cloud package](../CLOUD.md) runs the Phase 1 pilot only. The [planning brief](https://chatgpt.com/space/page_dd11cf394b2c81918c2832681df4d15b) and [research notes](https://chatgpt.com/space/page_b2691ab63fc08191b612d8d80d655a51) contain background, channel examples and cost assumptions. The local guides are sufficient if those Pages are unavailable.
 

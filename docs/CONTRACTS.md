@@ -155,6 +155,12 @@ A run in `.studio/publisher/runs/<run>/` holds `run.json` (`cuts` by destination
 - Command-line cuts have no saved editorial approval or usage decisions. The first confirmed statement covers the script, footage and music. When the studio creates manifests, add `editorial_approval_id` and `usage_decision_ids` and recheck them at delivery.
 - Approval needs a QA `pass` for the same digest, or a `revise` whose only open fixes are `picture` or `story` ones the creator accepts one by one. `accepted` then holds that review's `qa_run_id` and its `fixes`. A newer review that isn't a pass holds the post again. The QA report never changes. Changing a file, word, label, account or time needs a new approval. Never change the post to make an upload pass.
 
+### Scheduled batches
+
+[The local guard](../distribution/batch.py) claims one private `.studio/publisher/batches/<YYYY-MM-DD-HH>/batch.json` per London slot with `slot`, `started_at` and `jobs[]`. Reserve the normalised story and exact publisher run before approving. Update each platform result after delivery. An empty or partial result blocks the remaining work in that batch. Provider delivery records remain authoritative.
+
+`schedule.json` under the private publisher folder holds the start date, permission date and words, batch and daily limits, and snapshots of the original standing permission and connected accounts. A scheduled approval adds `slot` to its standing record. The publisher rechecks the date, time window, grant, original permission and accounts, even for a later manual send. Missing or changed permission holds the post. No configuration or account snapshots belong in Git.
+
 ## Distribution to analytics
 
 **Implemented** in [the delivery records](../distribution/deliver.py), one file per story and destination in `.studio/publisher/deliveries/`. The name comes from the story title without its platform, so a later version finds the earlier post.

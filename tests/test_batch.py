@@ -1,0 +1,139 @@
+"""Exercise the scheduled publisher with local fixtures and fake platform responses."""
+from datetime import datetime, timedelta
+import os
+from unittest.mock import patch
+
+from distribution import batch, deliver, post
+from tests.test_distribution import Case
+
+
+class BatchTests(Case):
+    def setUp(self):
+        super().setUp()
+        self.now = datetime.now().astimezone().replace(hour=5, minute=3, second=0, microsecond=0)
+        for name, value in (("clock", self.now), ("free_gib", 10)):
+            stub = patch.object(batch, name, return_value=value)
+            stub.start()
+            self.addCleanup(stub.stop)
+        standing = dict(given_at="2026-12-29", words="standing", daily_limit=5)
+        self.schedule = dict(given_at="2026-12-29", words="recurring", starts="2025-01-01",
+                             daily_limit=20, per_batch=5, standing=standing, accounts=post.accounts(self.home))
+        deliver.save(self.home/"standing.json", standing)
+        deliver.save(self.home/"schedule.json", self.schedule)
+
+    def pair(self, title="The Emu War", verdict="pass"):
+        # Keep file times aligned with the simulated clock even before 05:00.
+        rendered_at = self.now.timestamp() + 1
+        for platform, result in (("youtube", "pass"), ("tiktok", verdict)):
+            video = self.cut(platform, content=title.encode(), title=title, verdict=result)
+            os.utime(video, (rendered_at, rendered_at))
+        return self.written()
+
+    def test_no_early_start_or_duplicate_trigger(self):
+        tomorrow = (self.now.date()+timedelta(days=1)).isoformat()
+        deliver.save(self.home/"schedule.json", dict(self.schedule, starts=tomorrow))
+        with self.assertRaises(ValueError):
+            batch.start(self.home)
+        deliver.save(self.home/"schedule.json", self.schedule)
+        self.assertEqual(batch.start(self.home), self.now.strftime("%Y-%m-%d-05"))
+        with self.assertRaises(ValueError):
+            batch.start(self.home)
+
+    def test_low_disk_prevents_start(self):
+        batch.free_gib.return_value = 0
+        with self.assertRaises(ValueError):
+            batch.start(self.home)
+
+    def test_expired_slot_cannot_send_an_earlier_run(self):
+        slot = batch.start(self.home)
+        folder = self.pair()
+        batch.clock.return_value = self.now + timedelta(hours=4)
+        with self.assertRaises(ValueError):
+            batch.publish(slot, folder, self.home, self.runs, live=True)
+        self.assertFalse(list(folder.glob("*.approved.json")))
+
+    def test_hold_pair_when_one_cut_predates_batch(self):
+        slot = batch.start(self.home)
+        folder = self.pair()
+        earlier = self.now.timestamp() - 1
+        os.utime(self.cuts/"tiktok.mp4", (earlier, earlier))
+        with self.assertRaises(ValueError):
+            batch.publish(slot, folder, self.home, self.runs, live=True)
+        self.assertFalse(list(folder.glob("*.approved.json")))
+
+    def test_revocation_or_changed_account_holds_both_cuts(self):
+        slot = batch.start(self.home)
+        folder = self.pair()
+        deliver.save(self.home/"accounts.json", dict(self.schedule["accounts"], youtube=dict(id="another")))
+        with self.assertRaises(ValueError):
+            batch.publish(slot, folder, self.home, self.runs, live=True)
+        deliver.save(self.home/"accounts.json", self.schedule["accounts"])
+        (self.home/"standing.json").unlink()
+        with self.assertRaises(ValueError):
+            batch.publish(slot, folder, self.home, self.runs, live=True)
+        self.assertFalse(list(folder.glob("*.approved.json")))
+        self.assertEqual((self.google.starts, len(self.buffer.files)), (0, 0))
+
+    def test_preflight_rejects_failed_second_cut_without_partial_approval(self):
+        slot = batch.start(self.home)
+        folder = self.pair(verdict="incomplete")
+        with self.assertRaises(ValueError):
+            batch.publish(slot, folder, self.home, self.runs, live=True)
+        self.assertFalse(list(folder.glob("*.approved.json")))
+        self.assertEqual((self.google.starts, len(self.buffer.files)), (0, 0))
+
+    def test_preview_then_one_delivery_per_destination(self):
+        slot = batch.start(self.home)
+        folder = self.pair()
+        batch.publish(slot, folder, self.home, self.runs)
+        self.assertFalse(list(folder.glob("*.approved.json")))
+        self.assertEqual((self.google.starts, len(self.buffer.files)), (0, 0))
+        batch.publish(slot, folder, self.home, self.runs, live=True)
+        for platform in ("youtube", "tiktok"):
+            manifest, approval = post.approved(folder, platform)
+            self.assertEqual(manifest["destination"], platform)
+            self.assertEqual(approval["reviewer_id"], "standing permission")
+            self.assertEqual(approval["confirmed"], [])
+        with self.assertRaises(ValueError):
+            batch.publish(slot, folder, self.home, self.runs, live=True)
+        self.assertEqual((self.google.starts, len(self.buffer.posts)), (1, 1))
+
+    def test_per_batch_limit_holds_a_different_story(self):
+        deliver.save(self.home/"schedule.json", dict(self.schedule, per_batch=1))
+        slot = batch.start(self.home)
+        batch.publish(slot, self.pair(), self.home, self.runs, live=True)
+        other = self.pair(title="A Different Story")
+        with self.assertRaises(ValueError):
+            batch.publish(slot, other, self.home, self.runs, live=True)
+        self.assertFalse(list(other.glob("*.approved.json")))
+        self.assertEqual((self.google.starts, len(self.buffer.posts)), (1, 1))
+
+    def test_ordinary_publisher_cannot_reuse_scheduled_approval(self):
+        slot = batch.start(self.home)
+        folder = self.pair()
+        post.approve(folder, ["youtube"], dict(mode="now"), None, self.home, self.runs,
+                     permission=batch.grant(self.schedule, slot))
+        self.assertFalse(post.holds(folder, "youtube", self.home, self.runs))
+        batch.clock.return_value = self.now + timedelta(hours=4)
+        self.assertTrue(post.holds(folder, "youtube", self.home, self.runs))
+        batch.clock.return_value = self.now
+        (self.home/"schedule.json").unlink()
+        self.assertTrue(post.holds(folder, "youtube", self.home, self.runs))
+
+    def test_daily_limit_carries_over_to_next_slot(self):
+        deliver.save(self.home/"schedule.json", dict(self.schedule, daily_limit=1))
+        slot = batch.start(self.home)
+        batch.publish(slot, self.pair(), self.home, self.runs, live=True)
+        batch.clock.return_value = self.now + timedelta(hours=5)
+        with self.assertRaises(ValueError):
+            batch.start(self.home)
+
+    def test_failed_delivery_stays_counted(self):
+        deliver.save(self.home/"schedule.json", dict(self.schedule, per_batch=1))
+        slot = batch.start(self.home)
+        self.buffer.trouble = "vanish"
+        with self.assertRaises(ValueError):
+            batch.publish(slot, self.pair(), self.home, self.runs, live=True)
+        with self.assertRaises(ValueError):
+            batch.publish(slot, self.pair("Another story"), self.home, self.runs, live=True)
+        self.assertEqual((self.google.starts, len(self.buffer.files)), (1, 1))

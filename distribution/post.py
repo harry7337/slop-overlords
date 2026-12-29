@@ -227,6 +227,13 @@ def holds(folder, platform, home=deliver.HOME, runs=qa.RUNS):
             out.append("A newer QA review of this cut didn't pass.")
         if approval.get("standing") and not standing(home):
             out.append("The standing permission is off, so the creator needs to approve this in a terminal.")
+        elif (approval.get("standing") or {}).get("slot"):
+            from . import batch
+            try:
+                if not batch.active(home, approval["standing"]):
+                    out.append("This scheduled approval expired.")
+            except (ValueError, KeyError, OSError, TypeError):
+                out.append("Scheduled publishing is off or changed.")
     return out
 
 
