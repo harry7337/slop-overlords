@@ -257,13 +257,13 @@ class VerticalTests(unittest.TestCase):
             self.assertGreater(shown, (frame-1)/vertical.FPS)
 
     def test_a_sudden_loud_sound_keeps_headroom_after_encoding(self, speak):
-        target = self.root / "bang.m4a"  # Quiet speech level, then an explosion of noise.
+        target = self.root / "bang.m4a"  # A steady level, then a burst of clicks.
         subprocess.run([ffmpeg(), "-y", "-v", "error", "-f", "lavfi", "-i", "sine=f=220:d=6,volume=0.2",
-                        "-f", "lavfi", "-i", "anoisesrc=d=0.6:a=1:seed=3,adelay=3000", "-filter_complex",
+                        "-f", "lavfi", "-i", "aevalsrc='if(lt(mod(t,0.05),0.001),1,0)':d=0.6:s=24000,adelay=3000", "-filter_complex",
                         f"[0][1]amix=2:normalize=0,{vertical.LOUD}", "-c:a", "aac", "-b:a", "160k", str(target)], check=True)
         log = subprocess.run([ffmpeg(), "-hide_banner", "-nostats", "-i", str(target), "-af", "ebur128=peak=true:framelog=quiet",
                               "-f", "null", "-"], check=True, capture_output=True, text=True).stderr
-        self.assertLess(float(re.findall(r"Peak:\s+(-?[\d.]+) dBFS", log)[-1]), -1)
+        self.assertLess(float(re.findall(r"Peak:\s+(-?[\d.]+) dBFS", log)[-1]), -1.5)
 
     def test_srt_matches_custom_cues_on_the_episode_clock(self, speak):
         self.compose(1, captions=[dict(start_ms=100, end_ms=600, text="Look\nhere")])
