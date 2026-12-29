@@ -12,6 +12,7 @@ import random
 import re
 import sys
 import tempfile
+import warnings
 
 from . import heart, roughcut, story, toon
 from .vertical import _HEADER, _auto, _clock, _digest, _literal, _size, _width
@@ -23,6 +24,7 @@ CUTS = dict(youtube=(20_000, 59_000), tiktok=(65_000, 90_000))
 HOLD_MS = 900  # Rest on the last picture.
 CAPTION_Y = 1450  # Keeps two lines above the buttons and description on both apps.
 OUT = Path(__file__).resolve().parents[1] / "library" / "animations"
+MUSIC = OUT.parent / "music" / "animation.wav"
 
 STAGES = dict(globe={"from", "to", "move", "cy"}, map={"land"}, field={"sea", "dusk"}, room=set(), burst={"colours"})
 ENTER = ("pop", "left", "right", "top", "bottom", "none")
@@ -377,7 +379,42 @@ def _sound(name):
     return out
 
 
-def _mix(rows):
+def _add_music(mix, work):
+    """Loop a private instrumental beneath the finished narration and effects."""
+    if not MUSIC.exists():
+        warnings.warn("No library/music/animation.wav. Rendering narration and effects only.", stacklevel=2)
+        return
+    if MUSIC.is_symlink() or not MUSIC.is_file():
+        raise ValueError("Use a regular local WAV file for the animation music.")
+    pcm = work / "music.pcm"
+    roughcut._run(["-protocol_whitelist", "file", "-f", "wav", "-i", str(MUSIC),
+                   "-map", "0:a:0", "-ac", "1", "-ar", str(heart.RATE), "-t", str(len(mix)/heart.RATE),
+                   "-f", "s16le", str(pcm)], "Couldn't read library/music/animation.wav.")
+    bed = array("h", pcm.read_bytes())
+    del bed[len(mix):]
+    if sys.byteorder != "little":
+        bed.byteswap()
+    if len(bed) < heart.RATE // 4 or not any(bed):
+        raise ValueError("The animation music is too short or silent.")
+
+    # Blend over the join even when the recording ends mid-phrase.
+    overlap = min(heart.RATE // 4, len(bed) // 4)
+    loop = bed[overlap:] if len(bed) < len(mix) else None
+    while len(bed) < len(mix):
+        for i in range(overlap):
+            bed[i-overlap] = round(bed[i-overlap] + (bed[i] - bed[i-overlap]) * i / overlap)
+        bed.extend(loop[:len(mix)-len(bed)])
+
+    # Set average energy 21 dB below the main mix and cap unexpected peaks at –28 dBFS.
+    ratio = (sum(v*v for v in mix) / sum(v*v for v in bed)) ** .5
+    gain = min(10**(-21/20) * ratio, 1300/max(map(abs, bed)))
+    intro, outro = heart.RATE // 2, heart.RATE * 3 // 2
+    for i, v in enumerate(bed):
+        fade = min(1, i/intro, (len(mix)-1-i)/outro)
+        mix[i] = max(-32768, min(32767, mix[i] + round(v*gain*fade)))
+
+
+def _mix(rows, work):
     total = sum(r["frames"] for r in rows)*STEP
     mix = array("h", bytes(2*total))
     for row in rows:
@@ -389,6 +426,7 @@ def _mix(rows):
                 at = start + round(item["at"]*heart.RATE)
                 for i, v in enumerate(_sound(item["spec"]["sound"])[:max(0, total-at)]):
                     mix[at+i] = max(-32768, min(32767, mix[at+i]+round(v)))
+    _add_music(mix, work)
     if sys.byteorder != "little":
         mix.byteswap()
     return mix.tobytes()
@@ -403,7 +441,7 @@ def render(spec, cut, out):
     with tempfile.TemporaryDirectory(dir=cache) as temp:
         work = Path(temp)
         (work / "list.txt").write_text("".join(f"file '{s.resolve()}'\n" for s in segments))
-        (work / "sound.pcm").write_bytes(_mix(rows))
+        (work / "sound.pcm").write_bytes(_mix(rows, work))
         roughcut._run(["-f", "concat", "-safe", "0", "-i", "list.txt", "-f", "s16le", "-ar", str(heart.RATE),
                        "-ac", "1", "-i", "sound.pcm", "-map", "0:v", "-map", "1:a", "-c:v", "copy",
                        "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-ar", "48000", "-c:a", "aac", "-b:a", "160k",
