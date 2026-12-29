@@ -63,6 +63,15 @@ class ListeningTests(unittest.TestCase):
         self.assertEqual(self.compare(heard), [("subtitles", "fix")])
         self.assertEqual(self.compare(heard, [[2900, 3900]]), [])  # The show's own sound has no subtitle by design.
 
+    def test_a_word_heard_in_the_pause_before_it_is_not_a_late_subtitle(self):
+        def tone(volume, ms):
+            return [int(volume*sin(2*pi*440*i/qa.RATE)) for i in range(qa.RATE*ms//1000)]
+        early = spoken(CUES[:2]) + spoken(CUES[2:], shift=-750)
+        music_then_voice = array("h", tone(8000, 2900) + tone(400, 1000) + tone(8000, 1100))
+        already_talking = array("h", tone(8000, 5000))
+        self.assertEqual(qa.compare(CUES, early, [], 5000, music_then_voice), [])
+        self.assertEqual(len(qa.compare(CUES, early, [], 5000, already_talking)), 1)
+
     def test_original_sound_must_sit_near_the_narration(self):
         def tone(volume, ms):
             return [int(volume*sin(2*pi*440*i/qa.RATE)) for i in range(qa.RATE*ms//1000)]

@@ -119,7 +119,15 @@ def alike(a, b):
     return SequenceMatcher(None, "".join(a), "".join(b), autojunk=False).ratio()
 
 
-def compare(subtitles, heard, beats, end):
+def speech_starts(samples, at):
+    """The sound jumps right here, after a pause. Music under the pause doesn't hide the jump."""
+    def power(a, b):
+        part = samples[max(0, a)*RATE//1000:b*RATE//1000]
+        return sum(v*v for v in part) / max(1, len(part))
+    return power(at, at+250) > 10 * power(at-150, at-20)
+
+
+def compare(subtitles, heard, beats, end, samples=()):
     """Match the subtitles to the voice. Small slips by the transcriber become notes, not fixes."""
     said = [(w, i) for i, cue in enumerate(subtitles) for w in words(cue["text"])]
     voice = [(w, h) for h in heard for w in words(h["text"])]
@@ -166,6 +174,8 @@ def compare(subtitles, heard, beats, end):
         drift = {}
     for i, late in drift.items():
         cue, at = subtitles[i], starts[i]["start_ms"]
+        if 0 < late < 1000 and speech_starts(samples, cue["start_ms"]):
+            continue  # Over music, the transcriber can put a word in the pause before it.
         out.append(finding("subtitles", "fix", min(at, cue["start_ms"]), min(end, cue["end_ms"]),
                            f"“{' '.join(cue['text'].split())}” appears {abs(late)/1000:.1f} s {'after' if late > 0 else 'before'} it is spoken.",
                            "Move the subtitle to the words."))
@@ -373,7 +383,7 @@ def prepare(video, frames=False, instructions=INSTRUCTIONS, root=RUNS):
         checks["narration"] = "missing"
         limits.append("The voice wasn't compared with the subtitles. It needs macOS 26, Xcode and the English speech model.")
     else:
-        found += compare(subtitles, heard, beats, end)
+        found += compare(subtitles, heard, beats, end, samples)
     if seen is None:
         checks["subtitles"] = "missing"
         limits.append("The burned-in subtitles weren't read. It needs macOS 26 and Xcode.")
