@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from difflib import SequenceMatcher
 import hashlib
+from itertools import product
 import json
 import os
 from pathlib import Path
@@ -195,18 +196,29 @@ def reading(subtitles, end):
     return out
 
 
+def lettering(text, seen):
+    """Where each line of a subtitle sits, or the first line that can't be read. The show's name above the picture
+    can repeat a line, so choose the lettering that sits together, then the lowest."""
+    found = []
+    for line in text.split("\n"):
+        scores = [(alike(words(line), words(t["text"])), t["box"]) for t in seen]
+        best = max((s for s, _ in scores), default=0)
+        if best < .7:
+            return None, line
+        found.append([box for s, box in scores if s >= max(.7, best-.05)])
+    tops = lambda boxes: [b["y"] for b in boxes]
+    return min(product(*found), key=lambda boxes: (max(tops(boxes)) - min(tops(boxes)), -min(tops(boxes)))), None
+
+
 def on_screen(subtitles, seen):
     """Check the burned-in lettering in the middle of each subtitle, and any face behind it."""
     out = []
     for cue, frame in zip(subtitles, seen):
-        a, b, boxes = cue["start_ms"], cue["end_ms"], []
-        for line in cue["text"].split("\n"):
-            best = max(frame["text"], key=lambda t: alike(words(line), words(t["text"])), default=None)
-            if best is None or alike(words(line), words(best["text"])) < .7:
-                out.append(finding("subtitles", "fix", a, b, f"“{line}” couldn't be read on screen.",
-                                   "Move the subtitle off the busy area or the lettering behind it."))
-                break
-            boxes.append(best["box"])
+        a, b = cue["start_ms"], cue["end_ms"]
+        boxes, unread = lettering(cue["text"], frame["text"])
+        if unread is not None:
+            out.append(finding("subtitles", "fix", a, b, f"“{unread}” couldn't be read on screen.",
+                               "Move the subtitle off the busy area or the lettering behind it."))
         else:
             x, y = min(t["x"] for t in boxes), min(t["y"] for t in boxes)
             right, low = max(t["x"]+t["w"] for t in boxes), max(t["y"]+t["h"] for t in boxes)

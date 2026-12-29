@@ -106,6 +106,15 @@ class ReadingTests(unittest.TestCase):
                               (dict(text=[lettering("He locks it twice.", w=790)], faces=[]), 1)):
             self.assertEqual(len(qa.on_screen(CUES[:1], [frame])), faults, frame)
 
+    def test_the_show_name_in_the_header_is_not_mistaken_for_a_subtitle(self):
+        header, low = lettering("Breaking Bad", x=369, y=98, w=268, h=25), lettering("Breaking Bad.", y=782)
+        behind, under = dict(x=559, y=322, w=144, h=81), dict(x=400, y=700, w=200, h=150)
+        for text, words, face, faults in (("parent in all of\nBreaking Bad.", [header, lettering("parent in all of", y=737), low], behind, 0),
+                                          ("parent in all of\nBreaking Bad.", [header, lettering("parent in all of", y=737), low], under, 1),
+                                          ("Breaking Bad.", [header, low], behind, 0), ("Breaking Bad.", [low, header], under, 1),
+                                          ("parent in all of\nBreaking Bad.", [header, low], behind, 1)):
+            self.assertEqual(len(qa.on_screen([cue(0, 1500, text)], [dict(text=words, faces=[face])])), faults, (text, face))
+
 
 class VerdictTests(unittest.TestCase):
     def setUp(self):
