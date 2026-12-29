@@ -167,6 +167,26 @@ Cuts share the 24-scene and three-minute limits. They are review files, with no 
 - **Layout.** Labels travel with their piece and can cross another one. Scrub through the whole path before saving.
 - **Approval.** A changed diagram needs fresh editorial approval. The clip's rights decision stays, since the footage is unchanged.
 
+## Music
+
+Every new cut, from film, TV or animation, has a quiet tune underneath. [The composer](../../studio/tunes.py) writes and plays each one in code, with no recordings or samples, so all of it is Scout's own. [The mixer](../../studio/music.py) puts it under the finished narration.
+
+| `music` | Sounds like |
+| --- | --- |
+| `sneak` | Tiptoeing pizzicato, clarinet and finger snaps |
+| `hop` | Bouncy ukulele, marimba, whistling and claps |
+| `caper` | Swinging heist jazz with walking bass, brushes and muted trumpet |
+| `march` | Mock-heroic brass, piccolo, tuba and snare |
+| `ticking` | A tense pulse with clock ticks, low plucks and bells |
+| `tender` | A warm, wistful waltz on soft piano, guitar and music box |
+| `chase` | A galloping polka on xylophone, clarinet and accordion |
+| `strut` | A funky strut with plucky keys, claps and a cocky bass |
+
+- **Choosing.** Put `"music": "caper"` at the top level of a script or shot list. Crafter sees the list and the last mood used. Without the key, Scout picks from the moods that suit the tone, avoiding the one in the newest other cut. Only a heavy title gets `tender` by default. An unknown mood stops the run before any speech or video.
+- **Variety.** The story's title sets the key, tempo, chords, tune and players, so two stories in one mood differ. Both cuts of a story share a tune, fitted to each length. The same script and mood always give the same sound. A tune opens lightly, changes, drops to a few notes and comes back bigger.
+- **Around the voice.** It sits 11.5 dB under the narration, measured as a phone plays it. `UNDER_DB` in `studio/music.py` sets that. It fades out before original sound, stays silent through it and returns on a beat. It also stops for a third of a second before the last line, and the last chord lands as the voice ends.
+- **Needs.** The local voice environment, which has NumPy. The rough 16:9 preview has no music. `library/music/animation.wav` has no recorded origin and is no longer used.
+
 ## Fully animated episodes
 
 [The animator](../../studio/animate.py) turns one story file into two private cuts. No footage is involved. [The Pig War](../../examples/pig_war.json) is the worked example.
@@ -185,7 +205,7 @@ Cuts share the 24-scene and three-minute limits. They are review files, with no 
 - **Items.** Sixteen costumed figures, a figure in the colours of 17 more countries, a pig, an emu, ships, a truck, guns, tents, flags, crops, speech bubbles, counters, route lines and labels. Figures blink, bob, change mood and talk.
 - **Timing.** An item appears on a phrase from the line, such as `"at": "two channels"`. The time comes from the measured subtitles, so it's close but not word-exact. A phrase missing from the line is an error.
 - **Sound.** Heart narration, small effects made in code, and one loudness pass towards −14 LUFS. Heart says years in pairs, such as "eighteen fifty-nine", and large numbers and money in full.
-- **Music.** A quiet instrumental plays under every cut when `library/music/animation.wav` exists. The deep bass is taken out first, because a phone can't play it and it hid the tune. The rest sits 11 dB below the narration, loops and fades at both ends. `MUSIC_DB` in `studio/animate.py` sets the level. Without the file the cut has narration and effects only, and the command says so. Use music you made or may publish, and note where it came from. The file stays out of Git.
+- **Music.** The same tunes as [film and TV cuts](#music). An optional top-level `music` in the story file names the mood.
 - **Map accuracy.** The world outline is hand-placed and simplified, with no borders. Local charts are invented plans marked **NOT TO SCALE**.
 
 The [Whisky War example](../../examples/whisky_war.json) uses a running visual joke and lets the longer cut spend time on the island and its history.
@@ -330,7 +350,7 @@ Point it at one MP4 with its SRT, a folder with both cuts, or a Crafter run. Wit
 | Check | Who | What it catches |
 | --- | --- | --- |
 | `file` | This Mac | Wrong size or length, bad loudness, a blank picture, a picture stuck for over 2.5 seconds |
-| `narration` | This Mac | Subtitled words the voice never says, dead air, original sound that is missing, too quiet or too loud, music under an animated cut that a phone can't play or that crowds the voice |
+| `narration` | This Mac | Subtitled words the voice never says, dead air, original sound that is missing, too quiet or too loud, music that a phone can't play or that crowds the voice |
 | `subtitles` | This Mac | Subtitles out of step with the voice, unreadable on screen, over a face or under the app's buttons, and speech with no subtitle |
 | `picture` | Reviewer | A shot that doesn't show what the line says, a ring or arrow off its target, a hidden clue |
 | `story` | Reviewer | A weak opening, no payoff, a theory told as fact, a line that claims more than the shot shows |
