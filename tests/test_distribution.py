@@ -14,11 +14,15 @@ from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 from urllib.request import urlopen
 
-from distribution import __main__ as cli, accounts, deliver, post, tiktok, wire, youtube
+from distribution import __main__ as cli, accounts, deliver, post, review, tiktok, wire, youtube
 
 LINES = dict(youtube="In 1932 the army lost to 986 emus.", tiktok="The emus won. Nobody filed the paperwork.")
 ANSWER = dict(youtube=dict(title="The army that lost to birds", caption="Australia's Emu War, told by the losing side.",
-                           hashtags=["EmuWar", "Australia", "History"], category="27"),
+                           hashtags=["EmuWar", "Australia", "History"], category="27",
+                           translations=dict(hi=dict(title="वह सेना जो पक्षियों से हार गई", caption="ऑस्ट्रेलिया का इमू युद्ध, हारने वालों की ज़ुबानी।"),
+                                             es=dict(title="El ejército que perdió contra 986 emúes", caption="La guerra del emú, contada por los perdedores."),
+                                             pt=dict(title="O exército que perdeu para aves", caption="A Guerra dos Emus, contada por quem perdeu."),
+                                             id=dict(title="Tentara yang kalah dari burung", caption="Perang Emu, diceritakan oleh yang kalah."))),
               tiktok=dict(caption="They sent machine guns. The birds had legs.", hashtags=["emuwar", "history", "australia"], cover_ms=1500))
 CHANNELS = dict(youtube=dict(id="UC-1", name="Test channel"), tiktok=dict(id="ch-1", name="test.tok", organization_id="org-1"))
 
@@ -41,6 +45,7 @@ class YouTube:
                 return self.reply(403, error=dict(message="The <b>quota</b> is used up."))
             if trouble == "full":
                 return self.reply(400, error=dict(message="The user has exceeded the number of videos they may upload."))
+            assert query["part"] == [",".join(json.loads(body))], "YouTube ignores a part that isn't named"
             self.starts, self.got, self.body, self.size = self.starts+1, b"", json.loads(body), int(headers["X-Upload-Content-Length"])
             self.session = f"https://upload.example/{self.starts}"
             return 200, {"Location": self.session}, b""
@@ -60,7 +65,8 @@ class YouTube:
                 raise wire.Lost("No answer.")
             return 308, {"Range": f"bytes=0-{len(self.got)-1}"} if self.got else {}, b""
         self.videos.setdefault("vid-1", dict(id="vid-1", snippet=dict(self.body["snippet"], publishedAt="2027-01-01T00:00:00Z"),
-                                             status=dict(self.body["status"], uploadStatus="uploaded")))
+                                             status=dict(self.body["status"], uploadStatus="uploaded"),
+                                             localizations=dict(self.body.get("localizations", {}), en=dict(title="", description=""))))
         if trouble == "silent":
             raise wire.Lost("No answer.")
         return self.reply(201, **self.videos["vid-1"])
@@ -155,10 +161,21 @@ class Case(unittest.TestCase):
         deliver.save(report/"report.json", dict(run_id=report.name, render_sha256=sha, status=verdict, reviewed_at=f"2027-01-01T00:00:{len(list(self.runs.glob('*'))):02}Z", **review))
         return video
 
-    def written(self, answer=ANSWER):
+    def written(self, answer=ANSWER, **marks):
         folder = post.prepare(self.cuts, self.home)
         (folder/"answer.md").write_text("```json\n" + json.dumps(answer) + "\n```")
-        return post.finish(folder)
+        self.judged(post.finish(folder), **marks)
+        return folder
+
+    def judged(self, folder, findings=None, **marks):
+        """The checker's answer. Everything passes unless a mark says otherwise."""
+        written, cuts = post.posts(folder)
+        where = review.prepare(folder, written, cuts)
+        checks = {p: dict(dict.fromkeys(sorted(review.expected(w)), "pass"), **marks.get(p, {})) for p, w in written.items()}
+        if findings is None:
+            findings = [dict(platform=p, check=c, problem="It says EmuWars.", fix="Use EmuWar.") for p, m in checks.items() for c, v in m.items() if v == "fix"]
+        (where/"answer.md").write_text(json.dumps(dict(checks=checks, findings=findings)))
+        return review.finish(folder, written)
 
     def approved(self, platform, release=None, folder=None):
         folder = folder or self.written()
@@ -188,10 +205,91 @@ class WritingTests(Case):
             with self.subTest(bad), self.assertRaises(ValueError):
                 post.checked(json.loads(json.dumps(bad)), cuts)
 
+    def test_translations_hold_the_same_limits_and_numbers(self):
+        cuts = deliver.read(post.prepare(self.cuts, self.home)/"run.json")["cuts"]
+        cuts["youtube"]["lines"].append("There were 20,000 emus.")
+        def changed(code="es", **fields):
+            answer = json.loads(json.dumps(ANSWER))
+            answer["youtube"]["translations"].setdefault(code, dict(title="T", caption="C")).update(fields)
+            return answer
+        for good in (changed(title="El ejército contra 20.000 emúes"), changed("hi", title="20,000 इमू")):
+            post.checked(good, cuts)
+        for bad in (changed(title="Contra 50.000 emúes"), changed("hi", title="९८६ इमू"), changed(title="x"*101), changed(title="a\nb"), changed(caption=""),
+                    changed(caption="Más en #historia"), changed(caption="x"*401), changed(notes="x"), changed("xx")):
+            with self.subTest(bad["youtube"]["translations"]), self.assertRaises(ValueError):
+                post.checked(bad, cuts)
+
+    def test_a_new_post_needs_every_language_and_an_older_one_still_works(self):
+        plain = dict(ANSWER, youtube={k: v for k, v in ANSWER["youtube"].items() if k != "translations"})
+        with self.assertRaisesRegex(ValueError, "Hindi, Spanish, Portuguese, Indonesian"):
+            self.written(plain)
+        folder = self.written()
+        deliver.save(folder/"post.json", plain)
+        self.judged(folder)
+        m, _ = self.approved("youtube", folder=folder)
+        self.assertNotIn("translations", m["post"])
+        self.assertNotIn("localizations", youtube.request(m["post"], m["release"]))
+
     def test_a_cut_without_its_scene_list_is_turned_away(self):
         (self.cuts/"tiktok.json").unlink()
         with self.assertRaisesRegex(ValueError, "tiktok.mp4 has no matching scene list"):
             post.prepare(self.cuts, self.home)
+
+
+class PostCheckTests(Case):
+    def test_brief_holds_the_post_and_the_script_and_no_path(self):
+        folder = self.written()
+        brief = (folder/"review"/"prompt.md").read_text()
+        for part in ("EmuWar", LINES["tiktok"], ANSWER["youtube"]["translations"]["hi"]["title"], "India"):
+            self.assertIn(part, brief)
+        self.assertNotIn(str(self.root), brief)
+
+    def test_the_answer_has_to_be_complete_and_agree_with_itself(self):
+        folder = self.written()
+        fix = dict(platform="youtube", check="hashtags", problem="Misspelt.", fix="EmuWar.")
+        for marks, findings in ((dict(youtube=dict(hashtags="fix")), []), ({}, [fix]), (dict(youtube=dict(hashtags="maybe")), []),
+                                (dict(youtube=dict(extra="pass")), []), (dict(youtube=dict(hashtags="fix")), [dict(fix, fix="")]),
+                                (dict(youtube=dict(hashtags="fix")), [dict(fix, check="words")])):
+            with self.subTest(marks=marks, findings=findings), self.assertRaises(ValueError):
+                self.judged(folder, findings, **marks)
+        self.assertEqual(self.judged(folder, [fix], youtube=dict(hashtags="fix")), [fix])
+
+    def test_nothing_goes_out_unread_without_a_pass_on_the_exact_words(self):
+        deliver.save(self.home/"standing.json", dict(given_at="2026-12-29", words="Just post them.", daily_limit=5))
+        def go(folder, platform="youtube"):
+            return post.approve(folder, [platform], dict(mode="now"), None, self.home, self.runs, permission=post.standing(self.home))
+        folder = self.written(youtube=dict(hashtags="fix"))
+        with self.assertRaisesRegex(ValueError, "wants a fix on YouTube. It says EmuWars. Use EmuWar."):
+            go(folder)
+        self.assertEqual(go(folder, "tiktok"), ["tiktok"])  # The other platform's post was fine.
+        self.assertEqual(post.approve(folder, ["youtube"], dict(mode="now"), lambda *a: True, self.home, self.runs), ["youtube"])  # The creator read it.
+        self.judged(folder)
+        self.assertEqual(go(folder), ["youtube"])
+        saved = deliver.read(folder/"post.json")
+        deliver.save(folder/"post.json", dict(saved, youtube=dict(saved["youtube"], hashtags=["Emus", "Australia", "History"])))
+        with self.assertRaisesRegex(ValueError, "haven't been checked"):
+            go(folder)
+        with self.assertRaisesRegex(ValueError, "changed after this check started"):
+            review.finish(folder, post.posts(folder)[0])
+
+    def test_a_fix_goes_back_to_the_writer_once(self):
+        asked = []
+        def ask(prompt, folder, images=()):
+            asked.append(prompt)
+            if folder.name != "review":
+                return json.dumps(ANSWER)
+            bad = len(asked) == 2
+            return json.dumps(dict(checks=dict(youtube=dict(hashtags="fix" if bad else "pass", words="pass", translations="pass"),
+                                               tiktok=dict(hashtags="pass", words="pass")),
+                                   findings=[dict(platform="youtube", check="hashtags", problem="Misspelt.", fix="Use EmuWar.")] if bad else []))
+        with patch.object(post.agent, "ask", ask), patch.object(cli.deliver, "HOME", self.home), redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(cli.main(["write", str(self.cuts)]), 0)
+        self.assertEqual(len(asked), 4)
+        self.assertNotIn("Fix these", asked[0])
+        self.assertIn("Use EmuWar.", asked[2])
+        self.assertIn("Post check: passed", out.getvalue())
+        newest = cli.newest(None, self.home)
+        self.assertIsNone(review.problem(newest, "youtube", post.posts(newest)[0]["youtube"]))
 
 
 class ApprovalTests(Case):
@@ -341,6 +439,27 @@ class YouTubeTests(Case):
         self.assertEqual(self.google.got, (self.cuts/"youtube.mp4").read_bytes())
         self.assertEqual(self.google.body["snippet"]["description"], "Australia's Emu War, told by the losing side.\n\n#EmuWar #Australia #History")
 
+    def test_viewers_elsewhere_get_the_words_in_their_own_language(self):
+        record = self.send("youtube")
+        self.assertEqual({self.google.body["snippet"][k] for k in ("defaultLanguage", "defaultAudioLanguage")}, {"en"})
+        self.assertEqual(set(self.google.body["localizations"]), set(post.LANGUAGES))
+        self.assertEqual(self.google.body["localizations"]["hi"], dict(title="वह सेना जो पक्षियों से हार गई",
+                         description="ऑस्ट्रेलिया का इमू युद्ध, हारने वालों की ज़ुबानी।\n\n#EmuWar #Australia #History"))
+        self.assertIsNone(record["note"])
+
+    def test_status_says_when_the_live_post_is_not_what_was_approved(self):
+        self.send("youtube")
+        video = self.google.videos["vid-1"]
+        self.assertIsNone(deliver.refresh(self.home)[0]["note"])
+        video["snippet"]["description"] = "Australia's Emu War, told by the losing side."
+        del video["localizations"]["hi"]
+        video["contentDetails"] = dict(regionRestriction=dict(blocked=["IN", "PK"]))
+        note = deliver.refresh(self.home)[0]["note"]
+        self.assertIn("Blocked in 2 countries, including India", note)
+        self.assertIn("doesn't show what was approved: caption or hashtags, hi translation", note)
+        video["contentDetails"] = dict(regionRestriction=dict(allowed=["GB"]))
+        self.assertIn("Only viewable in 1 countries, and India is not one of them", deliver.refresh(self.home)[0]["note"])
+
     def test_a_dropped_upload_carries_on_from_the_right_byte(self):
         self.google.trouble = [None, "half", None, "half"]
         self.assertEqual(self.send("youtube")["state"], "draft")
@@ -397,6 +516,12 @@ class TikTokTests(Case):
         self.assertEqual(tiktok.request(m["post"], dict(mode="now"), m["account"])["mode"], "shareNow")
         self.assertEqual(self.send("tiktok")["state"], "draft")
         self.assertEqual(self.buffer.files, [(self.cuts/"tiktok.mp4").read_bytes()])
+
+    def test_status_says_when_the_caption_or_hashtags_are_missing(self):
+        self.send("tiktok")
+        self.assertIsNone(deliver.refresh(self.home)[0]["note"])
+        self.buffer.posts[0]["text"] = ANSWER["tiktok"]["caption"]
+        self.assertIn("doesn't show the caption and hashtags", deliver.refresh(self.home)[0]["note"])
 
     def test_a_lost_reply_is_matched_by_its_file_and_never_sent_twice(self):
         self.buffer.trouble = "silent"

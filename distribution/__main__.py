@@ -8,7 +8,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-from . import accounts, deliver, post, tiktok, wire, youtube
+from . import accounts, deliver, post, review, tiktok, wire, youtube
 
 STATES = dict(draft="Private draft", queued="Scheduled", sending="Uploading", uncertain="Not sure it arrived", failed="Failed",
               manual_required="Needs you", published="Live", cancelled="Removed")
@@ -35,6 +35,7 @@ def shown(platform, m):
     else:
         lines.append(f"  Cover    {p['cover_ms']/1000:.1f} s")
     lines += ["  Text     " + p["text"].replace("\n", "\n           "), f"  AI label {'On' if p['ai_label'] else 'Off'}"]
+    lines += [f"  {post.LANGUAGES.get(code, code):<8} {t['title']}\n           {t['text'].splitlines()[0]}" for code, t in p.get("translations", {}).items()]
     return "\n".join(lines)
 
 
@@ -79,15 +80,40 @@ def write(args):
     if bool(args.path) == bool(args.finish):
         raise ValueError("Give a finished cut or its folder, or --finish with a run.")
     if args.handoff:
-        folder = post.prepare(args.path, args.home)
+        folder = post.prepare(args.path, args.home, again=args.revise)
         print(f"{folder}\nGive a fresh agent only prompt.md from that folder.\n"
               f"Save its reply there as answer.md, then run ./publisher write --finish {folder}")
         return
-    folder = post.finish(args.finish) if args.finish else post.write(args.path, args.home)
+    folder = post.finish(args.finish) if args.finish else post.write(args.path, args.home, args.revise)
     print(folder)
+    if not args.finish and marked(folder, review.run(folder, *post.posts(folder))) and not args.revise:  # One correction, then it is up to a person.
+        folder = post.write(args.path, args.home, folder)
+        print(f"\nWritten again: {folder}")
+        marked(folder, review.run(folder, *post.posts(folder)))
     for platform, m in post.draft(folder, None, None, args.home):
         print("\n" + shown(platform, m))
-    print(f"\nChange anything in {folder/'post.json'}. Then run ./publisher approve")
+    print(f"\nChange anything in {folder/'post.json'}." + (f" Then run ./publisher review {folder} --handoff" if args.finish else
+                                                          " A change needs ./publisher review again. Then run ./publisher approve"))
+
+
+def marked(folder, found):
+    """Say how the post check went. Returns the fixes it wants."""
+    for f in found:
+        print(f"  Fix      {deliver.NAMES[f['platform']]} {f['check']}: {f['problem']} {f['fix']}")
+    print("Post check: " + ("needs fixes" if found else "passed"))
+    return found
+
+
+def check(args):
+    folder = newest(args.finish or args.run, args.home)
+    folder = folder.parent if folder.name == "review" else folder
+    written, cuts = post.posts(folder)
+    if args.handoff:
+        where = review.prepare(folder, written, cuts)
+        print(f"{where}\nGive a fresh agent only prompt.md from that folder.\n"
+              f"Save its reply there as answer.md, then run ./publisher review --finish {folder}")
+        return False
+    return bool(marked(folder, review.finish(folder, written) if args.finish else review.run(folder, written, cuts)))
 
 
 def approve(args):
@@ -151,10 +177,16 @@ def main(argv=None):
     how = step.add_mutually_exclusive_group()
     how.add_argument("--handoff", action="store_true", help="Only write the brief, for a fresh agent to answer")
     how.add_argument("--finish", type=Path, metavar="RUN", help="Check a run whose answer.md is saved")
+    step.add_argument("--revise", type=Path, metavar="RUN", help="Write it again with the fixes the post check asked for in this run")
+    step = steps.add_parser("review", help="Have a fresh agent check the words, hashtags and translations")
+    step.add_argument("run", type=Path, nargs="?", help="Defaults to the newest run")
+    how = step.add_mutually_exclusive_group()
+    how.add_argument("--handoff", action="store_true", help="Only write the brief, for a fresh agent to answer")
+    how.add_argument("--finish", type=Path, metavar="RUN", help="Read a run whose review/answer.md is saved")
     step = steps.add_parser("approve", help="Approve the exact video and post, in a terminal or on the standing permission")
     step.add_argument("run", type=Path, nargs="?", help="Defaults to the newest run")
     step.add_argument("--platform", action="append", choices=deliver.ROUTES)
-    step.add_argument("--standing", action="store_true", help="Use the creator's standing permission. Needs a full QA pass")
+    step.add_argument("--standing", action="store_true", help="Use the creator's standing permission. Needs a full QA pass and a passing post check")
     when = step.add_mutually_exclusive_group()
     when.add_argument("--draft", action="store_true", help="Upload privately and publish by hand")
     when.add_argument("--at", metavar='"2027-01-15 18:00"', help="Go public at this local time")
@@ -174,7 +206,7 @@ def main(argv=None):
             if not found:
                 print("Nothing has been uploaded yet.")
             return 0
-        return int(bool(dict(connect=connect, write=write, approve=approve, send=send)[args.step](args)))
+        return int(bool(dict(connect=connect, write=write, review=check, approve=approve, send=send)[args.step](args)))
     except (ValueError, KeyError, TypeError, OSError, subprocess.TimeoutExpired) as exc:
         parser.error(str(exc))
 

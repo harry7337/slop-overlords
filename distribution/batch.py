@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 from scout.storage import digest
 from studio import qa
-from . import deliver, post, tiktok, youtube
+from . import deliver, post, review, tiktok, youtube
 
 HOURS = (0, 5, 10, 15)
 PLATFORMS = ("youtube", "tiktok")
@@ -101,7 +101,7 @@ def current(home, slot):
 def verify(folder, home, runs, state):
     if folder.resolve().parent != (home / "runs").resolve() or folder.is_symlink():
         raise ValueError("Use the exact publisher run folder.")
-    _, cuts = post.posts(folder)
+    written, cuts = post.posts(folder)
     if set(cuts) != set(PLATFORMS) or len({deliver.story(c["story"]) for c in cuts.values()}) != 1:
         raise ValueError("Supply both cuts of one story.")
     story = deliver.story(cuts["youtube"]["story"])
@@ -119,6 +119,8 @@ def verify(folder, home, runs, state):
             raise ValueError("The TikTok cut exceeds the Buffer file limit.")
         if post.reviewed(sha, runs)[0] != "pass":
             raise ValueError(f"{p} needs a full QA pass on the exact file.")
+        if review.problem(folder, p, written[p]):
+            raise ValueError(review.problem(folder, p, written[p]))
     return story
 
 

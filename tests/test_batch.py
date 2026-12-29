@@ -154,6 +154,16 @@ class BatchTests(Case):
     def results(self, slot):
         return [job["results"]["youtube"] for job in deliver.read(self.home/"batches"/slot/"batch.json")["jobs"]]
 
+    def test_a_post_that_was_not_checked_is_turned_away_before_the_story_is_used_up(self):
+        slot = batch.start(self.home)
+        folder = self.pair()
+        self.judged(folder, tiktok=dict(hashtags="fix"))
+        with self.assertRaisesRegex(ValueError, "wants a fix on TikTok"):
+            batch.publish(slot, folder, self.home, self.runs, live=True)
+        self.assertEqual(deliver.read(self.home/"batches"/slot/"batch.json")["jobs"], [])
+        self.judged(folder)
+        self.assertEqual(batch.publish(slot, folder, self.home, self.runs, live=True)["results"]["tiktok"], "queued")
+
     def test_a_full_youtube_still_posts_to_tiktok_and_a_later_batch_sends_the_rest(self):
         first = self.held("Story one", "Story two")
         self.assertEqual((self.google.starts, len(self.buffer.posts)), (0, 2))

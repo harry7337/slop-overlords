@@ -7,7 +7,7 @@ from urllib.parse import quote
 from . import accounts, wire
 
 API = "https://www.googleapis.com/youtube/v3/"
-UPLOAD = "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status"
+UPLOAD = "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part="
 TRIES = 6
 FULL = "YouTube won't take any more videos from this channel for now."
 
@@ -36,13 +36,16 @@ def account(token=None):
 
 
 def request(post, release):
-    """Exactly what YouTube receives with the file."""
+    """Exactly what YouTube receives with the file. YouTube only accepts translations once it knows the original is English."""
     status = dict(privacyStatus="public" if release["mode"] == "now" else "private", selfDeclaredMadeForKids=False,
                   containsSyntheticMedia=post["ai_label"])
     if release["mode"] == "at":
         status["publishAt"] = release["at"]
-    return dict(snippet=dict(title=post["title"], description=post["text"], categoryId=post["category"], tags=post["hashtags"]),
-                status=status)
+    out = dict(snippet=dict(title=post["title"], description=post["text"], categoryId=post["category"], tags=post["hashtags"],
+                            defaultLanguage="en", defaultAudioLanguage="en"), status=status)
+    if post.get("translations"):
+        out["localizations"] = {code: dict(title=t["title"], description=t["text"]) for code, t in post["translations"].items()}
+    return out
 
 
 def ready(manifest):
@@ -72,9 +75,10 @@ def _progress(session, size, token):
 def send(manifest, video, token, record, save):
     size = video.stat().st_size
     if not record.get("session"):
-        body = json.dumps(request(manifest["post"], manifest["release"]), ensure_ascii=False).encode()
+        want = request(manifest["post"], manifest["release"])
+        body = json.dumps(want, ensure_ascii=False).encode()
         try:
-            status, headers, reply = wire.call("POST", UPLOAD, {
+            status, headers, reply = wire.call("POST", UPLOAD + ",".join(want), {
                 "Authorization": f"Bearer {token}", "Content-Type": "application/json; charset=UTF-8",
                 "X-Upload-Content-Length": str(size), "X-Upload-Content-Type": "video/mp4"}, body)
         except wire.Lost as exc:
@@ -121,13 +125,23 @@ def _made(video, manifest):
         raise wire.Lost("YouTube accepted the file without naming the video. Look in YouTube Studio.")
     got = video.get("status", {}).get("privacyStatus")
     want = request(manifest["post"], manifest["release"])["status"]["privacyStatus"]
-    out = _state(dict(video, status=dict(video.get("status", {}), privacyStatus=got or want)))
+    out = _state(dict(video, status=dict(video.get("status", {}), privacyStatus=got or want)), manifest)
     if got and got != want:
         out["note"] = f"You approved {want}, but YouTube made it {got}. Check it in YouTube Studio."
     return out
 
 
-def _state(video):
+def _differs(video, manifest):
+    """What YouTube shows that isn't what was approved, including translations it dropped."""
+    want, got = request(manifest["post"], manifest["release"]), video.get("snippet", {})
+    out = [name for name, key in (("title", "title"), ("caption or hashtags", "description")) if key in got and got[key] != want["snippet"][key]]
+    shown = video.get("localizations", {})
+    out += [f"{code} translation" for code, words in want.get("localizations", {}).items()
+            if {k: shown.get(code, {}).get(k) for k in words} != words]
+    return out
+
+
+def _state(video, manifest):
     status, out = video.get("status", {}), dict(provider_post_id=video["id"], platform_post_id=video["id"],
                                                 permalink=f"https://www.youtube.com/shorts/{video['id']}")
     if status.get("uploadStatus") in ("failed", "rejected"):
@@ -137,9 +151,18 @@ def _state(video):
         out.update(state="published", published_at=video.get("snippet", {}).get("publishedAt"))
     else:
         out["state"] = "queued" if status.get("publishAt") else "draft"
-    blocked = video.get("contentDetails", {}).get("regionRestriction", {}).get("blocked")
-    if blocked:
-        out["note"] = f"Blocked in {len(blocked)} countries, probably by a copyright claim. Open YouTube Studio."
+    notes, region = [], video.get("contentDetails", {}).get("regionRestriction", {})
+    if region.get("blocked"):
+        notes.append(f"Blocked in {len(region['blocked'])} countries{', including India' if 'IN' in region['blocked'] else ''}, "
+                     "probably by a copyright claim. Open YouTube Studio.")
+    if "allowed" in region:
+        notes.append(f"Only viewable in {len(region['allowed'])} countries{'' if 'IN' in region['allowed'] else ', and India is not one of them'}. "
+                     "Open YouTube Studio.")
+    differs = _differs(video, manifest)
+    if differs:
+        notes.append(f"YouTube doesn't show what was approved: {', '.join(differs)}.")
+    if notes:
+        out["note"] = " ".join(notes)
     return out
 
 
@@ -153,5 +176,5 @@ def look(record, manifest, video=None):
         if not made:
             return dict(state="uncertain", note=f"{at*100//record['size_bytes']}% uploaded and no video yet. Send it again to carry on.")
         return _made(made, manifest)
-    found = _get("videos?part=snippet,status,contentDetails&id=" + quote(record["provider_post_id"], safe=""), token)
-    return _state(found[0]) if found else dict(state="cancelled", note="The video is no longer on YouTube.")
+    found = _get("videos?part=snippet,status,contentDetails,localizations&id=" + quote(record["provider_post_id"], safe=""), token)
+    return _state(found[0], manifest) if found else dict(state="cancelled", note="The video is no longer on YouTube.")

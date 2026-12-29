@@ -109,13 +109,13 @@ def send(manifest, video, key, record, save):
                      "... on PostActionSuccess { post { " + POST + " } } ... on MutationError { message } } }",
                 input=request(manifest["post"], manifest["release"], manifest["account"], asset)).get("createPost") or {}
     if made.get("post"):
-        return _state(made["post"])
+        return _state(made["post"], manifest)
     if made.get("message") and made["__typename"] not in ("UnexpectedError", "RestProxyError"):
         raise wire.Refused(f"Buffer refused the post. {made['message']}"[:400])
     raise wire.Lost("Buffer's answer didn't say whether the post was made.")
 
 
-def _state(post):
+def _state(post, manifest):
     number = re.search(r"/video/(\d+)", post.get("externalLink") or "")
     out = dict(provider_post_id=post["id"], platform_post_id=number[1] if number else None, permalink=post.get("externalLink"),
                state={"draft": "draft", "scheduled": "queued", "needs_approval": "queued", "sending": "sending",
@@ -124,6 +124,8 @@ def _state(post):
         out["published_at"] = post.get("sentAt")
     if out["state"] == "failed":
         out["note"] = f"TikTok didn't take the post. {(post.get('error') or {}).get('message', 'Buffer gave no reason.')}"[:400]
+    elif post.get("text") != manifest["post"]["text"]:
+        out["note"] = "Buffer doesn't show the caption and hashtags that were approved. Check the post on TikTok."
     return out
 
 
@@ -133,7 +135,7 @@ def look(record, manifest, video=None):
     if record.get("provider_post_id"):
         try:
             return _state(_ask(key, "query($input: PostInput!) { post(input: $input) { " + POST + " } }",
-                               input=dict(id=record["provider_post_id"]))["post"])
+                               input=dict(id=record["provider_post_id"]))["post"], manifest)
         except Missing:
             return dict(state="cancelled", note="The post is no longer in Buffer.")
     if not record.get("asset_id"):
@@ -145,4 +147,4 @@ def look(record, manifest, video=None):
     found = [e["node"] for e in rows["posts"]["edges"] if any(a.get("id") == record["asset_id"] for a in e["node"]["assets"])]
     if len(found) != 1:
         raise wire.Lost(MISSING if not found else "Buffer has more than one post with this file. Sort it out in Buffer.")
-    return _state(found[0])
+    return _state(found[0], manifest)

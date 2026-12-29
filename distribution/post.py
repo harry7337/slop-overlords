@@ -9,17 +9,19 @@ from uuid import uuid4
 
 from scout.storage import digest
 from studio import agent, qa
-from . import deliver
+from . import deliver, review
 
 INSTRUCTIONS = Path(__file__).with_name("publisher.md")
 CATEGORIES = {"1": "Film & Animation", "23": "Comedy", "24": "Entertainment", "27": "Education"}
 # TikTok requires a label on realistic AI audio, and Heart is a realistic AI voice. YouTube asks about realistic scenes and
 # people, which these cuts don't invent. The creator can change either in post.json before approving.
 AI_LABEL = dict(youtube=False, tiktok=True)
-CONTRACT = """Return only one JSON object, without markdown fences. Give one key for each cut in the brief.
-"youtube": {"title", "caption", "hashtags", "category"}. category is "1" Film & Animation, "23" Comedy,
-"24" Entertainment or "27" Education.
-"tiktok": {"caption", "hashtags", "cover_ms"}. cover_ms is a whole number inside the cut.
+# YouTube shows each viewer the title and caption in their own language, and searches them too. TikTok and Buffer have no such field.
+LANGUAGES = dict(hi="Hindi", es="Spanish", pt="Portuguese", id="Indonesian")
+CONTRACT = f"""Return only one JSON object, without markdown fences. Give one key for each cut in the brief.
+"youtube": {{"title", "caption", "hashtags", "category", "translations"}}. category is "1" Film & Animation, "23" Comedy,
+"24" Entertainment or "27" Education. translations has one key each for {", ".join(f'"{k}" {v}' for k, v in LANGUAGES.items())}, and each holds {{"title", "caption"}}.
+"tiktok": {{"caption", "hashtags", "cover_ms"}}. cover_ms is a whole number inside the cut.
 hashtags is a list of words without the # sign or spaces. Leave hashtags out of the caption. No other keys."""
 KEYS = dict(youtube={"title", "caption", "hashtags", "category"}, tiktok={"caption", "hashtags", "cover_ms"})
 CONFIRMS = ("You've watched this whole cut, and its script, footage and music are fine to post publicly.",
@@ -27,8 +29,9 @@ CONFIRMS = ("You've watched this whole cut, and its script, footage and music ar
 JUDGED = ("picture", "story")  # A reviewer's opinion, which the creator can overrule. A fault this Mac measured can't be.
 
 
-def prepare(path, home=deliver.HOME, instructions=INSTRUCTIONS):
-    """Write the brief. The agent gets lines, shot notes and times. The video stays here."""
+def prepare(path, home=deliver.HOME, instructions=INSTRUCTIONS, again=None):
+    """Write the brief. The agent gets lines, shot notes and times. The video stays here.
+    With again, it also gets its last post and what the post check wants fixed."""
     cuts, task = {}, {}
     for video in qa.find(path):
         platform = next((p for p in KEYS if p in video.stem), None)
@@ -46,6 +49,10 @@ def prepare(path, home=deliver.HOME, instructions=INSTRUCTIONS):
     folder.mkdir(mode=0o700, parents=True)
     prompt = (instructions.read_text(encoding="utf-8").strip() + "\n\n## Output\n" + CONTRACT + "\n\n## Cuts\n"
               + json.dumps(task, ensure_ascii=False))
+    if again:
+        last = {p: {k: v for k, v in made.items() if k != "ai_label"} for p, made in posts(again)[0].items()}
+        prompt += ("\n\n## Your last post\n" + json.dumps(last, ensure_ascii=False) + "\n\n## Fix these\n"
+                   + json.dumps(review.findings(again), ensure_ascii=False) + "\nChange only what these need and return the whole post again.")
     (folder / "prompt.md").write_text(prompt, encoding="utf-8")
     deliver.save(folder / "run.json", dict(cuts=cuts, prompt_sha256=hashlib.sha256(prompt.encode()).hexdigest()))
     return folder
@@ -55,31 +62,45 @@ def units(text):
     return len(text.encode("utf-16-le")) // 2
 
 
+def worded(name, texts, said, tags=(), translated=False):
+    """Nothing empty, nothing that belongs somewhere else, and no number the video never says."""
+    if not all(isinstance(t, str) and t.strip() == t and t for t in texts):
+        raise ValueError(f"The {name} post has an empty part.")
+    text = " ".join(texts)
+    if re.search(r"https?:|www\.|@\w|#|[<>]", text):
+        raise ValueError(f"Leave links, @ names, hashtags and angle brackets out of the {name} text.")
+    for number in re.findall(r"\d[\d,.]*\d|\d", " ".join([text, *tags])):
+        if not number.isascii():
+            raise ValueError(f"Write {number} with the digits 0 to 9 in the {name} post.")
+        plain = re.sub(r"(?<=\d)\.(?=\d{3}(?!\d))", ",", number) if translated else number  # 20.000 is 20,000 in Spanish.
+        if not set(qa.words(plain)) <= said:
+            raise ValueError(f"The {name} post says {number}, but the video never does.")
+
+
 def checked(posts, cuts):
     """Hold the platform limits and catch anything the video doesn't back up."""
     if not isinstance(posts, dict) or posts.keys() != cuts.keys():
         raise ValueError(f"Write one post for each cut: {', '.join(cuts)}.")
     for platform, post in posts.items():
         name = deliver.NAMES[platform]
-        if not isinstance(post, dict) or post.keys() - {"ai_label"} != KEYS[platform]:
+        if not isinstance(post, dict) or post.keys() - {"ai_label", *(["translations"] if platform == "youtube" else [])} != KEYS[platform]:
             raise ValueError(f"The {name} post needs exactly {', '.join(sorted(KEYS[platform]))}.")
         texts, tags = [post["caption"], *([post["title"]] if platform == "youtube" else [])], post["hashtags"]
-        if not all(isinstance(t, str) and t.strip() == t and t for t in texts):
-            raise ValueError(f"The {name} post has an empty part.")
         if not isinstance(tags, list) or not 3 <= len(tags) <= 5 or len({str(t).lower() for t in tags}) != len(tags) \
                 or not all(isinstance(t, str) and re.fullmatch(r"(?!\d+$)\w{2,30}", t) for t in tags):
             raise ValueError(f"Give {name} three to five different hashtags, each one word without the # sign.")
-        text = " ".join(texts)
-        if re.search(r"https?:|www\.|@\w|#|[<>]", text):
-            raise ValueError(f"Leave links, @ names, hashtags and angle brackets out of the {name} text.")
         said = set(qa.words(" ".join([cuts[platform]["story"], *cuts[platform]["lines"]])))
-        for number in re.findall(r"\d[\d,.]*\d|\d", " ".join([text, *tags])):
-            if not set(qa.words(number)) <= said:
-                raise ValueError(f"The {name} post says {number}, but the video never does.")
+        worded(name, texts, said, tags)
         if units(post["caption"]) > 400:
             raise ValueError(f"Keep the {name} caption under 400 characters.")
         if platform == "youtube" and (units(post["title"]) > 100 or "\n" in post["title"] or post["category"] not in CATEGORIES):
             raise ValueError("YouTube needs a one-line title of up to 100 characters and a listed category.")
+        for code, words in post.get("translations", {}).items() if platform == "youtube" else ():
+            if code not in LANGUAGES or not isinstance(words, dict) or words.keys() != {"title", "caption"}:
+                raise ValueError(f"Each translation needs a title and a caption, in one of {', '.join(LANGUAGES.values())}.")
+            worded(LANGUAGES[code], words.values(), said, translated=True)
+            if units(words["title"]) > 100 or "\n" in words["title"] or units(words["caption"]) > 400:
+                raise ValueError(f"Keep the {LANGUAGES[code]} title to one line of up to 100 characters and its caption under 400.")
         if platform == "tiktok" and (type(post["cover_ms"]) is not int or not 0 <= post["cover_ms"] < cuts[platform]["duration_ms"]):
             raise ValueError("Choose a TikTok cover inside the cut.")
         if type(post.setdefault("ai_label", AI_LABEL[platform])) is not bool:
@@ -91,12 +112,15 @@ def finish(folder):
     run = deliver.read(folder / "run.json")
     if not (folder / "answer.md").is_file():
         raise ValueError(f"Save the agent's reply as {folder/'answer.md'} first.")
-    deliver.save(folder / "post.json", checked(json.loads(agent.plain((folder / "answer.md").read_text(encoding="utf-8"))), run["cuts"]))
+    made = checked(json.loads(agent.plain((folder / "answer.md").read_text(encoding="utf-8"))), run["cuts"])
+    if "youtube" in made and made["youtube"].get("translations", {}).keys() != LANGUAGES.keys():  # Older posts have none.
+        raise ValueError(f"Translate the YouTube title and caption into {', '.join(LANGUAGES.values())}.")
+    deliver.save(folder / "post.json", made)
     return folder
 
 
-def write(path, home=deliver.HOME):
-    folder = prepare(path, home)
+def write(path, home=deliver.HOME, again=None):
+    folder = prepare(path, home, again=again)
     (folder / "answer.md").write_text(agent.ask((folder / "prompt.md").read_text(encoding="utf-8"), folder) + "\n", encoding="utf-8")
     return finish(folder)
 
@@ -117,7 +141,10 @@ def accounts(home=deliver.HOME):
 def manifest(platform, post, cut, release, account):
     """Everything the approval covers, in one record. The upload is built from this and nothing else."""
     body = {k: post[k] for k in ("title", "category", "cover_ms", "ai_label") if k in post}
-    body.update(text=post["caption"] + "\n\n" + " ".join(f"#{t}" for t in post["hashtags"]), hashtags=post["hashtags"])
+    tags = "\n\n" + " ".join(f"#{t}" for t in post["hashtags"])
+    body.update(text=post["caption"] + tags, hashtags=post["hashtags"])
+    if post.get("translations"):  # Hashtags stay the same in every language, so each one leads to the same place.
+        body["translations"] = {code: dict(title=t["title"], text=t["caption"] + tags) for code, t in post["translations"].items()}
     return dict({k: cut[k] for k in ("story", "episode_id", "revision", "render_id", "render_sha256", "private_ref", "duration_ms")},
                 schema_version=2, destination=platform, account=account, post=body, release=release)
 
@@ -185,8 +212,8 @@ def used_today(platform, home=deliver.HOME):
 
 def approve(folder, platforms, release, ask, home=deliver.HOME, runs=qa.RUNS, permission=None):
     """Record the creator's yes for one exact file, post, account and time.
-    With the standing permission nobody is asked, so only a full QA pass will do, and the record says so."""
-    out = []
+    With the standing permission nobody is asked, so only a full QA pass and a passing post check will do, and the record says so."""
+    out, written = [], posts(folder)[0]
     for platform, record in list(draft(folder, platforms, release, home)):
         name = deliver.NAMES[platform]
         if not record["account"]:
@@ -196,6 +223,9 @@ def approve(folder, platforms, release, ask, home=deliver.HOME, runs=qa.RUNS, pe
             if verdict != "pass":
                 raise ValueError(f"The {name} cut needs a full QA pass to go out on the standing permission. Its last result is {verdict or 'missing'}. "
                                  "The creator can still approve it in a terminal.")
+            unready = review.problem(folder, platform, written[platform])
+            if unready:
+                raise ValueError(unready)
             done = used_today(platform, home)
             if deliver.story(record["story"]) not in done and len(done) >= permission["daily_limit"]:
                 raise ValueError(f"{name} already has {len(done)} posts on today's standing permission, which is the limit.")
