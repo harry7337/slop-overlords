@@ -519,6 +519,14 @@ def cutter(p, m, t, **_):
     p(m, oval(1, -152, 17), "7F8894")
 
 
+def axe(p, m, t, still=False, **_):
+    """A fire axe turning end over end, as if somebody has thrown it."""
+    a = within(m, 0, -100, 35 if still else -(t*400 % 360))
+    p(a, box(-9, -96, 18, 192, 8), "B9793F", INK, 5)
+    p(a, "m 12 -88 l -50 -104 b -76 -78 -76 -48 -50 -24 l 12 -40 40 -64", RED, INK, 5)
+    p(a, "m -50 -104 b -76 -78 -76 -48 -50 -24 l -38 -28 b -58 -52 -58 -76 -38 -101", "D9DEE4", INK, 4)
+
+
 def gramophone(p, m, t, still=False, **_):
     """Plays a record. Notes drift up from the horn."""
     p(m, box(-74, -66, 148, 66, 8), WOOD)
@@ -771,7 +779,7 @@ PROPS = dict(ship=ship, cannon=cannon, tent=tent, flag=flag, crop=crop, grave=gr
              camera=camera, wheat=wheat, medal=medal, bottle=bottle, fish=fish, kettle=kettle,
              shield=shield, smoke=smoke, lights=lights, wrapped_lights=wrapped_lights, train=train,
              patrol_ship=patrol_ship, carton=carton, pants=pants, peach=peach,
-             trawler=trawler, net=net, cutter=cutter, gramophone=gramophone, submarine=submarine)
+             trawler=trawler, net=net, cutter=cutter, axe=axe, gramophone=gramophone, submarine=submarine)
 LOOKS = {*COSTUMES, *FLAGS}
 
 

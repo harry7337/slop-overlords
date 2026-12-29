@@ -18,9 +18,9 @@ SIZES = dict(tiny=.6, small=.85, normal=1.3, big=1.7, huge=2.1)
 # Height of each drawing at size 1, in pixels, so speech starts above the head.
 TALL = dict(figure=375, emu=375, pig=165, ship=300, cannon=100, tent=262, flag=205, crop=85, grave=230, glass=95,
             truck=215, gun=150, camera=275, wheat=140, medal=175, bottle=215, fish=115, kettle=190, shield=262, smoke=170,
-            lights=332, wrapped_lights=346, train=202, patrol_ship=246, carton=226, pants=184, peach=110, trawler=250, net=86, cutter=200, gramophone=290, submarine=200)
+            lights=332, wrapped_lights=346, train=202, patrol_ship=246, carton=226, pants=184, peach=110, trawler=250, net=86, cutter=200, axe=200, gramophone=290, submarine=200)
 WIDE = dict(figure=150, emu=230, truck=420, ship=390, gun=270, tent=250, grave=230, pig=250, fish=235, kettle=200, shield=165, smoke=90,
-            lights=90, wrapped_lights=116, train=840, patrol_ship=400, carton=112, pants=200, peach=110, trawler=560, net=170, cutter=180, gramophone=200, submarine=430)
+            lights=90, wrapped_lights=116, train=840, patrol_ship=400, carton=112, pants=200, peach=110, trawler=560, net=170, cutter=180, axe=200, gramophone=200, submarine=430)
 LEFT = {"pig", "emu", "fish"}  # Drawn facing left. Everything else faces right.
 ZOOM = dict(wide=470, region=900, close=1500)
 CAST = {"who", "slot", "up", "size", "back", "mood", "pose", "facing", "at", "until", "enter", "goes", "talks", "says", "then",
