@@ -1,6 +1,6 @@
 # Phase 3 · Publish to YouTube and TikTok
 
-**Status on 29 December 2026.** Working offline against pretend services. No account is connected and nothing has been uploaded. Read the [build guide](../BUILD.md) and [shared contracts](../CONTRACTS.md) first.
+**Status on 29 December 2026.** YouTube is connected. TikTok isn't yet, and nothing has been uploaded. Everything after sign-in has only run against pretend services. Read the [build guide](../BUILD.md) and [shared contracts](../CONTRACTS.md) first.
 
 The publisher has two halves. **An agent writes the post**: title, caption, hashtags and TikTok cover. **Plain code uploads it**, with no model and no browser, so one approved post always makes the same request. The agent never sees a key, and the uploader never chooses a word. Between them, the creator approves the exact video and post.
 
@@ -37,9 +37,9 @@ The creator does these steps. Keys go in the macOS Keychain. `.studio/publisher/
 **YouTube**
 
 1. In the [Google Cloud console](https://console.cloud.google.com/), make a project and enable **YouTube Data API v3**.
-2. Set up the consent screen as **External**, then choose **Publish app**. Left in Testing, Google [signs Scout out every seven days](https://support.google.com/cloud/answer/15549945?hl=en).
+2. Set up the consent screen as **External**, then choose **Publish app** on the [Audience page](https://console.cloud.google.com/auth/audience). Left in Testing, Google blocks any account that isn't a listed test user with `Error 403: access_denied`, and [signs test users out every seven days](https://support.google.com/cloud/answer/15549945?hl=en).
 3. Create an OAuth client of type **Desktop app** and download its JSON file.
-4. Run `./publisher connect youtube path/to/client.json`, then delete the file. Git ignores names containing `oauth` or starting with `client_secret`. Google will warn that the app is unverified, because it is your own. Tick both YouTube permissions.
+4. Run `./publisher connect youtube path/to/client.json`, then delete the file. Git ignores names containing `oauth` or starting with `client_secret`. Google will warn that the app is unverified, because it is your own. Choose **Advanced**, then **Go to** the app, and tick both YouTube permissions.
 
 **TikTok**
 
@@ -95,7 +95,7 @@ Runs, approvals and [delivery records](../CONTRACTS.md#studio-to-distribution) a
 
 ## Not done yet
 
-1. **A first real upload.** Connect both accounts, then send one cut with `--draft` and check it on each platform. Only then try `--at`.
+1. **A first real upload.** Connect TikTok, then send one cut with `--draft` and check it on each platform. Only then try `--at`.
 2. **A cut that has passed QA.** None has a full pass yet, so nothing can be approved.
 3. **A deleted TikTok video.** Buffer still calls it sent after it is deleted on TikTok, so its record stays `published` and holds back a new version.
 4. **A release panel in the studio**, so approving doesn't need a terminal.
