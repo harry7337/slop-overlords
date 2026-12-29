@@ -1,6 +1,6 @@
 # Phase 3 · Publish to YouTube and TikTok
 
-**Status on 29 December 2026.** YouTube is connected. TikTok isn't yet, and nothing has been uploaded. Everything after sign-in has only run against pretend services. Read the [build guide](../BUILD.md) and [shared contracts](../CONTRACTS.md) first.
+**Status on 29 December 2026.** YouTube and TikTok are connected. Nothing has been uploaded. Everything after sign-in has only run against pretend services. Read the [build guide](../BUILD.md) and [shared contracts](../CONTRACTS.md) first.
 
 The publisher has two halves. **An agent writes the post**: title, caption, hashtags and TikTok cover. **Plain code uploads it**, with no model and no browser, so one approved post always makes the same request. The agent never sees a key, and the uploader never chooses a word. Between them, the creator approves the exact video and post.
 
@@ -58,7 +58,7 @@ Checked on 29 December 2026.
 | **Buffer for TikTok** · chosen | Its API is on the [free plan](https://buffer.com/pricing), with three channels and ten waiting posts per channel. It [accepts files directly](https://developers.buffer.com/guides/hosting-media.html) up to 100 MB in one request. It keeps sent media for two years. |
 | **Buffer for YouTube too** · possible | It would save the Google setup. The file would only reach YouTube at posting time, so there is no private window to catch a claim, and Phase 4 needs YouTube's API anyway. |
 
-Buffer's pages disagree about personal TikTok accounts. Its [current page](https://buffer.com/tiktok) says both personal and business accounts work. An older post asks for a business account. Connecting will settle it.
+Buffer's pages disagree about personal TikTok accounts. Its [current page](https://buffer.com/tiktok) says both personal and business accounts work. An older post asks for a business account. The creator's account connected on 29 December 2026. The first post will show whether Buffer can publish to it.
 
 ## What stops a mistake
 
@@ -95,7 +95,7 @@ Runs, approvals and [delivery records](../CONTRACTS.md#studio-to-distribution) a
 
 ## Not done yet
 
-1. **A first real upload.** Connect TikTok, then send one cut with `--draft` and check it on each platform. Only then try `--at`.
+1. **A first real upload.** Send one cut with `--draft` and check it on each platform. Only then try `--at`.
 2. **A cut that has passed QA.** None has a full pass yet, so nothing can be approved.
 3. **A deleted TikTok video.** Buffer still calls it sent after it is deleted on TikTok, so its record stays `published` and holds back a new version.
 4. **A release panel in the studio**, so approving doesn't need a terminal.
