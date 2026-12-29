@@ -162,6 +162,35 @@ class CrafterTests(unittest.TestCase):
             crafter.finish(folder, self.root, True)
         self.cli.assert_not_called()
 
+    def test_qa_findings_start_a_new_run_and_leave_the_first_alone(self):
+        self.answer = json.dumps(self.plan)
+        def build(script, media, output, limits):
+            output.mkdir()
+            (output / "youtube.mp4").write_bytes(b"cut")
+            return {}
+        with patch.object(series, "build", side_effect=build):
+            first = self.trial(shots=self.shots, media=self.root, render=True)
+        review = self.root / "review"
+        review.mkdir()
+        fault = dict(check="picture", severity="fix", start_ms=1200, end_ms=1900, scene_id="s1", problem="The door is cropped out.", fix="Show the full frame.")
+        report = dict(platform="youtube", render_sha256=crafter.digest(first / "cuts" / "youtube.mp4"), findings=[fault])
+        crafter.save(review / "run.json", dict(scenes=[dict(scene_id="s1", line="All quiet.", shot="An empty room.")]))
+        crafter.save(review / "report.json", report)
+        before = {p.name: p.read_bytes() for p in first.iterdir() if p.is_file()}
+        second = crafter.revise(first, [review], self.runs)
+        prompt = (second / "prompt.md").read_text()
+        for text in ("The door is cropped out.", '"scene": "All quiet."', '"title": "The door"', "First direction."):
+            self.assertIn(text, prompt)
+        self.assertNotIn("42.125", prompt)
+        meta = crafter.read_json(second / "run.json")
+        self.assertEqual((meta["status"], meta["revises"]), ("waiting", first.name))
+        self.assertEqual(crafter.read_json(second / "material.json"), self.catalog)
+        self.assertEqual({p.name: p.read_bytes() for p in first.iterdir() if p.is_file()}, before)
+        for change in (dict(render_sha256="0"*64), dict(findings=[dict(fault, severity="note")])):
+            crafter.save(review / "report.json", dict(report, **change))
+            with self.assertRaises(ValueError):
+                crafter.revise(first, [review], self.runs)
+
     def test_cli_failure_cannot_reuse_an_earlier_answer(self):
         first = self.trial()
         self.cli.side_effect = None

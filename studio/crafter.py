@@ -8,6 +8,7 @@ import subprocess
 from datetime import datetime, timezone
 from uuid import uuid4
 
+from scout.storage import digest
 from . import agent, draft, series, story, vertical
 from .picker import ADULT
 
@@ -93,24 +94,27 @@ def save(path, data):
 
 
 def prepare(args, root=RUNS):
-    """Write one self-contained brief. Episode paths and clock times stay out of it."""
-    instructions = args.instructions.read_text(encoding="utf-8").strip()
-    if not instructions or not (args.topic or "").strip() or ADULT.search(args.topic):
-        raise ValueError("Provide instructions and a non-adult topic.")
     mode = "tv" if args.shots else "animation" if args.sources else "pitch"
-    task, material = dict(topic=args.topic), None
-    if args.shots:
-        material = read_json(args.shots)
+    material = read_json(args.shots or args.sources) if mode != "pitch" else None
+    return brief(mode, args.topic, args.instructions.read_text(encoding="utf-8"), material, root)
+
+
+def brief(mode, topic, instructions, material, root, history="", **origin):
+    """Write one self-contained brief. Episode paths and clock times stay out of it."""
+    instructions = instructions.strip()
+    if not instructions or not (topic or "").strip() or ADULT.search(topic):
+        raise ValueError("Provide instructions and a non-adult topic.")
+    task = dict(topic=topic)
+    if mode == "tv":
         choices = shot_choices(material)
         task.update(work=material["work"], shots=[{k: s[k] for k in
                     ("id", "description", "available_ms", "original_ms", "pan") if k in s}
                     for s in choices.values()])
-    if args.sources:
-        material = read_json(args.sources)
+    if mode == "animation":
         guide = draft.brief(material)
         task["story_format_and_evidence"] = guide[guide.index("## The facts"):]
     contract = dict(tv=TV, animation=ANIMATION, pitch=PITCH)[mode]
-    prompt = instructions + "\n\n## Output\n" + contract + "\n\n## Assignment\n" + json.dumps(task, ensure_ascii=False)
+    prompt = instructions + "\n\n## Output\n" + contract + "\n\n## Assignment\n" + json.dumps(task, ensure_ascii=False) + history
     folder = root / (datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ-") + uuid4().hex[:8])
     folder.mkdir(mode=0o700, parents=True)
     (folder/"instructions.md").write_text(instructions, encoding="utf-8")
@@ -119,8 +123,32 @@ def prepare(args, root=RUNS):
     if material:
         save(folder/"material.json", material)
     save(folder/"run.json", dict(mode=mode, prompt_sha256=hashlib.sha256(prompt.encode()).hexdigest(),
-                                 status="waiting"))
+                                 status="waiting", **origin))
     return folder
+
+
+def revise(folder, reviews, root=RUNS):
+    """Start a new run from an earlier cut and what the QA reviewer found in it. The earlier run stays as it was."""
+    meta, notes = read_json(folder/"run.json"), []
+    if meta["status"] != "rendered":
+        raise ValueError("Only a run with finished cuts can be revised.")
+    for review in reviews:
+        report, scenes = read_json(review/"report.json"), read_json(review/"run.json")["scenes"]
+        cut = folder/"cuts"/f"{report['platform']}.mp4"
+        if not cut.is_file() or digest(cut) != report["render_sha256"]:
+            raise ValueError(f"{review.name} reviewed a different file.")
+        for f in report["findings"]:
+            scene = next((s for s in scenes if s["scene_id"] == f["scene_id"]), {})
+            notes.append(dict(cut=report["platform"], severity=f["severity"], check=f["check"], at_seconds=round(f["start_ms"]/1000, 1),
+                              scene=scene.get("line") or scene.get("shot", ""), problem=f["problem"], fix=f["fix"]))
+    if not any(n["severity"] == "fix" for n in notes):
+        raise ValueError("The reviewer asked for no fixes.")
+    history = ("\n\n## Your previous answer\n" + agent.plain((folder/"answer.md").read_text(encoding="utf-8")).strip()
+               + "\n\n## What the reviewer found\nSolve every item marked fix, in your own way. Weigh the notes yourself. "
+               "Leave alone what already works. Return the whole answer again, not just the changes.\n"
+               + json.dumps(notes, ensure_ascii=False))
+    return brief(meta["mode"], read_json(folder/"input.json")["topic"], (folder/"instructions.md").read_text(encoding="utf-8"),
+                 read_json(folder/"material.json"), root, history, revises=folder.name)
 
 
 def check(mode, media, render):
@@ -179,6 +207,11 @@ def run(args, root=RUNS):
     return finish(folder, args.media, args.render)
 
 
+def handed(folder):
+    print(f"Give a fresh agent only {folder/'prompt.md'}\n"
+          f"Save its reply as {folder/'answer.md'}\nThen run ./crafter --finish {folder}")
+
+
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser(prog="crafter", description=__doc__)
@@ -191,9 +224,18 @@ def main():
     parser.add_argument("--render", action="store_true", help="Build both private previews after validation")
     step = parser.add_mutually_exclusive_group()
     step.add_argument("--handoff", action="store_true", help="Only write the brief, for a fresh agent to answer")
+    step.add_argument("--revise", type=Path, metavar="RUN", help="Write a brief that answers the QA reviews of a finished run")
     step.add_argument("--finish", type=Path, metavar="RUN", help="Check and cut a run whose answer.md is saved")
+    parser.add_argument("--review", type=Path, action="append", default=[], metavar="QA_RUN", help="A QA run to answer. Repeat for both cuts")
     args = parser.parse_args()
     try:
+        if bool(args.revise) != bool(args.review):
+            raise ValueError("Use --revise with at least one --review.")
+        if args.revise:
+            if args.topic or args.shots or args.sources or args.media or args.render:
+                raise ValueError("--revise uses the topic and material saved with the run.")
+            handed(revise(args.revise, args.review))
+            return
         if args.finish:
             if args.topic or args.shots or args.sources:
                 raise ValueError("--finish uses the topic and material saved with the run.")
@@ -201,9 +243,7 @@ def main():
         elif args.handoff:
             if args.media or args.render:
                 raise ValueError("Pass --media and --render to --finish instead.")
-            folder = prepare(args)
-            print(f"Give a fresh agent only {folder/'prompt.md'}\n"
-                  f"Save its reply as {folder/'answer.md'}\nThen run ./crafter --finish {folder}")
+            handed(prepare(args))
             return
         else:
             folder = run(args)
