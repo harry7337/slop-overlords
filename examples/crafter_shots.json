@@ -1,0 +1,119 @@
+{
+  "work": "Synthetic test card",
+  "shots": [
+    {
+      "id": "card1",
+      "episode": "S01E01",
+      "start": 0,
+      "available_ms": 10000,
+      "description": "A test card appears."
+    },
+    {
+      "id": "card2",
+      "episode": "S01E01",
+      "start": 10,
+      "available_ms": 10000,
+      "description": "A yellow stripe sits beside a bright blue one."
+    },
+    {
+      "id": "card3",
+      "episode": "S01E01",
+      "start": 20,
+      "available_ms": 10000,
+      "description": "The square at the bottom spins."
+    },
+    {
+      "id": "card4",
+      "episode": "S01E01",
+      "start": 30,
+      "available_ms": 10000,
+      "description": "Green fills a vertical band."
+    },
+    {
+      "id": "card5",
+      "episode": "S01E01",
+      "start": 40,
+      "available_ms": 10000,
+      "description": "A red patch changes colour."
+    },
+    {
+      "id": "card6",
+      "episode": "S01E01",
+      "start": 50,
+      "available_ms": 10000,
+      "description": "The moving pattern changes again."
+    },
+    {
+      "id": "card7",
+      "episode": "S01E01",
+      "start": 60,
+      "available_ms": 10000,
+      "description": "A short test tone sounds over the bars.",
+      "original_ms": 500,
+      "gain_db": -8
+    },
+    {
+      "id": "card8",
+      "episode": "S01E01",
+      "start": 70,
+      "available_ms": 10000,
+      "description": "The same layout returns."
+    },
+    {
+      "id": "card9",
+      "episode": "S01E01",
+      "start": 80,
+      "available_ms": 10000,
+      "description": "A blue stripe next to a red one."
+    },
+    {
+      "id": "card10",
+      "episode": "S01E01",
+      "start": 90,
+      "available_ms": 10000,
+      "description": "A close look at the colour boundaries."
+    },
+    {
+      "id": "card11",
+      "episode": "S01E01",
+      "start": 100,
+      "available_ms": 10000,
+      "description": "The bottom band changes."
+    },
+    {
+      "id": "card12",
+      "episode": "S01E01",
+      "start": 110,
+      "available_ms": 10000,
+      "description": "The bars are still there."
+    },
+    {
+      "id": "card13",
+      "episode": "S01E01",
+      "start": 120,
+      "available_ms": 10000,
+      "description": "The test card continues."
+    },
+    {
+      "id": "card14",
+      "episode": "S01E01",
+      "start": 130,
+      "available_ms": 10000,
+      "description": "Another beat of the pattern."
+    },
+    {
+      "id": "card15",
+      "episode": "S01E01",
+      "start": 140,
+      "available_ms": 10000,
+      "description": "The pattern keeps moving."
+    },
+    {
+      "id": "card16",
+      "episode": "S01E01",
+      "start": 150,
+      "available_ms": 10000,
+      "description": "A last look at the test card."
+    }
+  ]
+}

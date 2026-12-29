@@ -1,0 +1,250 @@
+"""Run Scout's creative editor in a fresh session, through Codex or any agent handed the brief."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+from datetime import datetime, timezone
+from uuid import uuid4
+
+from . import draft, series, story, vertical
+from .picker import ADULT
+
+INSTRUCTIONS = Path(__file__).with_suffix(".md")
+RUNS = INSTRUCTIONS.parents[1] / ".studio" / "crafter-runs"
+BUNDLED = Path("/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex")
+PITCH = """Return a short Markdown treatment ready for an editor. Choose one idea.
+Include a title, opening line, and ordered beats with exact voice lines, shots and audio decisions.
+Indicate what TikTok adds. End with missing evidence or materials. Do not pretend a cut exists."""
+TV = """Return only one JSON object with title, tone (playful, genz or storyteller), and scenes.
+Each scene selects one shot by its exact id. Use {"id":"...", "line":"..."} for voice,
+or {"id":"...", "original":true} alone for an available original sound. Use each id at most once.
+Set "extra":true on the scenes added only for TikTok. All others play on both platforms.
+An optional pan is null for full frame, or 0..1 for the horizontal crop. Use the supplied pan
+if suitable. Optional position is top or bottom for subtitles. Only with known coordinates, add
+marks like [{"kind":"ring","start_ms":200,"end_ms":900,"x":500,"y":400,"to_x":500,"to_y":400}]
+in local scene time with integer positions 0..1000. Use ring or arrow. No other keys.
+Aim for 125–135 shared words plus 60–65 extra words. Playful Heart reads about 3 words/s
+with a pause per line. Respect the available shot lengths. Include at least one extra scene.
+No markdown fences. Never specify an episode path or invent timecodes."""
+ANIMATION = """Return only a script JSON object per the provided story format.
+Choose a tone from """ + ", ".join(story.TONES) + """. Use about 135 words on YouTube and 195 on TikTok.
+Do not write files or run any commands. Return the JSON without markdown fences."""
+
+
+def read_json(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def invoke(prompt, folder):
+    """Pass the brief on stdin. The agent has no job writing to the repository."""
+    cli = shutil.which("codex") or (str(BUNDLED) if BUNDLED.is_file() else None)
+    if not cli:
+        raise ValueError("Install the Codex CLI and sign in with ChatGPT first.")
+    with tempfile.TemporaryDirectory(prefix="scout-crafter-") as tmp:
+        answer = Path(tmp) / "answer.txt"
+        args = [cli, "exec", "--ephemeral", "--no-read-memories", "--no-subagents",
+                "--sandbox", "read-only", "--skip-git-repo-check", "--web-search", "disabled",
+                "--output-last-message", str(answer), "-"]
+        env = {k: v for k, v in os.environ.items() if k not in ("OPENAI_API_KEY", "CODEX_API_KEY")}
+        result = subprocess.run(args, input=prompt, text=True, cwd=tmp, env=env,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=600)
+        if result.returncode or not answer.is_file():
+            (folder / "failure.log").write_text(result.stderr, encoding="utf-8")
+            raise ValueError(f"Codex did not complete the session. See {folder/'failure.log'}. The brief is saved, "
+                             f"so a fresh agent can answer {folder/'prompt.md'} instead. Then use --finish {folder}.")
+        text = answer.read_text(encoding="utf-8").strip()
+        if not text:
+            raise ValueError("Empty Crafter response.")
+        return text
+
+
+def shot_choices(data):
+    """Expose editorial descriptions only. Paths and coordinates on the episode clock stay local."""
+    shots = data["shots"]
+    if not isinstance(shots, list) or len(shots) < 2:
+        raise ValueError("Supply at least two shots for shared and extra scenes.")
+    choices = {}
+    for shot in shots:
+        key = shot["id"]
+        if not isinstance(key, str) or not key.strip() or key in choices:
+            raise ValueError("Give each shot a unique nonempty id.")
+        if not isinstance(shot["description"], str) or not shot["description"].strip():
+            raise ValueError("Describe the visible action in each shot.")
+        if not series.number(shot["available_ms"], 125, 600000):
+            raise ValueError("Check the available shot duration.")
+        if "original_ms" in shot and (type(shot["original_ms"]) is not int
+                                      or not 125 <= shot["original_ms"] <= min(6000, shot["available_ms"])):
+            raise ValueError("Provide an original sound interval within the available shot.")
+        choices[key] = shot
+    return choices
+
+
+def tv_script(plan, work, choices):
+    if not isinstance(plan, dict) or set(plan) != {"title", "tone", "scenes"} or not isinstance(plan["scenes"], list):
+        raise ValueError("Expected a title, tone and list of scene decisions.")
+    rows = []
+    for decision in plan["scenes"]:
+        if (not isinstance(decision, dict) or type(decision.get("original", False)) is not bool
+                or decision.keys() - {"id", "line", "original", "extra", "pan", "position", "marks"}):
+            raise ValueError("Unknown shot decision.")
+        if not isinstance(decision.get("id"), str) or decision["id"] not in choices:
+            raise ValueError("Choose a shot ID from the supplied list.")
+        pick = choices[decision["id"]]
+        row = dict(episode=pick["episode"], start=pick["start"], pan=decision.get("pan", pick.get("pan")),
+                   extra=decision.get("extra", False))
+        row.update({k: decision[k] for k in ("position", "marks") if k in decision})
+        if decision.get("original") is True:
+            if "line" in decision or "original_ms" not in pick or pick["original_ms"] > pick["available_ms"]:
+                raise ValueError("Original audio must use an available sound without a voice line.")
+            row.update(original_ms=pick["original_ms"], gain_db=pick.get("gain_db", 0))
+        else:
+            row["line"] = decision.get("line")
+        bound = row.get("original_ms", pick["available_ms"])
+        vertical.validate(dict(vertical.DEFAULT, position=row.get("position", "bottom"),
+                               marks=row.get("marks", [])), bound, bound)
+        rows.append(row)
+    if len({s["id"] for s in plan["scenes"]}) != len(rows):
+        raise ValueError("A shot was repeated.")
+    script = dict(title=plan["title"], work=work, tone=plan["tone"], scenes=rows)
+    series.validate(script)
+    return script
+
+
+def save(path, data):
+    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def plain(answer):
+    """Agents often wrap JSON in a code fence. Take the contents of a single one."""
+    fence = re.fullmatch(r"```(?:json)?\s*\n(.*)\n```", answer.strip(), re.S)
+    return fence[1] if fence else answer
+
+
+def prepare(args, root=RUNS):
+    """Write one self-contained brief. Episode paths and clock times stay out of it."""
+    instructions = args.instructions.read_text(encoding="utf-8").strip()
+    if not instructions or not (args.topic or "").strip() or ADULT.search(args.topic):
+        raise ValueError("Provide instructions and a non-adult topic.")
+    mode = "tv" if args.shots else "animation" if args.sources else "pitch"
+    task, material = dict(topic=args.topic), None
+    if args.shots:
+        material = read_json(args.shots)
+        choices = shot_choices(material)
+        task.update(work=material["work"], shots=[{k: s[k] for k in
+                    ("id", "description", "available_ms", "original_ms", "pan") if k in s}
+                    for s in choices.values()])
+    if args.sources:
+        material = read_json(args.sources)
+        guide = draft.brief(material)
+        task["story_format_and_evidence"] = guide[guide.index("## The facts"):]
+    contract = dict(tv=TV, animation=ANIMATION, pitch=PITCH)[mode]
+    prompt = instructions + "\n\n## Output\n" + contract + "\n\n## Assignment\n" + json.dumps(task, ensure_ascii=False)
+    folder = root / (datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ-") + uuid4().hex[:8])
+    folder.mkdir(mode=0o700, parents=True)
+    (folder/"instructions.md").write_text(instructions, encoding="utf-8")
+    (folder/"prompt.md").write_text(prompt, encoding="utf-8")
+    save(folder/"input.json", task)
+    if material:
+        save(folder/"material.json", material)
+    save(folder/"run.json", dict(mode=mode, prompt_sha256=hashlib.sha256(prompt.encode()).hexdigest(),
+                                 status="waiting"))
+    return folder
+
+
+def check(mode, media, render):
+    if render and (mode == "pitch" or (mode == "tv" and not media)):
+        raise ValueError("Rendering requires --shots and --media, or --sources.")
+    if media and not (mode == "tv" and render):
+        raise ValueError("Use --media only with --shots and --render.")
+
+
+def finish(folder, media=None, render=False):
+    """Check the answer against the material saved with its brief, then cut both previews if asked."""
+    meta = read_json(folder/"run.json")
+    mode = meta["mode"]
+    check(mode, media, render)
+    if meta["status"] == "rendered":
+        raise ValueError("This run already has its cuts. Start a new one to change them.")
+    if not (folder/"answer.md").is_file():
+        raise ValueError(f"Save the answer as {folder/'answer.md'} first.")
+    meta["status"] = "failed"
+    try:
+        if mode != "pitch":
+            plan = json.loads(plain((folder/"answer.md").read_text(encoding="utf-8")))
+            material = read_json(folder/"material.json")
+            if mode == "tv":
+                choices = shot_choices(material)
+                script = tv_script(plan, material["work"], choices)
+                save(folder/"script.json", script)
+                if render:
+                    limits = [choices[s["id"]]["available_ms"] for s in plan["scenes"]]
+                    meta["duration_ms"] = series.build(script, media, folder/"cuts", limits=limits)
+            else:
+                draft.compose(plan, material)
+                save(folder/"script.json", plan)
+                if render:
+                    (folder/"cuts").mkdir(exist_ok=True)
+                    save(folder/"cuts"/"sources.json", material)
+                    save(folder/"cuts"/"script.json", plan)
+                    draft.build("cuts", folder)
+                    draft.render("cuts", root=folder)
+        meta["status"] = "rendered" if render else "draft"
+    finally:
+        save(folder/"run.json", meta)
+    return folder
+
+
+def run(args, root=RUNS):
+    check("tv" if args.shots else "animation" if args.sources else "pitch", args.media, args.render)
+    folder = prepare(args, root)
+    print(folder, flush=True)
+    try:
+        answer = invoke((folder/"prompt.md").read_text(encoding="utf-8"), folder)
+    except BaseException:
+        save(folder/"run.json", dict(read_json(folder/"run.json"), status="failed"))
+        raise
+    (folder/"answer.md").write_text(answer+"\n", encoding="utf-8")
+    return finish(folder, args.media, args.render)
+
+
+def main():
+    os.umask(0o077)
+    parser = argparse.ArgumentParser(prog="crafter", description=__doc__)
+    parser.add_argument("topic", nargs="?", help="Topic or instruction from the picker or creator")
+    parser.add_argument("--instructions", type=Path, default=INSTRUCTIONS, help="Alternate initial instructions")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--shots", type=Path, help="Verified shot list for a TV draft")
+    mode.add_argument("--sources", type=Path, help="Animated story sources.json")
+    parser.add_argument("--media", type=Path, help="Local show folder for TV renders")
+    parser.add_argument("--render", action="store_true", help="Build both private previews after validation")
+    step = parser.add_mutually_exclusive_group()
+    step.add_argument("--handoff", action="store_true", help="Only write the brief, for a fresh agent to answer")
+    step.add_argument("--finish", type=Path, metavar="RUN", help="Check and cut a run whose answer.md is saved")
+    args = parser.parse_args()
+    try:
+        if args.finish:
+            if args.topic or args.shots or args.sources:
+                raise ValueError("--finish uses the topic and material saved with the run.")
+            folder = finish(args.finish, args.media, args.render)
+        elif args.handoff:
+            if args.media or args.render:
+                raise ValueError("Pass --media and --render to --finish instead.")
+            folder = prepare(args)
+            print(f"Give a fresh agent only {folder/'prompt.md'}\n"
+                  f"Save its reply as {folder/'answer.md'}\nThen run ./crafter --finish {folder}")
+            return
+        else:
+            folder = run(args)
+        kind = read_json(folder/"run.json")["mode"]
+    except (ValueError, TypeError, AttributeError, KeyError, OSError, subprocess.TimeoutExpired) as exc:
+        parser.error(str(exc))
+    print(folder / ("cuts" if args.render else "answer.md" if kind == "pitch" else "script.json"))
+
+
+if __name__ == "__main__":
+    main()

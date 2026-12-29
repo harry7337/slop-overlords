@@ -1,0 +1,193 @@
+"""Exercise Crafter with a stand-in for the Codex CLI and no live requests."""
+from contextlib import redirect_stdout
+import io
+import json
+from pathlib import Path
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+from studio import animate, crafter, heart, series
+from tests.test_studio_animate import voice
+from tests.test_studio_draft import NOTES, SCRIPT
+from tests.test_studio_vertical import ring
+
+
+class CrafterTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.runs = self.root / "runs"
+        self.instructions = self.root / "direction.md"
+        self.instructions.write_text("First direction.")
+        self.answer = "First treatment."
+        self.shots = self.root / "shots.json"
+        self.catalog = dict(work="Fixture", shots=[
+            dict(id="a", episode="S02E03", start=42.125, available_ms=4000, description="An empty room.", pan=.3),
+            dict(id="b", episode="S02E03", start=88.625, available_ms=2000, description="A door slams.",
+                 original_ms=1000, gain_db=-4),
+            dict(id="c", episode="S02E04", start=56.25, available_ms=3000, description="Outside.")])
+        crafter.save(self.shots, self.catalog)
+        self.plan = dict(title="The door", tone="playful", scenes=[
+            dict(id="a", line="All quiet.", position="top", marks=[ring()]),
+            dict(id="c", line="For now.", extra=True), dict(id="b", original=True)])
+        # Keep the CLI double local to Crafter so draft timing can still run FFmpeg.
+        finder = patch.object(crafter, "shutil")
+        finder.start().which.return_value = "codex"
+        self.addCleanup(finder.stop)
+        cli = patch.object(crafter, "subprocess")
+        self.cli = cli.start().run
+        self.cli.side_effect = self.reply
+        self.addCleanup(cli.stop)
+
+    def reply(self, argv, **options):
+        Path(argv[argv.index("--output-last-message") + 1]).write_text(self.answer)
+        return SimpleNamespace(returncode=0)
+
+    def trial(self, **changes):
+        args = dict(topic="Test brief", instructions=self.instructions, shots=None, sources=None,
+                    render=False, media=None)
+        args.update(changes)
+        with redirect_stdout(io.StringIO()):
+            return crafter.run(SimpleNamespace(**args), self.runs)
+
+    def test_same_brief_fresh_sessions_and_independent_directions(self):
+        first = self.trial()
+        self.answer = "Second treatment."
+        alternate = self.root / "alternate.md"
+        alternate.write_text("Revised direction.")
+        second = self.trial(instructions=alternate)
+        self.assertNotEqual(first, second)
+        self.assertEqual((first / "answer.md").read_text().strip(), "First treatment.")
+        self.assertEqual((second / "answer.md").read_text().strip(), self.answer)
+        self.assertEqual((first / "instructions.md").read_text().strip(), "First direction.")
+        self.assertEqual(crafter.read_json(first / "input.json"), crafter.read_json(second / "input.json"))
+        self.assertNotEqual(crafter.read_json(first / "run.json")["prompt_sha256"],
+                            crafter.read_json(second / "run.json")["prompt_sha256"])
+        old, new = self.cli.call_args_list
+        self.assertNotEqual(old.kwargs["cwd"], new.kwargs["cwd"])
+        self.assertIn("Revised direction.", new.kwargs["input"])
+        self.assertNotIn("First direction.", new.kwargs["input"])
+        self.assertNotIn("First treatment.", new.kwargs["input"])
+        argv = new.args[0]
+        self.assertIn("--ephemeral", argv)
+        self.assertIn("--no-read-memories", argv)
+        self.assertEqual(argv[argv.index("--sandbox") + 1], "read-only")
+        self.assertNotIn("Test brief", " ".join(argv))
+
+    def test_invalid_inputs_stop_before_session(self):
+        for options in (dict(topic=" "), dict(render=True), dict(shots=self.shots, render=True),
+                        dict(media=self.root)):
+            with self.subTest(options=options), self.assertRaises(ValueError):
+                self.trial(**options)
+        self.catalog["shots"][1]["id"] = "a"
+        crafter.save(self.shots, self.catalog)
+        with self.assertRaises(ValueError):
+            self.trial(shots=self.shots)
+        self.cli.assert_not_called()
+
+    def test_local_tv_coordinates_restored_in_selected_order(self):
+        self.answer = json.dumps(self.plan)
+        media = self.root / "private episodes"
+        media.mkdir()
+        with patch.object(series, "build", return_value={"youtube": 53000, "tiktok": 71000}) as build:
+            folder = self.trial(shots=self.shots, media=media, render=True)
+        prompt = self.cli.call_args.kwargs["input"]
+        self.assertIn("A door slams.", prompt)
+        for local in ("S02E03", "42.125", "gain_db", str(media)):
+            self.assertNotIn(local, prompt)
+        script = crafter.read_json(folder / "script.json")
+        build.assert_called_once_with(script, media, folder / "cuts", limits=[4000, 3000, 2000])
+        first, extra, sound = script["scenes"]
+        self.assertEqual((first["start"], first["pan"], first["position"], first["marks"]),
+                         (42.125, .3, "top", [ring()]))
+        self.assertTrue(extra["extra"])
+        self.assertEqual(extra["episode"], "S02E04")
+        self.assertEqual((sound["start"], sound["original_ms"], sound["gain_db"]), (88.625, 1000, -4))
+        self.assertNotIn("line", sound)
+        self.assertEqual(crafter.read_json(folder / "run.json")["status"], "rendered")
+
+    def test_reject_invented_repeated_or_overdubbed_material(self):
+        choices = crafter.shot_choices(self.catalog)
+        crafter.tv_script(self.plan, self.catalog["work"], choices)
+        for change in (dict(id="missing"), dict(id="c", line="Repeated.", original=False),
+                       dict(start=0), dict(line="Voice over."), dict(id="a"), dict(original_ms=6000),
+                       dict(original="true", line="Ambiguous."), dict(marks=[dict(ring(), end_ms=1001)])):
+            with self.subTest(change=change), patch.dict(self.plan["scenes"][-1], change):
+                with self.assertRaises(ValueError):
+                    crafter.tv_script(self.plan, self.catalog["work"], choices)
+
+    def test_measured_voice_overrun_stops_before_media_access(self):
+        self.answer = json.dumps(self.plan)
+        with patch.object(series, "timing", return_value=([24, 73, 24], 0)), \
+                patch.object(series, "locate") as locate, self.assertRaisesRegex(ValueError, "Scene 2 exceeds"):
+            self.trial(shots=self.shots, media=self.root, render=True)
+        locate.assert_not_called()
+        folder, = self.runs.iterdir()
+        self.assertEqual(crafter.read_json(folder / "run.json")["status"], "failed")
+        self.assertFalse((folder / "cuts").exists())
+
+    def test_failed_run_preserves_response_without_a_script(self):
+        self.answer = "Incomplete JSON"
+        with self.assertRaises(ValueError):
+            self.trial(shots=self.shots)
+        folder, = self.runs.iterdir()
+        self.assertEqual(crafter.read_json(folder / "run.json")["status"], "failed")
+        self.assertEqual((folder / "answer.md").read_text().strip(), self.answer)
+        self.assertFalse((folder / "script.json").exists())
+
+    def test_brief_handed_to_another_agent_and_finished_later(self):
+        args = SimpleNamespace(topic="Test brief", instructions=self.instructions, shots=self.shots, sources=None)
+        folder = crafter.prepare(args, self.runs)
+        self.assertEqual(crafter.read_json(folder / "run.json")["status"], "waiting")
+        for local in ("S02E03", "42.125"):
+            self.assertNotIn(local, (folder / "prompt.md").read_text())
+        with self.assertRaisesRegex(ValueError, "Save the answer"):
+            crafter.finish(folder)
+        # Edits to the shot list after the brief went out must not move the chosen shots.
+        crafter.save(self.shots, dict(self.catalog, shots=[]))
+        (folder / "answer.md").write_text("Not a plan")
+        with self.assertRaises(ValueError):
+            crafter.finish(folder)
+        self.assertEqual(crafter.read_json(folder / "run.json")["status"], "failed")
+        (folder / "answer.md").write_text("```json\n" + json.dumps(self.plan, indent=1) + "\n```\n")
+        crafter.finish(folder)
+        self.assertEqual(crafter.read_json(folder / "run.json")["status"], "draft")
+        with patch.object(series, "build", return_value={}) as build:
+            crafter.finish(folder, self.root, True)
+        self.assertEqual(build.call_args.args[0]["scenes"][0]["start"], 42.125)
+        with self.assertRaisesRegex(ValueError, "already has its cuts"):
+            crafter.finish(folder, self.root, True)
+        self.cli.assert_not_called()
+
+    def test_cli_failure_cannot_reuse_an_earlier_answer(self):
+        first = self.trial()
+        self.cli.side_effect = None
+        self.cli.return_value = SimpleNamespace(returncode=1, stderr="Service unavailable")
+        with self.assertRaises(ValueError):
+            self.trial()
+        second, = set(self.runs.iterdir()) - {first}
+        self.assertEqual(crafter.read_json(second / "run.json")["status"], "failed")
+        self.assertFalse((second / "answer.md").exists())
+        self.assertEqual((first / "answer.md").read_text().strip(), self.answer)
+
+    @patch.object(animate, "CUTS", dict(youtube=(500, 59000), tiktok=(500, 90000)))
+    @patch.object(heart, "synthesize", voice)
+    @patch.object(animate, "render")
+    def test_animation_stages_evidence_for_both_previews_without_approval(self, render):
+        sources = self.root / "sources.json"
+        crafter.save(sources, NOTES)
+        self.answer = json.dumps(SCRIPT)
+        folder = self.trial(sources=sources, render=True)
+        self.assertIn(NOTES["sources"][0]["sentences"][0], self.cli.call_args.kwargs["input"])
+        self.assertEqual(crafter.read_json(folder / "cuts" / "sources.json"), NOTES)
+        self.assertEqual(crafter.read_json(folder / "script.json"), SCRIPT)
+        self.assertEqual([call.args[1:] for call in render.call_args_list],
+                         [(cut, folder / "cuts") for cut in ("youtube", "tiktok")])
+        self.assertFalse((folder / "cuts" / "approval.json").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
