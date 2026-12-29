@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from studio import animate, crafter, heart, series
+from studio import agent, animate, crafter, heart, series
 from tests.test_studio_animate import voice
 from tests.test_studio_draft import NOTES, SCRIPT
 from tests.test_studio_vertical import ring
@@ -34,10 +34,10 @@ class CrafterTests(unittest.TestCase):
             dict(id="a", line="All quiet.", position="top", marks=[ring()]),
             dict(id="c", line="For now.", extra=True), dict(id="b", original=True)])
         # Keep the CLI double local to Crafter so draft timing can still run FFmpeg.
-        finder = patch.object(crafter, "shutil")
+        finder = patch.object(agent, "shutil")
         finder.start().which.return_value = "codex"
         self.addCleanup(finder.stop)
-        cli = patch.object(crafter, "subprocess")
+        cli = patch.object(agent, "subprocess")
         self.cli = cli.start().run
         self.cli.side_effect = self.reply
         self.addCleanup(cli.stop)

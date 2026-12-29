@@ -4,19 +4,15 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import re
-import shutil
 import subprocess
-import tempfile
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from . import draft, series, story, vertical
+from . import agent, draft, series, story, vertical
 from .picker import ADULT
 
 INSTRUCTIONS = Path(__file__).with_suffix(".md")
 RUNS = INSTRUCTIONS.parents[1] / ".studio" / "crafter-runs"
-BUNDLED = Path("/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex")
 PITCH = """Return a short Markdown treatment ready for an editor. Choose one idea.
 Include a title, opening line, and ordered beats with exact voice lines, shots and audio decisions.
 Indicate what TikTok adds. End with missing evidence or materials. Do not pretend a cut exists."""
@@ -38,29 +34,6 @@ Do not write files or run any commands. Return the JSON without markdown fences.
 
 def read_json(path):
     return json.loads(path.read_text(encoding="utf-8"))
-
-
-def invoke(prompt, folder):
-    """Pass the brief on stdin. The agent has no job writing to the repository."""
-    cli = shutil.which("codex") or (str(BUNDLED) if BUNDLED.is_file() else None)
-    if not cli:
-        raise ValueError("Install the Codex CLI and sign in with ChatGPT first.")
-    with tempfile.TemporaryDirectory(prefix="scout-crafter-") as tmp:
-        answer = Path(tmp) / "answer.txt"
-        args = [cli, "exec", "--ephemeral", "--no-read-memories", "--no-subagents",
-                "--sandbox", "read-only", "--skip-git-repo-check", "--web-search", "disabled",
-                "--output-last-message", str(answer), "-"]
-        env = {k: v for k, v in os.environ.items() if k not in ("OPENAI_API_KEY", "CODEX_API_KEY")}
-        result = subprocess.run(args, input=prompt, text=True, cwd=tmp, env=env,
-                                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=600)
-        if result.returncode or not answer.is_file():
-            (folder / "failure.log").write_text(result.stderr, encoding="utf-8")
-            raise ValueError(f"Codex did not complete the session. See {folder/'failure.log'}. The brief is saved, "
-                             f"so a fresh agent can answer {folder/'prompt.md'} instead. Then use --finish {folder}.")
-        text = answer.read_text(encoding="utf-8").strip()
-        if not text:
-            raise ValueError("Empty Crafter response.")
-        return text
 
 
 def shot_choices(data):
@@ -95,7 +68,7 @@ def tv_script(plan, work, choices):
         if not isinstance(decision.get("id"), str) or decision["id"] not in choices:
             raise ValueError("Choose a shot ID from the supplied list.")
         pick = choices[decision["id"]]
-        row = dict(episode=pick["episode"], start=pick["start"], pan=decision.get("pan", pick.get("pan")),
+        row = dict(episode=pick["episode"], start=pick["start"], shot=pick["description"], pan=decision.get("pan", pick.get("pan")),
                    extra=decision.get("extra", False))
         row.update({k: decision[k] for k in ("position", "marks") if k in decision})
         if decision.get("original") is True:
@@ -117,12 +90,6 @@ def tv_script(plan, work, choices):
 
 def save(path, data):
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-
-
-def plain(answer):
-    """Agents often wrap JSON in a code fence. Take the contents of a single one."""
-    fence = re.fullmatch(r"```(?:json)?\s*\n(.*)\n```", answer.strip(), re.S)
-    return fence[1] if fence else answer
 
 
 def prepare(args, root=RUNS):
@@ -175,7 +142,7 @@ def finish(folder, media=None, render=False):
     meta["status"] = "failed"
     try:
         if mode != "pitch":
-            plan = json.loads(plain((folder/"answer.md").read_text(encoding="utf-8")))
+            plan = json.loads(agent.plain((folder/"answer.md").read_text(encoding="utf-8")))
             material = read_json(folder/"material.json")
             if mode == "tv":
                 choices = shot_choices(material)
@@ -204,7 +171,7 @@ def run(args, root=RUNS):
     folder = prepare(args, root)
     print(folder, flush=True)
     try:
-        answer = invoke((folder/"prompt.md").read_text(encoding="utf-8"), folder)
+        answer = agent.ask((folder/"prompt.md").read_text(encoding="utf-8"), folder)
     except BaseException:
         save(folder/"run.json", dict(read_json(folder/"run.json"), status="failed"))
         raise

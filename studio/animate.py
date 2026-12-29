@@ -15,7 +15,7 @@ import tempfile
 import warnings
 
 from . import heart, roughcut, story, toon
-from .vertical import _HEADER, _auto, _clock, _digest, _literal, _size, _width
+from .vertical import _HEADER, _auto, _clock, _digest, _literal, _size, _width, record
 
 FPS = 30
 STEP = heart.RATE // FPS  # Voice samples in one frame.
@@ -461,6 +461,9 @@ def render(spec, cut, out):
         (work / "cut.srt").write_text("".join(srt), encoding="utf-8")
         (work / "cut.srt").replace(out / f"{cut}.srt")
         (work / "cut.mp4").replace(out / f"{cut}.mp4")
+    record(out / f"{cut}.mp4", spec["title"], [
+        dict(scene_id=row["scene"]["id"], start_ms=row["first"]*1000//FPS, end_ms=(row["first"]+row["frames"])*1000//FPS,
+             line=row["scene"]["line"], original=False, shot=row["scene"]["basis"], marks=[]) for row in rows])
     return out / f"{cut}.mp4", sum(r["frames"] for r in rows)/FPS
 
 

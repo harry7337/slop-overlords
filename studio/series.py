@@ -213,6 +213,13 @@ def build(spec, media, output, *, limits=None):
             video = vertical.render(root, episode, plan, audio, cache)
             shutil.copyfile(video, root/f"{platform}.mp4")
             (root/f"{platform}.srt").write_text(plan["srt"], encoding="utf-8")
+            shown = [s for s in rows if platform == "tiktok" or not s.get("extra")]
+            vertical.record(root/f"{platform}.mp4", episode["title"], [
+                dict(scene_id=r["scene_id"], start_ms=r["start_ms"], end_ms=r["end_ms"], line=s.get("line", ""),
+                     original="original_ms" in s, shot=s.get("shot", ""),
+                     marks=[dict(kind=m["kind"], start_ms=r["start_ms"]+m["start_ms"], end_ms=r["start_ms"]+m["end_ms"])
+                            for m in vertical.settings_for(e)["marks"]])
+                for s, e, r in zip(shown, episode["scenes"], plan["scenes"])], episode["episode_id"], episode["revision"])
             with store.transaction() as db:
                 store.append(db, episode)
                 if platform == "tiktok":

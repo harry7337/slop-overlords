@@ -8,6 +8,7 @@ import re
 import sys
 import tempfile
 import textwrap
+from uuid import uuid4
 
 from . import diagram, heart, importer, roughcut, story
 
@@ -353,6 +354,14 @@ def _layout(settings, matrix):
     x, y = settings["pan_x"], settings["pan_y"]
     return ("crop='iw*min(1,9/16/dar)':'ih*min(1,dar*16/9)':"
             f"(iw-ow)*{x}/1000:(ih-oh)*{y}/1000,scale=1080:1920:{colour},setsar=1")
+
+
+def record(video, title, scenes, episode_id=None, revision=None):
+    """Save what a finished cut should show beside it, so a reviewer can point at a scene."""
+    data = dict(render_id=str(uuid4()), render_sha256=hashlib.sha256(video.read_bytes()).hexdigest(),
+                episode_id=episode_id, revision=revision, title=title,
+                duration_ms=scenes[-1]["end_ms"], scenes=scenes)
+    video.with_suffix(".json").write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 def render(root, episode, timeline, audio, folder):
