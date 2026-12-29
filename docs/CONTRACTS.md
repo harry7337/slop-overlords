@@ -122,7 +122,7 @@ Only a complete pass for the current file can advance to final review, unless th
 
 ## Studio to distribution
 
-**Implemented** in [the publisher](../distribution/post.py), one manifest per destination because each has its own file. The studio doesn't create one yet. Approval happens in a terminal.
+**Implemented** in [the publisher](../distribution/post.py), one manifest per destination because each has its own file. The studio doesn't create one yet. Approval happens in a terminal, or on the creator's [standing permission](phases/03-distribution.md#standing-permission).
 
 A run in `.studio/publisher/runs/<run>/` holds `run.json` (`cuts` by destination and `prompt_sha256`), `prompt.md`, `answer.md`, an editable `post.json` and `<destination>.approved.json` with `manifest` and `approval`.
 
@@ -151,7 +151,7 @@ A run in `.studio/publisher/runs/<run>/` holds `run.json` (`cuts` by destination
 
 - A TikTok `post` has `cover_ms` in place of `title` and `category`. Its `account` also has `organization_id`. `release.mode` is `draft`, `at` or `now`, and only `at` carries a time.
 - `episode_id` and `revision` are null for an animated story. The manifest comes from the [render record](#qa-report) beside the cut, whose digest must match the file.
-- The approval has `approval_id`, `stage` of `final`, `episode_id`, `revision`, `subject_sha256`, `reviewer_id`, `approved_at`, `revoked_at`, the `confirmed` statements and `accepted`, which is null after a QA pass. The digest covers the whole manifest as UTF-8 JSON with sorted keys, no spare whitespace and no floats.
+- The approval has `approval_id`, `stage` of `final`, `episode_id`, `revision`, `subject_sha256`, `reviewer_id`, `approved_at`, `revoked_at`, the `confirmed` statements, `accepted`, which is null after a QA pass, and `standing`, which holds the creator's standing permission when that was used and is null otherwise. A standing approval has no confirmed statements and needs a full QA pass. The digest covers the whole manifest as UTF-8 JSON with sorted keys, no spare whitespace and no floats.
 - Command-line cuts have no saved editorial approval or usage decisions. The first confirmed statement covers the script, footage and music. When the studio creates manifests, add `editorial_approval_id` and `usage_decision_ids` and recheck them at delivery.
 - Approval needs a QA `pass` for the same digest, or a `revise` whose only open fixes are `picture` or `story` ones the creator accepts one by one. `accepted` then holds that review's `qa_run_id` and its `fixes`. A newer review that isn't a pass holds the post again. The QA report never changes. Changing a file, word, label, account or time needs a new approval. Never change the post to make an upload pass.
 

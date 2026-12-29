@@ -1,8 +1,8 @@
 # Phase 3 · Publish to YouTube and TikTok
 
-**Status on 29 December 2026.** YouTube and TikTok are connected. The first pair is uploaded as private drafts, one on YouTube and one in Buffer. Scheduled and public posts have only run against pretend services. Read the [build guide](../BUILD.md) and [shared contracts](../CONTRACTS.md) first.
+**Status on 29 December 2026.** YouTube and TikTok are connected. The first pair went up as private drafts and the creator published both by hand, so Buffer does reach TikTok. Read the [build guide](../BUILD.md) and [shared contracts](../CONTRACTS.md) first.
 
-The publisher has two halves. **An agent writes the post**: title, caption, hashtags and TikTok cover. **Plain code uploads it**, with no model and no browser, so one approved post always makes the same request. The agent never sees a key, and the uploader never chooses a word. Between them, the creator approves the exact video and post.
+The publisher has two halves. **An agent writes the post**: title, caption, hashtags and TikTok cover. **Plain code uploads it**, with no model and no browser, so one approved post always makes the same request. The agent never sees a key, and the uploader never chooses a word. Between them, the creator approves the exact video and post, or has given a [standing permission](#standing-permission).
 
 ## Daily use
 
@@ -17,7 +17,7 @@ The publisher has two halves. **An agent writes the post**: title, caption, hash
 | Step | What happens |
 | --- | --- |
 | `write` | One fresh agent writes both posts from the lines, shot notes and times. Add `--handoff` to give the brief to another agent, then `--finish <run>`. Edit `post.json` to change anything. |
-| `approve` | Creator only, in a terminal. Shows each post and asks two questions, plus one for each fix QA left open. Choose `--draft` (the default), `--at "2027-01-15 18:00"` in local time, or `--now`. |
+| `approve` | Creator only, in a terminal, unless `--standing` is added. Shows each post and asks two questions, plus one for each fix QA left open. Choose `--draft` (the default), `--at "2027-01-15 18:00"` in local time, or `--now`. |
 | `send` | Shows the exact request and anything holding it up. Sends nothing. |
 | `send --live` | Uploads what was approved. Running it twice changes nothing. |
 | `status` | Reads every upload back from its platform. |
@@ -29,6 +29,18 @@ The publisher has two halves. **An agent writes the post**: title, caption, hash
 | `--draft` | Uploads as private. Publish it in YouTube Studio. | Saves a draft in Buffer. Schedule it there. |
 | `--at` | Uploads as private now. YouTube makes it public at that time, which leaves time to notice a copyright claim. | Buffer holds it and posts at that time. |
 | `--now` | Public straight away | Posts straight away |
+
+## Standing permission
+
+On 29 December 2026 the creator paused the approval step, because answering in a terminal is a chore. While `.studio/publisher/standing.json` exists, an agent can approve a post with `./publisher approve <run> --standing --now` or `--at`. Delete the file to go back to approving each post. Anything approved but not yet sent is then held.
+
+```json
+{"given_at": "2026-12-29", "words": "<what the creator said>", "daily_limit": 5}
+```
+
+- **A full QA pass is required.** With nobody watching the cut first, an open picture or story fix isn't enough. The creator can still accept one in a terminal.
+- **`daily_limit`** counts stories per platform since midnight on this Mac.
+- **The record is honest.** The approval holds the creator's words, `reviewer_id` is `standing permission` and `confirmed` is empty, because nobody confirmed anything about that cut.
 
 ## Connect the accounts once
 
@@ -58,12 +70,12 @@ Checked on 29 December 2026.
 | **Buffer for TikTok** · chosen | Its API is on the [free plan](https://buffer.com/pricing), with three channels and ten waiting posts per channel. It [accepts files directly](https://developers.buffer.com/guides/hosting-media.html) up to 100 MB in one request. It keeps sent media for two years. |
 | **Buffer for YouTube too** · possible | It would save the Google setup. The file would only reach YouTube at posting time, so there is no private window to catch a claim, and Phase 4 needs YouTube's API anyway. |
 
-Buffer's pages disagree about personal TikTok accounts. Its [current page](https://buffer.com/tiktok) says both personal and business accounts work. An older post asks for a business account. The creator's account connected on 29 December 2026. The first post will show whether Buffer can publish to it.
+Buffer's pages disagree about personal TikTok accounts. Its [current page](https://buffer.com/tiktok) says both personal and business accounts work. An older post asks for a business account. The creator's account connected on 29 December 2026 and its first post went live the same day.
 
 ## What stops a mistake
 
 - **QA first.** Approval needs a full `pass` from [QA](02-studio.md#ai-quality-assurance) on that exact file. The one exception is a picture or story fix, which is a reviewer's opinion. The creator can accept it while approving, and the approval records which one. A fault this Mac measured, a missing check or a newer review that doesn't pass still holds the post.
-- **Approval is exact.** It covers the file's digest, words, label, account and timing. Any change needs a fresh approval. A script without a terminal can't approve.
+- **Approval is exact.** It covers the file's digest, words, label, account and timing. Any change needs a fresh approval. A script without a terminal can't approve unless the standing permission is on.
 - **The words are checked.** Limits, three to five hashtags, no links or @ names, and no number the video never says. Code can't check every claim, so read the post.
 - **The right account.** Each upload first asks the platform which account it is signed in to.
 - **One post per story and platform.** Sending is claimed on disk before any upload. A new version waits until the old post is deleted and `status` has seen that.
@@ -95,7 +107,7 @@ Runs, approvals and [delivery records](../CONTRACTS.md#studio-to-distribution) a
 
 ## Not done yet
 
-1. **A first public post.** The drafts arrived on 29 December 2026 with the approved words. Publish them by hand, check that Buffer reaches TikTok, then try `--at` with the next pair.
+1. **A smoother manual route for TikTok.** A draft has to be opened in Buffer and added to the queue by hand. The creator wants to improve this later. `--now` and `--at` skip that step.
 2. **A cut with a full QA pass.** None has one yet. The first pair went out with one picture fix the creator accepted.
 3. **A deleted TikTok video.** Buffer still calls it sent after it is deleted on TikTok, so its record stays `published` and holds back a new version.
 4. **A release panel in the studio**, so approving doesn't need a terminal.
