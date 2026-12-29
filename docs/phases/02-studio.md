@@ -4,7 +4,7 @@
 
 **Status — first milestone verified locally.** [Start the studio](../BUILD.md#run-the-local-studio) to edit a private episode. The [Scout viewer](../../scout/web/report.html) remains read-only. Kokoro Heart is the selected narrator. The editor produces landscape drafts and [vertical review cuts](#vertical-editor). Drafts have a [narration tone](#narration-tone) and any scene can carry an [original diagram](#animated-diagrams).
 
-**Goal.** Take one supported idea from the ranked shortlist through two creator reviews. Produce a private, captioned, vertical 65–90 second video with an approved release package. The creator can replace one shot or rewrite a single line without losing the other scenes.
+**Goal.** Take one supported idea from the ranked shortlist through two creator reviews. Produce a pair of private, captioned vertical cuts with an approved release package. The creator can replace one shot or rewrite a single line without losing the other scenes.
 
 ## First milestone · A working scene editor
 
@@ -13,7 +13,7 @@ This slice runs with local files and no paid services. It supports Scout’s sil
 ### Working editor
 
 - Select **Create draft** on a ready topic. The [importer](../../studio/importer.py) verifies and copies the originals, previews and evidence for available choices. Only verified alternatives for the same shot are selectable. The pilot has one verified source per required shot. The demo includes a swap.
-- **Play narrated draft** plays the saved scenes in sequence with local Kokoro Heart narration. The [story starters](../../studio/story.py) supply original pilot scripts and alternatives, with templates for other shot descriptions. No web search or remote model runs here.
+- **Play** plays the saved scenes in sequence with local Kokoro Heart narration. The [story starters](../../studio/story.py) supply original pilot scripts and alternatives, with templates for other shot descriptions. No web search or remote model runs here.
 - **Fan theory** is the default. Invent a story, twist or alternate ending. Fan theories and interpretations need no URL, note or verification checkbox. Inspiration can be added under optional notes. Fact and observation modes retain source checks for lines intentionally presented as factual.
 - Editing is optional. **Silent clip** isolates the source. Use **Save scene** to change a trim or rewrite a line. **Try another line** offers a creative alternative. Accepting resets the prior line’s citations and clip decision. Discarding preserves the saved line.
 - **Review & approve** shows all lines and terms. Existing metadata fills the license, source and credit. The studio suggests a purpose and handling limits. Confirm pending clip uses together only if permitted for all destinations without expiry. Individual terms remain editable under **Clip rights and credit**. Approval binds the resulting revision. Final review of the export remains separate.
@@ -45,13 +45,37 @@ This slice runs with local files and no paid services. It supports Scout’s sil
 - **Try another line** offers the other take in the current tone.
 - The pilot shots have hand-written lines. Every other shot uses a template around its description, so scripts for new topics will repeat until [story drafting](#draft-the-selected-story) is built.
 
+## Local episode cuts
+
+[The cutter](../../studio/series.py) takes an ordered shot list from an editor or writing agent. Use [these commands](../../README.md#cut-a-local-tv-episode-two-ways) on one show folder. It searches nested folders for a single MKV or MP4 matching each episode code. It does not decide which shot proves a theory. Check frames and choose the in points on the exact local edition.
+
+Keep the JSON under `.studio/`. This abbreviated example shows two rows. Add enough lines to reach the [platform lengths](#fully-animated-episodes).
+
+```json
+{
+  "title": "Who left the door open?",
+  "work": "Example show",
+  "tone": "playful",
+  "scenes": [
+    {"episode": "S01E03", "start": 518.25, "pan": 0.63, "line": "He locks it twice. Watch the cat."},
+    {"episode": "S01E03", "start": 522, "pan": null, "extra": true, "line": "She has a key."}
+  ]
+}
+```
+
+- Use up to 24 scenes. A line with `extra: true` appears only on TikTok. Include at least one shared and one extra scene. `start` is in seconds. A null or omitted `pan` keeps the full frame. A number from 0 to 1 chooses the horizontal crop from left to right.
+- Add `position`, `captions`, `marks` or a `diagram` using the [scene settings](../CONTRACTS.md#local-implementation). Check your punchline with the sound off. A full frame often works better than a tight crop for a handoff.
+- Heart measures the lines first. Each excerpt runs the length of the take rounded up to the next frame. FFmpeg strips all original sound, subtitles, chapters and metadata. A missing or ambiguous file, short shot, size limit or invalid duration stops the pair. The source stays in place.
+- The new directory holds a private studio, plus initial MP4 and SRT snapshots for both platforms. Each episode opens directly on a vertical preview. Edits stay within that version. Use the player downloads for revised files. Recheck durations after edits. The creator reviews the script, footage, license and intended use for each version. Final release approval remains separate.
+- Ordinary shortlist drafts still have one timeline. Automatic shot selection and the [scheduled handoff](../local-schedule.md) remain proposals.
+
 ## Vertical editor
 
-**Vertical edit** opens the saved scenes in a 9:16 window. [The renderer](../../studio/vertical.py) works from the verified originals, never the landscape draft.
+The editor opens on the saved 9:16 cut. Choose **Framing**, **Subtitles**, **Marks** or **Diagram** to start editing immediately. **Landscape** loads on request. [The renderer](../../studio/vertical.py) works from the verified originals, never the landscape draft.
 
 - **Framing.** **Full shot** keeps the whole frame in a centred panel. **Portrait crop** fills the screen and pans horizontally or vertically. The crop stays fixed for the scene.
 - **Subtitles.** Automatic phrases change where speech resumes after a rest in the measured narration. These are estimates, not word timings. Edit text and times, place subtitles at the top or bottom, or choose **Reset to auto**. Each has up to two lines of 30 characters.
-- **Annotations.** Rings and arrows move in a straight line between two points and fade in and out. Tap the picture to place each end. A scene holds up to 12, one at a time, within its footage.
+- **Marks.** Rings and arrows move in a straight line between two points and fade in and out. Tap the picture to place each end. A scene holds up to 12, one at a time, within its footage.
 - **Diagram.** An optional [animated drawing](#animated-diagrams) covers the picture for part of the scene.
 - **Preview.** **Scene layout** is a silent positioning guide. **Saved cut** is the encoded 1080 × 1920 video with narration. Judge timing and detail there. Download the MP4 or SRT from the same window.
 - **Long narration.** The last frame holds over a gap of up to 0.2 seconds. A longer gap shows a labelled commentary card so a frozen frame is never presented as footage. A diagram can fill that time instead.
@@ -85,8 +109,8 @@ Cuts share the 24-scene and three-minute limits. They are review files, with no 
 
 | Cut | Allowed length | Why |
 | --- | --- | --- |
-| `youtube` | 20–59 seconds | YouTube blocks a Short over one minute that has an active copyright claim |
-| `tiktok` | 61–90 seconds | TikTok's reward programme needs at least one minute |
+| `youtube` | 20–59 seconds | Keep the story under a minute |
+| `tiktok` | 65–90 seconds | Aim near 70 seconds and earn the extra time with a new beat |
 
 - **Story file.** Each scene has a line per cut, a `basis` saying what supports it, a stage and items. Leave a cut out of `lines` to drop the scene from it. A length outside the limits stops the render.
 - **Stages.** A turning globe, a sea chart, a field or shore, a room, or a sunburst.
@@ -149,7 +173,7 @@ Keep new work in `studio/` and `tests/test_studio*.py`. These names are proposal
 
 The creator selected [Kokoro Heart](https://huggingface.co/hexgrad/Kokoro-82M) after a matched-level comparison. The [local worker](../../studio/heart.py) uses the full v1.0 model, American English `af_heart`, speed 0.88 and 300 ms pauses between passages. It loads once per uncached draft, splits long lines at sentence or word boundaries and measures the output with pauses included. Speech stays on the local CPU at $0 in provider charges. See [voice setup](../../README.md#local-voice-setup).
 
-Use Heart for the vertical pilot and planned production narration. Review names, emphasis and joins on a complete cut. Keep the approved take for all three destinations. The following alternatives remain research only.
+Use Heart for the vertical pilot and planned production narration. Review names, emphasis and joins on a complete cut. Keep each platform’s approved take. The following alternatives remain research only.
 
 | Candidate | What to test | Provider cost for 30 videos |
 | --- | --- | --- |
@@ -216,7 +240,7 @@ Selections belong to the current rating round. Save a draft before starting anot
 2. Extend the local Heart worker for production, retaining offline test fixtures. Generate connected thoughts so a visual cut does not force a new sentence or pause. Measure the audio. Cache by text, pronunciation, model version, voice, direction and settings. Check joins after a line edit.
 3. Place captions using measured phrase lengths and explicit pauses. Store an editable caption file and a timing map in integer milliseconds. Keep the timeline tied to the exported cut. Never claim word precision from phrase timings.
 4. Render the reviewed original excerpts and animations with FFmpeg at 1080 × 1920 using H.264 video, AAC narration and burned-in captions. Use a build with [subtitle support](https://ffmpeg.org/ffmpeg-filters.html#subtitles-1) and a bundled readable font. Verify crop and editing permissions. Use only audio whose use is cleared.
-5. Raise the narration to a normal level for the platforms. Review cuts measured −22 LUFS. Decode the export, check streams, frame size, duration, caption boundaries and audio sync. If the cut falls outside 65–90 seconds, flag it for revision. Never silently truncate the argument or stretch a short clip to fill a gap.
+5. Raise the narration to a normal level for the platforms. Local vertical cuts already use a loudness pass. Decode the export, check streams, frame size, duration, caption boundaries and audio sync. If the cut falls outside its platform target, flag it for revision. Never silently truncate the argument or stretch a short clip to fill a gap.
 6. Save the private MP4, file digest, caption file, scene timings, costs and source evidence. Failed attempts must leave the last good preview intact.
 
 **Pass condition.** Produce one playable private video. The creator can hear narration and read captions without clipping. The recorded duration matches the export. An unchanged retry reuses approved narration.

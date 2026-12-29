@@ -18,8 +18,8 @@ from .vertical import _HEADER, _auto, _clock, _digest, _literal, _size, _width
 
 FPS = 30
 STEP = heart.RATE // FPS  # Voice samples in one frame.
-# YouTube blocks a Short over a minute with a copyright claim. TikTok rewards need at least a minute.
-CUTS = dict(youtube=(20_000, 59_000), tiktok=(61_000, 90_000))
+# Editorial timing targets shared with local episode cuts.
+CUTS = dict(youtube=(20_000, 59_000), tiktok=(65_000, 90_000))
 HOLD_MS = 900  # Rest on the last picture.
 CAPTION_Y = 1450  # Keeps two lines above the buttons and description on both apps.
 OUT = Path(__file__).resolve().parents[1] / "library" / "animations"

@@ -23,7 +23,7 @@ Import an episode from a `ready` topic. Require an eligible `imported` source fo
 
 ## Studio records
 
-Use UTC timestamps with a zone, such as `2026-12-27T15:00:00Z`. Use stable opaque IDs and increasing integer revisions. The three destination keys are `youtube`, `instagram` and `tiktok`. Map them from Scout’s display labels. Keep account credentials outside every record and fixture.
+Use UTC timestamps with a zone, such as `2026-12-27T15:00:00Z`. Use stable opaque IDs and increasing integer revisions. New drafts use `youtube` and `tiktok`. Existing revisions and receipts can retain `instagram`. Map them from Scout’s display labels. Keep account credentials outside every record and fixture.
 
 | Record | Required contents |
 | --- | --- |
@@ -42,6 +42,8 @@ Use half-open playback intervals. A cut at 12,000 ms belongs to the next scene. 
 ### Local implementation
 
 [Store](../studio/store.py) saves append-only JSON revisions in SQLite. Each episode has a `topic` snapshot and mapped `destinations`. A scene uses `need_index` to identify the shot in that snapshot. Its `alternatives` include the selected visual. Both `private_ref` and `preview_ref` point inside the private studio directory. Each visual includes the original `source` and `receipt`. An uncovered optional need remains in the topic snapshot.
+
+The [local episode cutter](phases/02-studio.md#local-episode-cuts) creates separate episodes for each platform. It uses private footage receipts with `origin=episode`, `episode_sha256`, `in_ms` on the original timeline, and the selected clip’s `duration_ms`. Each stored trim starts at zero relative to the selected clip. These receipts have `confirmed=false`, no reviewer and no authorized destinations. They never fill a missing shortlist shot. The episode’s own pending usage decisions still require creator review. An on-disk path or fingerprint identifies the source and cannot establish license terms.
 
 A prefilled scene uses `kind=theory`, `review_status=creative` and an empty `sources` array. Theories and interpretations accept optional inspiration. Observations and facts require a checked HTTPS source and note for `verified` status. Accepting a generated alternative creates a theory and clears old citations. An untouched blank first revision can be filled once via `prefill`. Existing edits and approvals are preserved.
 

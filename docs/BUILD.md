@@ -1,6 +1,6 @@
 # Scout build guide
 
-Build a private cloud workflow for **one original movie, TV or comic history video per day, in two lengths**. YouTube Shorts gets a cut under 60 seconds and TikTok gets one of 61–90 seconds. Instagram Reels waits for a later phase. The creator watches a narrated preview before approving the script and footage for production and approves each finished cut before release.
+Build a private local workflow for **one original movie, TV or comic history video per day, in two lengths**. YouTube Shorts gets a cut under 60 seconds and TikTok gets 65–90 seconds, aiming around 70. Instagram Reels waits for a later phase. The creator watches a narrated preview before approving the script and footage for production and approves each finished cut before release.
 
 **Real clips first.** The AI topic picker can consider any non-adult subject, including copyrighted movies, TV shows, YouTube videos and recorded theatre. Look for a moment people will replay, debate or want to see explained. Give ideas equal consideration regardless of public licensing or possible copyright claims. Build around the actual excerpt when one is available. A [fully animated episode](phases/02-studio.md#fully-animated-episodes) needs no footage. Use films and shows from 1990 on. [Starter ideas](episode-ideas.md).
 
@@ -12,6 +12,12 @@ Build a private cloud workflow for **one original movie, TV or comic history vid
 4. **The [AI QA agent](phases/02-studio.md#ai-quality-assurance) watches and listens.** It flags problems with timestamps and suggests fixes. Check the corrected cut again. The creator approves the exact video and posts before scheduling.
 
 ## Current progress
+
+**Local episode cuts and vertical editor on 29 December 2026.** [One private shot list](phases/02-studio.md#local-episode-cuts) now yields two editable drafts from the creator’s episode files. Two TV experiments ran 56.8 and 72.5 seconds, and 53.8 and 68.8 seconds. Files stayed local. FFmpeg decoded each 1080 × 1920 export with Heart narration near −15 LUFS. Independent review caught a bad crop, a misplaced arrow, a reversed bag handoff and a drifting ring. Both revised pairs passed private review. The local viewing page at `library/review-01/index.html` is ignored by Git.
+
+All 169 offline tests passed. Headless Helium at 1440 × 1000 and 390 × 844 verified default portrait playback and editing with synthetic footage. The four real TV cuts played in the local viewing page at desktop and phone widths. Both private studios reopened on a phone-sized viewport. Reviewers checked sampled frames and audio separately. No physical phone, live platform overlay or release workflow was tested. No provider charges. No approval, schedule or upload occurred.
+
+**Next.** Get creator feedback on pacing and humour, then trial [one daily local agent run](local-schedule.md) under supervision. The shot list still needs an editor or agent to find exact in points and write each line. Recheck timing after manual edits. The two drafts are independent after creation.
 
 **Automatic story drafting on 28 December 2026.** A topic now becomes a sourced script, staged scenes and two cuts to approve in the studio. See [the steps](phases/02-studio.md#from-a-topic-to-an-approved-script). The script is written by Claude in a chat, not by the studio. The first story, *The time Australia fought the emus*, runs 56.6 and 87.4 seconds. Both cuts measured −15.2 LUFS, with no black frames and no still picture longer than 0.6 seconds.
 
@@ -49,8 +55,8 @@ In temporary libraries, headless Helium at 1440 × 1000 and 390 × 844 verified 
 
 | Phase | Last verified state | Next action |
 | --- | --- | --- |
-| [1 · Media sourcing](phases/01-media.md) | Working locally. Four pilot topics, three imported silent videos, two topics ready for review. Cloud package prepared, deployment unverified. | [Private imports](phases/01-media.md#private-clip-imports) work locally. Test framing with a documented high-resolution scene when available. |
-| [2 · Production studio](phases/02-studio.md) | Local editor with prefilled fan theories in three tones, Kokoro Heart narration, optional edits, vertical review cuts with animated diagrams and combined clip rights review. Animated stories from a topic to an approved script. On-device topic picker and blind rating round. | Review one full episode in the [vertical editor](phases/02-studio.md#vertical-editor). Then build the [production render](phases/02-studio.md#third-milestone--narrate-caption-and-render) and [final approval](phases/02-studio.md#fourth-milestone--final-review-and-handoff). |
+| [1 · Media sourcing](phases/01-media.md) | Working locally. Four pilot topics, three imported silent videos, two topics ready for review. Cloud package prepared, deployment unverified. | [Private imports](phases/01-media.md#private-clip-imports) work locally. Next, match suggested shots to the creator’s local episodes. |
+| [2 · Production studio](phases/02-studio.md) | Local editor with prefilled fan theories in three tones, Kokoro Heart narration, optional edits, vertical review cuts with animated diagrams and combined clip rights review. Animated stories from a topic to an approved script. On-device topic picker and blind rating round. | Check [the local episode cuts](phases/02-studio.md#local-episode-cuts) on a phone. Then build the [production render](phases/02-studio.md#third-milestone--narrate-caption-and-render) and [final approval](phases/02-studio.md#fourth-milestone--final-review-and-handoff). |
 | [3 · Distribution](phases/03-distribution.md) | Planned. No connected social accounts or scheduler. | Build against a simulated approved release until Phase 2 can export a real one. |
 | [4 · Optimisation](phases/04-optimisation.md) | Planned. No live viewing data collected. | Use sample delivery records, scene timings and retention data until a post exists. |
 
@@ -78,7 +84,7 @@ After [setup](../README.md#run-the-pilot), use an existing report from the proje
 
 Open the private link printed in the terminal. The server binds to 127.0.0.1 on port 8765. Use `--port 0` for an available port. Each launch generates a fresh access key. Keep the link private and use it again to open another tab. Ctrl+C stops the server. Restart to pick up a replacement report. The default `.studio/` directory retains previous episodes independently of the selected report.
 
-For a one-command launch on an available port, run `.venv/bin/python -m studio --open --port 0`. Open a saved episode or choose **Create draft**, then **Play narrated draft**. Narration needs the [one-time Heart setup](../README.md#local-voice-setup) and FFmpeg with AAC and H.264. Restart any pre-Heart server to pick up the new voice. Saved episodes regenerate their review MP4 on first playback without an edit. The source footage stays silent. Theory narration and proposed usage details are prefilled. Edits are optional. Review the terms with **Review & approve** and only confirm if the use is permitted.
+For a one-command launch on an available port, run `.venv/bin/python -m studio --open --port 0`. Open a saved episode or choose **Create draft**, then **Play** on the vertical cut. Narration needs the [one-time Heart setup](../README.md#local-voice-setup) and FFmpeg with AAC and H.264. Restart any pre-Heart server to pick up the new voice. Saved episodes regenerate their review MP4 on first playback without an edit. The source footage stays silent. Theory narration and proposed usage details are prefilled. Edits are optional. Review the terms with **Review & approve** and only confirm if the use is permitted.
 
 For a fully offline demo, install the Python requirements and the local voice first, then run these commands without downloading the pilot. The first command requires a new directory. Reuse the second command to reopen the demo.
 
@@ -122,7 +128,7 @@ Open the same project root. Copy the line for the work you want to start. Each p
 - **Footage first.** Prefer sharp excerpts that retain the key detail on a phone. Use original animation to explain a theory or bridge a gap. Keep claims requiring a missing scene blocked.
 - **Story first.** Start with a watchable draft. Invent twists, fan theories and alternate stories freely. Use optional inspiration notes. Reserve source checks for lines presented as factual.
 - **Two approvals.** Let the creator edit individual lines, swap clips and regenerate selected scenes. Let the creator hear a local draft voice before approving the script and footage for production. Watch and approve the exact export and destination posts before scheduling.
-- **A daily target.** Aim for 30 originals and up to 90 posts in 30 days. Hold a release if required footage, rights, factual support or approval is missing. A proposed reserve of three approved cuts can cover slow days.
+- **A daily target.** Aim for 30 originals and up to 60 posts in 30 days. Hold a release if required footage, rights, factual support or approval is missing. A proposed reserve of three approved cuts can cover slow days.
 - **One budget.** Aim for $0 in a typical month. Allow $5–10 per month if needed across research, narration, media, storage, transfer, compute and distribution combined. Proposed controls alert at $5 and pause new paid work if projected spend would exceed $10. Record actual charges and incomplete estimates separately.
 - **Feedback.** Compare retention within each platform. Suggest changes for future scripts and keep the creator in control of edits.
 - **Deferred.** Geographic audience targeting belongs in a later conversation. Any territory limits on source rights still apply.
@@ -138,7 +144,7 @@ Open the same project root. Copy the line for the work you want to start. Each p
 | Distribution | One delivery record per platform, including the real platform post ID when known | Analytics |
 | Analytics | Results tied to a version and a proposed experiment | Next topic and script review |
 
-The [shared contracts](CONTRACTS.md) define these handoffs. Start with a local, testable workflow. The proposed cloud design uses Cloud Scheduler for daily work, a private Cloud Run web service, short Cloud Run Jobs, Firestore for state and private Cloud Storage for media. Save state and exit while waiting for an approval. Reconsider Spot only if measured costs justify interruption recovery.
+The [shared contracts](CONTRACTS.md) define these handoffs. Keep original episodes and private cuts on the creator’s machine. The [daily agent proposal](local-schedule.md) uses one local trigger with explicit handoffs. The earlier optional cloud design uses Cloud Scheduler for daily work, a private Cloud Run web service, short Cloud Run Jobs, Firestore for state and private Cloud Storage for media. Save state and exit while waiting for an approval. Reconsider Spot only if measured costs justify interruption recovery.
 
 The [existing cloud package](../CLOUD.md) runs the Phase 1 pilot only. The [planning brief](https://chatgpt.com/space/page_dd11cf394b2c81918c2832681df4d15b) and [research notes](https://chatgpt.com/space/page_b2691ab63fc08191b612d8d80d655a51) contain background, channel examples and cost assumptions. The local guides are sufficient if those Pages are unavailable.
 

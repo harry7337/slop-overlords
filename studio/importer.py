@@ -20,7 +20,7 @@ DESTINATIONS = {"YouTube Shorts": "youtube", "Instagram Reels": "instagram", "Ti
 
 def _validate(report):
     names = report["destinations"]
-    if (not isinstance(names, list) or not names or len(set(names)) != len(names)
+    if (not isinstance(names, list) or not names or names == ["Instagram Reels"] or len(set(names)) != len(names)
             or any(name not in DESTINATIONS for name in names)):
         raise ValueError("Check the destinations in the Scout report.")
     seen = set()
@@ -194,7 +194,7 @@ def draft(report: dict, topic_id: str, library: Path, root: Path, *, private=Non
             for file in (staging / "assets").iterdir():
                 file.replace(assets / file.name)
         return dict(topic_id=topic_id, title=topic["title"], work=topic["work"], topic=topic,
-                    destinations=[DESTINATIONS[name] for name in report["destinations"]],
+                    destinations=[DESTINATIONS[name] for name in report["destinations"] if name != "Instagram Reels"],
                     scenes=scenes)
     except (OSError, KeyError, TypeError) as exc:
         raise ValueError("Check the Scout report and private storage directory.") from exc

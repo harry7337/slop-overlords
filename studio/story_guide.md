@@ -4,13 +4,13 @@ Read the numbered source sentences at the end. Save the script as `script.json` 
 
 ## The story
 
-- **Two cuts from one story.** `youtube` runs 20–59 seconds, about 150 words. `tiktok` runs 61–90 seconds, about 210 words. Most scenes share a line. The TikTok cut adds a scene or a detail that earns its time, never padding.
+- **Two cuts from one story.** `youtube` runs 20–59 seconds, about 150 words. `tiktok` runs 65–90 seconds, aim near 70 seconds. Most scenes share a line. The TikTok cut adds a scene or a detail that earns its time, never padding.
 - **Open on the absurd fact**, in one sentence and under 14 words. No greeting and no "did you know".
 - **Every scene changes something.** Someone wants a thing, tries it, and it goes wrong. Escalate, then turn.
 - **Pay off the opening.** End on the fact that sums it up. Never on a moral, a summary or a request to follow.
 - **Sound like a friend telling it.** Short sentences, present tense, plain words. State the ridiculous part flatly and move on. Never explain a joke.
 - **Aim jokes at leaders and decisions.** Never at people or animals who were hurt, and never at a nation's people.
-- Tones: {tones}. Playful suits most stories.
+- Tones: {tones}. Default to playful. Give the narrator a point of view. Try one sharp aside, an awkward pause or a callback. A Gen Z take can be dry and understated. Avoid canned slang. Slow down for serious moments.
 
 ## The facts
 

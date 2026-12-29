@@ -16,6 +16,8 @@ MAX_BYTES = 40_000_000
 MAX_REQUEST = 4 * ((MAX_BYTES + 2) // 3) + 128_000
 TARGET = {"topic_id", "need_index", "shot_key"}
 FIELDS = {"title", "page_url", "basis", "credit", "constraints"}
+ACTIVE = ["youtube", "tiktok"]
+LEGACY = ["youtube", "instagram", "tiktok"]
 
 
 def shot_key(topic, index):
@@ -40,11 +42,18 @@ def target(report, data):
 def visual(receipt):
     """Derive all paths and eligibility from the server receipt, never the report."""
     r = receipt
+    # Local episode selects have provenance but no import confirmation. They are
+    # created by the offline cutter only, never from an upload or shortlist.
+    local = (r.get("origin") == "episode" and r.get("confirmed") is False
+             and r.get("reviewer") is None and r.get("destinations") == []
+             and re.fullmatch("[0-9a-f]{64}", r["episode_sha256"])
+             and type(r["in_ms"]) is int and r["in_ms"] >= 0)
     if (r["extension"] not in (".mp4", ".ogv", ".webm")
             or not re.fullmatch("[0-9a-f]{32}", r["asset_id"])
             or not all(re.fullmatch("[0-9a-f]{64}", r[k]) for k in ("sha256", "preview_sha256", "shot_key"))
-            or r["confirmed"] is not True or r["expires_at"] is not None
-            or r["destinations"] != ["youtube", "instagram", "tiktok"]
+            or r["expires_at"] is not None
+            or not (local or ("origin" not in r and r["confirmed"] is True
+                              and r["destinations"] in (ACTIVE, LEGACY)))
             or not 0 < r["size_bytes"] <= MAX_BYTES or not 0 < r["duration_ms"] <= 600000):
         raise ValueError("Invalid private clip receipt.")
     source = dict(provider="private", asset_id=r["asset_id"], title=r["title"], page_url=r["page_url"],
@@ -90,7 +99,7 @@ def prepare(root, data, reviewer):
             raise ValueError(str(exc)) from None
         receipt = dict(**terms, shot_key=data["shot_key"], asset_id=uuid4().hex,
                        cost_usd=float(cost) if cost else None, reviewer=reviewer, confirmed=True,
-                       destinations=["youtube", "instagram", "tiktok"], expires_at=None,
+                       destinations=ACTIVE, expires_at=None,
                        imported_at=now(), extension=ext, size_bytes=len(content),
                        duration_ms=round(seconds * 1000), sha256=digest(original),
                        preview_sha256=digest(preview))

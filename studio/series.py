@@ -1,0 +1,204 @@
+"""Cut two private, editable drafts from an episode folder and a local shot list."""
+import argparse
+import json
+import math
+import os
+from pathlib import Path
+import re
+import shutil
+import tempfile
+
+from scout.storage import digest, prepare_preview, DiscoveryError
+from . import diagram, editor, excerpts, roughcut, story, vertical
+from .animate import CUTS as TARGETS
+from .picker import ADULT
+from .store import Store, now, uid
+
+LABELS = {"youtube": "YouTube Shorts", "tiktok": "TikTok"}
+
+
+def number(value, low, high):
+    return type(value) in (float, int) and low <= value <= high
+
+
+def validate(spec):
+    if (not isinstance(spec, dict) or not isinstance(spec.get("tone"), str)
+            or spec["tone"] not in story.TONES):
+        raise ValueError("Choose a narration tone.")
+    rows = spec.get("scenes")
+    if not isinstance(rows, list) or not 2 <= len(rows) <= 24:
+        raise ValueError("Use 2 to 24 scenes.")
+    for row in rows:
+        if (not isinstance(row, dict) or not isinstance(row.get("episode"), str)
+                or not re.fullmatch(r"S\d{2}E\d{2}", row["episode"])
+                or not number(row.get("start"), 0, 86400)
+                or (row.get("pan") is not None and not number(row["pan"], 0, 1))
+                or type(row.get("extra", False)) is not bool):
+            raise ValueError("Check the episode code, start time, crop and extra flag.")
+    if len({row.get("extra", False) for row in rows}) != 2:
+        raise ValueError("Include shared scenes and at least one extra TikTok scene.")
+    for text in [spec.get("title"), spec.get("work"), *(s.get("line") for s in rows)]:
+        if (not isinstance(text, str) or not 0 < len(text.strip()) <= 4000
+                or not text.isprintable() or ADULT.search(text)):
+            raise ValueError("Provide a non-adult title, work and narration for each scene.")
+
+
+def locate(folder, codes):
+    """Accept only regular, unambiguous local episodes within this show's folder."""
+    matches = {code: [] for code in codes}
+    for path in folder.rglob("*"):
+        if path.suffix.lower() not in (".mkv", ".mp4") or path.is_symlink() or not path.is_file():
+            continue
+        for code in set(re.findall(r"(?<![A-Z0-9])S\d{2}E\d{2}(?!\d)", path.stem.upper(), re.ASCII)):
+            if code in matches and folder.resolve() in path.resolve().parents:
+                matches[code].append(path.resolve())
+    for code, paths in matches.items():
+        if len(paths) != 1:
+            raise ValueError(f"Expected one local video for {code}, found {len(paths)}.")
+    return {code: (paths[0], digest(paths[0])) for code, paths in matches.items()}
+
+
+def timing(spec, folder):
+    rows = spec["scenes"]
+    audio, chars = vertical.takes([s["line"] for s in rows], folder, story.pace(spec))
+    frames = [math.ceil(path.stat().st_size / (2 * roughcut.SAMPLES_PER_FRAME)) for path in audio]
+    for platform, (low, high) in TARGETS.items():
+        duration = sum(f for f, s in zip(frames, rows)
+                       if platform == "tiktok" or not s.get("extra")) * 1000 / vertical.FPS
+        if not low <= duration <= high:
+            raise ValueError(f"Edit the {platform} script. Measured {duration/1000:.2f}s, "
+                             f"target {low/1000:g}–{high/1000:g}s.")
+    return frames, chars
+
+
+def settings(row, frames):
+    pan = row.get("pan")
+    ms = frames * 1000 // vertical.FPS
+    drawing = row.get("diagram")
+    if drawing is not None:
+        span = drawing.get("span_ms") if isinstance(drawing, dict) else None
+        if type(span) is not int or not 0 < span <= 180000:
+            raise ValueError("Check the drawing duration.")
+        diagram.validate(drawing, span, span)
+        drawing = diagram.fit(drawing, ms, ms)
+        if not drawing:
+            raise ValueError("The drawing doesn't fit this line.")
+    v = dict(vertical.DEFAULT, framing="fit" if pan is None else "fill",
+             pan_x=500 if pan is None else round(1000*pan), diagram=drawing,
+             position=row.get("position", "bottom"), captions=row.get("captions"),
+             marks=[row["mark"]] if "mark" in row else row.get("marks", []))
+    vertical.validate(v, ms, ms)
+    return v
+
+
+def select(root, media, row, frames, work):
+    path, checksum = media
+    start = round(row["start"] * 1000)
+    code = row["episode"]
+    demux = "matroska" if path.suffix.lower() == ".mkv" else "mov"
+    assets = root / "assets"
+    assets.mkdir(mode=0o700, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=root) as tmp:
+        raw, proxy = Path(tmp)/"shot.mp4", Path(tmp)/"proxy.mp4"
+        roughcut._run(["-protocol_whitelist", "file", "-f", demux, "-ss", f"{start/1000:.3f}",
+                       "-threads", "3", "-i", str(path), "-map", "0:v:0", "-an", "-sn", "-dn",
+                       "-map_metadata", "-1", "-map_chapters", "-1", "-vf", f"fps={vertical.FPS},format=yuv420p",
+                       "-frames:v", str(frames), "-c:v", "libx264", "-crf", "16", "-preset", "veryfast",
+                       "-threads", "3", "-fs", str(excerpts.MAX_BYTES), str(raw)],
+                      f"Unable to extract the requested shot from {code}.")
+        ext, duration = prepare_preview(raw, proxy)
+        if round(duration * vertical.FPS) != frames:
+            raise ValueError(f"Not enough frames in {code} at {start/1000:g}s. Check the trim and size.")
+        key = editor.digest([checksum, start, frames])
+        receipt = dict(title=f"{work} · {code} · {start/1000:g}s", page_url="", credit=f"{work} · {code}",
+                       basis="Creator-supplied episode. Check the license for this use.",
+                       constraints="Private review. Verify terms and credit before approval.",
+                       origin="episode", episode_sha256=checksum, in_ms=start, confirmed=False, reviewer=None,
+                       shot_key=key, asset_id=uid(), destinations=[], expires_at=None, cost_usd=None,
+                       imported_at=now(), extension=ext, size_bytes=raw.stat().st_size, duration_ms=round(duration*1000),
+                       sha256=digest(raw), preview_sha256=digest(proxy))
+        clip = excerpts.visual(receipt)
+        raw.replace(root / clip["private_ref"])
+        proxy.replace(root / clip["preview_ref"])
+        return clip
+
+
+def episode_for(spec, platform, clips):
+    ident = uid()
+    scenes, needs = [], []
+    for row, (clip, v, frames) in zip(spec["scenes"], clips):
+        if platform == "youtube" and row.get("extra"):
+            continue
+        label = clip["source"]["title"]
+        terms = story.usage_defaults(clip["source"])
+        terms.update(evidence=label + " · SHA256 " + clip["receipt"]["episode_sha256"],
+                     usage_decision_id=None, sha256=clip["sha256"], expires_at=None,
+                     reviewer_id=None, allowed_destinations=[])
+        needs.append(dict(label=label, kind="scene", required=True, covered=True, sources=[clip["source"]]))
+        scenes.append(dict(scene_id=uid(), need_index=len(scenes), label=label, narration=row["line"],
+                           claims=[dict(text=row["line"], kind="theory", sources=[], review_status="creative")],
+                           usage=terms, usage_decision_id=None, alternatives=[clip], visual=clip, proposal=None,
+                           source_in_ms=0, source_out_ms=frames*1000//vertical.FPS, vertical=v))
+    title = spec["title"] + " · " + LABELS[platform]
+    topic = dict(id=ident, title=title, work=spec["work"], needs=needs, status="ready",
+                 reason="Local excerpts for review.", required=len(needs), covered=len(needs))
+    return dict(episode_id=ident, topic_id=ident, title=title, work=spec["work"], topic=topic,
+                revision=1, state="draft", created_at=now(), tone=spec["tone"], destinations=[platform], scenes=scenes)
+
+
+def build(spec, media, output):
+    """Use a new private studio. Publish the pair locally only when both drafts decode."""
+    validate(spec)
+    if output.exists():
+        raise ValueError("Use a fresh directory for the two cuts.")
+    output.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
+        root = Path(tmp)/"pair"
+        cache = root/"reviews"/"vertical"
+        cache.mkdir(parents=True)
+        frames, chars = timing(spec, cache)
+        rows = spec["scenes"]
+        edits = [settings(row, n) for row, n in zip(rows, frames)]
+        files = locate(media, {s["episode"] for s in rows})
+        clips = [(select(root, files[s["episode"]], s, n, spec["work"]), v, n)
+                 for s, n, v in zip(rows, frames, edits)]
+        report = root/"report.json"
+        report.write_text(json.dumps(dict(generated_at=now(), offline=True, downloaded_bytes=0,
+                                          destinations=list(LABELS.values()), topics=[])))
+        store = Store(root, report, "local-creator")
+        results = {}
+        for platform in TARGETS:
+            episode = episode_for(spec, platform, clips)
+            if editor.problems(episode, root, allow_pending=True):
+                raise ValueError("Check the local scene details.")
+            plan, audio, _ = vertical.plan(root, episode, cache)
+            video = vertical.render(root, episode, plan, audio, cache)
+            shutil.copyfile(video, root/f"{platform}.mp4")
+            (root/f"{platform}.srt").write_text(plan["srt"], encoding="utf-8")
+            with store.transaction() as db:
+                store.append(db, episode)
+                if platform == "tiktok":
+                    store.usage(db, episode, "vertical_voice", chars, "characters")
+                    store.usage(db, episode, "media_snapshot", sum(c["receipt"]["size_bytes"]
+                                for c, _, _ in clips), "bytes")
+            results[platform] = plan["duration_ms"]
+        root.rename(output)
+    return results
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("script", "media", "output"):
+        parser.add_argument(name, type=Path)
+    args = parser.parse_args()
+    os.umask(0o077)
+    try:
+        result = build(json.loads(args.script.read_text(encoding="utf-8")), args.media, args.output)
+    except (ValueError, OSError, DiscoveryError) as exc:
+        parser.error(str(exc))
+    for platform, ms in result.items():
+        print(f"{platform}.mp4 · {ms/1000:.2f}s · private review")
+
+
+if __name__ == "__main__":
+    main()

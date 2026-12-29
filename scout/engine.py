@@ -15,7 +15,7 @@ from .storage import Library, now, save
 
 PROVIDERS = {"commons": commons.search, "nasa": nasa.search}
 CACHE_TTL = 86400
-DESTINATIONS = ["YouTube Shorts", "Instagram Reels", "TikTok"]
+DESTINATIONS = ["YouTube Shorts", "TikTok"]
 
 
 def _string(d, key):

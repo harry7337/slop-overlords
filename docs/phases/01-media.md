@@ -78,9 +78,11 @@ No mainstream film or TV scene qualified in this pilot. Some file titles and off
 
 **Working locally.** In the studio, choose **+ Add clip** next to a missing required shot. Use a short silent MP4, MOV, WebM or OGV up to 40 MB and ten minutes. Keep the total trims and speech within the three-minute preview limit. A copyrighted excerpt without a public license can enter through this route when the creator has a documented basis for the use. Viewing links remain references.
 
-1. Inspect the clip. Enter the source title, HTTPS evidence link, basis, credit and editing and storage constraints. Leave an unknown cost blank. The creator confirms that the action matches, the clip excludes adult material, and the use permits private storage, trimming and all three platforms without expiry. The studio cannot independently verify these judgments.
+1. Inspect the clip. Enter the source title, HTTPS evidence link, basis, credit and editing and storage constraints. Leave an unknown cost blank. The creator confirms that the action matches, the clip excludes adult material, and the use permits private storage, trimming and both active platforms without expiry. The studio cannot independently verify these judgments.
 2. [The importer](../../studio/excerpts.py) uses FFmpeg to decode the file, reject audio and create a verified MP4 preview. The studio records both file hashes and the exact shot in a private receipt. Reopening the shortlist rechecks both files. A changed target, missing file or failed check loses coverage. Keep the original Scout report and picker ranking intact.
 3. Once all required shots are available, create a draft. Recheck the actual trims and intended use at editorial approval. **Shot details → Detach clip** removes a match without deleting files or changing saved drafts.
+
+A separate [local episode cutter](02-studio.md#local-episode-cuts) reads the creator’s MKV or MP4 directly and keeps the episode audio out of the private selects. It leaves the shortlist unchanged.
 
 **Next quality test.** Compare clean HD footage with the lower-resolution pilot originals in the [vertical composition pilot](02-studio.md#proposed-pilot--vertical-composition). Inspect sharpness, motion and framing after the proposed crop. Keep an explicit gap if the key detail disappears. Original animation cannot count as imported evidence.
 

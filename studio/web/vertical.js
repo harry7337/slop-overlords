@@ -23,9 +23,26 @@ function captionSize(text) {
   return Math.min(82, Math.floor(855/Math.max(1,...text.split("\n").map(textWidth))));
 }
 
+// The main player and the tools share one render, even if the editor opens
+// before the movie is ready. Keep only the current revision in memory.
+let portrait;
+function releasePortrait() {
+  portrait?.controller.abort();
+  portrait = null;
+}
+function portraitFile({episode_id, revision}, file) {
+  if (portrait?.episode_id !== episode_id || portrait.revision !== revision) {
+    releasePortrait();
+    portrait = {episode_id, revision, controller:new AbortController()};
+  }
+  const cut = portrait;
+  return cut[file] ??= api("/vertical", {episode_id, revision, file}, {signal:cut.controller.signal})
+    .catch(error => { delete cut[file]; throw error; });
+}
+
 // The scene canvas is a quick positioning aid. Only the saved cut contains the
 // actual voice, source pixels, lettering and composited animation.
-function openVertical(ep, selected, done) {
+function openVertical(ep, selected, tab, done) {
   const dialog = document.createElement("dialog");
   dialog.className = "vertical";
   dialog.setAttribute("aria-labelledby", "vTitle");
@@ -78,7 +95,7 @@ function openVertical(ep, selected, done) {
   const source = document.createElement("video");
   source.muted = source.playsInline = true;
   const files = new Map();
-  let index = ep.scenes.indexOf(selected), tab = "Framing", timeline, timing, fields, captions;
+  let index = ep.scenes.indexOf(selected), timeline, timing, fields, captions;
   let saving = false, placing, request, frame, current = 0, playing = false;
   let renderStatus;
   const initialRevision = ep.revision;
@@ -119,7 +136,6 @@ function openVertical(ep, selected, done) {
     request?.abort();
     request = new AbortController();
     const {signal} = request;
-    const get = file => api("/vertical", {episode_id:ep.episode_id, revision:ep.revision, file}, {signal});
     find("#vRevision").textContent = `Private draft · Rev ${ep.revision}`;
     find(".v-panel").hidden = true;
     canvas.hidden = find(".v-controls").hidden = true;
@@ -133,7 +149,7 @@ function openVertical(ep, selected, done) {
     }
     status.textContent = renderStatus = "Measuring narration and subtitle timings…";
     try {
-      const result = await get("timeline");
+      const result = await portraitFile(ep, "timeline");
       if (signal.aborted) return;
       timeline = result;
       download("#vSRT", new Blob([result.srt], {type:"application/x-subrip;charset=utf-8"}), "srt");
@@ -142,7 +158,7 @@ function openVertical(ep, selected, done) {
       selectScene(index);
       renderStatus = "Rendering the saved cut with narration…";
       showLayout(true);
-      const video = await get("video");
+      const video = await portraitFile(ep, "video");
       if (signal.aborted) return;
       download("#vMP4", video, "mp4");
       movie.onloadedmetadata = () => {

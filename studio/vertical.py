@@ -12,7 +12,7 @@ import textwrap
 from . import diagram, heart, importer, roughcut, story
 
 FPS = roughcut.FPS
-VERSION = "portrait-v4"
+VERSION = "portrait-v5"
 DEFAULT = dict(framing="fit", pan_x=500, pan_y=500, position="bottom", captions=None, marks=[], diagram=None)
 INK = "0x10191e"
 HOLD_MS = 200  # Hold the last frame over a gap this short. Longer gaps get a commentary card.
@@ -69,7 +69,6 @@ def _digest(value):
 
 def _speech(root, scenes, folder, speed):
     """Cache PCM by the exact voice, settings and line. Batch misses into one model load."""
-    missing, paths = {}, []
     for i, scene in enumerate(scenes):
         importer.verify(root, scene["visual"])
         if not 0 <= scene["source_in_ms"] < scene["source_out_ms"] <= scene["visual"]["duration_ms"]:
@@ -77,6 +76,13 @@ def _speech(root, scenes, folder, speed):
         text = scene["narration"]
         if not text.strip():
             raise ValueError(f"Write a line for scene {i + 1} first.")
+    return takes([s["narration"] for s in scenes], folder, speed)
+
+
+def takes(lines, folder, speed):
+    """Measure narration before choosing the out point of each local excerpt."""
+    missing, paths = {}, []
+    for text in lines:
         path = folder / (_digest([heart.cache_key(speed), text]) + ".pcm")
         if path.is_symlink():
             raise ValueError("Unsafe speech cache.")
@@ -380,13 +386,14 @@ def render(root, episode, timeline, audio, folder):
                 f"tpad=stop_mode=add:color={INK}:stop={count-shown},setpts=N/({FPS}*TB)[v{i}]",
                 f"[{2*i+1}:a]apad=whole_len={count*roughcut.SAMPLES_PER_FRAME},asetpts=PTS-STARTPTS[a{i}]"]
             merge.append(f"[v{i}][a{i}]")
-        filters.append("".join(merge) + f"concat=n={len(scenes)}:v=1:a=1[base][audio];"
+        filters.append("".join(merge) + f"concat=n={len(scenes)}:v=1:a=1[base][voice];"
+                       "[voice]loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[audio];"
                        "[base]setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709,"
                        "ass=edit.ass[video]")
         roughcut._run([*inputs, "-filter_complex_threads", "2", "-filter_complex", ";".join(filters),
                        "-map", "[video]", "-map", "[audio]", "-map_metadata", "-1", "-c:v", "libx264",
                        "-threads", "4", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p",
-                       "-r", str(FPS), "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", "cut.mp4"],
+                       "-r", str(FPS), "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", "cut.mp4"],
                       "Vertical encode failed. Check trims and FFmpeg support for libass and H.264.",
                       cwd=work, timeout=240)
         check = roughcut._run(["-progress", "pipe:1", "-i", str(target), "-map", "0:v:0", "-map", "0:a:0",

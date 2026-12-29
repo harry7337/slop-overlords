@@ -4,27 +4,29 @@ Scout is a private production tool for a daily movie and TV analysis channel. Re
 
 ## What we are building
 
-**Long-term goal.** Release one original movie, TV or comic history video every day, in two lengths: under 60 seconds for YouTube Shorts and 61–90 seconds for TikTok. Instagram Reels waits for a later phase. Scout finds a story people want to watch, checks the footage, drafts a narrated cut and learns from the results. The creator approves the script and footage, then the exact finished video and posts. Aim for $0 a month, with $5–10 available if needed.
+**Long-term goal.** Release one original movie, TV or comic history video every day, in two lengths: under 60 seconds for YouTube Shorts and 65–90 seconds for TikTok, aiming around 70. Instagram Reels waits for a later phase. Scout finds a story people want to watch, checks the footage, drafts a narrated cut and learns from the results. The creator approves the script and footage, then the exact finished video and posts. Aim for $0 a month, with $5–10 available if needed.
 
-| Piece | What it does | Status on 28 December 2026 |
+| Piece | What it does | Status on 29 December 2026 |
 | --- | --- | --- |
 | Footage sourcing | Finds, verifies and ranks usable clips for each idea | Working locally |
-| Private excerpts | Attach a documented silent clip to a missing shot, including a story chosen from completed ratings | Working locally in the studio. Tested with synthetic footage |
+| Private excerpts | Attach a documented silent clip to a missing shot, including a story chosen from completed ratings | Working locally. The separate [episode cutter](studio/series.py) also reads local shows and creates two editable drafts |
 | Scene editor | Drafts, narrates and edits an episode up to editorial approval, in a Storyteller, Playful or Gen Z tone | Working locally. Starter lines for new topics are templates |
 | AI topic picker | Collects viewer questions and creator ideas, keeps those with a real on-screen moment, ranks them on-device and sends them to Scout | Working locally on request. No schedule yet |
 | Topic evaluation | Blind creator ratings of Scout's picks against random ideas, to test whether it consistently finds good stories | First round rated on 28 December 2026. The ideas are good. The ranking is not proven better than random |
-| Vertical editing | Full-shot or portrait framing, editable subtitles, moving rings and arrows for each scene, rendered to a private 1080 × 1920 review cut | Working locally in the studio. Creator review of a real episode is still open |
+| Vertical editing | Full-shot or portrait framing, editable subtitles, moving rings and arrows for each scene, rendered to a private 1080 × 1920 review cut | Default studio view. Two local TV pairs passed independent private review. Creator review remains open |
 | Animated diagrams | Maps and timelines that explain a theory inside a vertical scene | Working locally in the studio. Richer illustration like [The Second Look](examples/eye_trace/README.md) is hand-made |
 | Fully animated episodes | Turns a topic into a sourced script, scenes and two cuts for YouTube and TikTok, with an original globe, maps and mini figures | Working locally in the studio up to script approval. Claude writes the script in a chat. Two samples, [The Pig War](examples/pig_war.json) and [the Emu War](examples/emu_war_script.json) |
 | Production render and final approval | Exports the finished vertical cut and records approval of that exact file | Planned |
 | AI quality assurance | Watches and listens to each finished cut and reports time-coded fixes | Planned |
 | Distribution | Schedules approved posts and recovers failed deliveries | Planned |
 | Optimisation | Measures retention and cost, then suggests one change at a time | Planned |
-| Daily cloud run | Runs the workflow on a schedule | Planned. Only the Phase 1 pilot is packaged |
+| Daily local run | Starts the picker, writer and independent review in order | [Proposed](docs/local-schedule.md). No scheduled task is active |
+
+**Local TV cuts.** See [shot lists and timing](docs/phases/02-studio.md#local-episode-cuts), `studio/series.py` and `tests/test_studio_series.py`. Keep scripts and media private.
 
 **Vertical editing files.** `studio/vertical.py`, `studio/diagram.py`, `studio/web/vertical.js`, `studio/web/diagram.js`, the `.vertical` styles in `studio/web/studio.css`, `tests/test_studio_vertical.py` and `tests/test_studio_diagram.py`. It also uses `portrait` and the `compose` action in `studio/store.py`, and `/api/vertical` in `studio/__main__.py`.
 
-**Creator decisions on 28 December 2026.** Every topic gets both lengths. Fully animated episodes and history topics are welcome, so an idea never has to wait for footage. Nothing made before 1990. The channel targets several countries. The code still lists Instagram as a destination and the studio's footage drafts still make one length. Ideas to start from are in [the episode list](docs/episode-ideas.md).
+**Creator decisions on 28 December 2026.** Every topic gets both lengths. Fully animated episodes and history topics are welcome, so an idea never has to wait for footage. Use movies and shows from 1990 on. The channel targets several countries. Keep media local. New cuts target YouTube and TikTok. Ordinary shortlist drafts have one timeline. Ideas to start from are in [the episode list](docs/episode-ideas.md).
 
 **Animated episode files.** `studio/toon.py` draws and `studio/animate.py` times and renders. `studio/sources.py`, `studio/shots.py`, `studio/draft.py`, `studio/story_guide.md` and `studio/web/story.*` take a topic to an approved script, through `/api/stories` and `/api/story` in `studio/__main__.py`. Tests are `tests/test_studio_animate.py` and `tests/test_studio_draft.py`. Private stories go to `library/stories/`, and cuts made from the command line to `library/animations/`. To write a requested story, follow its `brief.md`.
 
@@ -49,6 +51,7 @@ Keep entries short and factual. Leave out secrets, private ideas and blind-test 
 
 | Date | Work | State | Result and next step |
 | --- | --- | --- | --- |
+| 29 Dec 2026 | Vertical studio and local TV cuts | Done | `studio.series` cuts two private drafts from one shot list. The editor opens at 9:16. [Daily agent plan](docs/local-schedule.md) proposed. 169 tests passed. Desktop and mobile browser checks and independent review of two corrected pairs passed. Next, creator phone review and a supervised daily trial. |
 | 28 Dec 2026 | Automatic story drafting for animated episodes | Done | **Animated stories** in the studio collects sources for a topic, shows each line beside the sentences it came from, and records approval of that exact script and scenes. Claude writes the script in a chat, since Apple's on-device model refused or invented facts. First story: [the Emu War](examples/emu_war_script.json), 56.6 and 87.4 seconds. Also fixed the voice reading 10,000 as "ten, zero zero zero" in every draft, and remade the Pig War. All 164 tests, a browser check at desktop and phone widths, and an independent review whose 14 fixes were rechecked here only. Not heard by ear or watched on a phone. Next, the creator reviews the Emu War and picks how daily scripts get written. |
 | 28 Dec 2026 | Fully animated history sample, cut two ways | Done | `python -m studio.animate examples/pig_war.json` draws, narrates and saves both cuts of [The Pig War](examples/pig_war.json), 56.4 seconds for YouTube and 78.8 for TikTok. Heart now says years in pairs, which also applies to studio drafts. All 155 tests passed. An independent review asked for changes to both cuts, and the fixes were rechecked here without a second independent pass. Not heard by ear or watched on a phone. Next, the creator watches both. Then draft story files automatically from a topic and open them in the studio. |
 | 28 Dec 2026 | Narration tone and animated diagrams | Done | Each draft has a **Tone** of Storyteller, Playful or Gen Z. New drafts start Playful. **Vertical edit → Diagram** adds a moving map or timeline, always tagged as an illustration. Automatic subtitles now follow real pauses in the speech. 146 tests, a browser check at desktop and phone widths and an independent review of two sample cuts. The review's drawing and subtitle faults were fixed and rechecked here. Starter lines for new topics are still templates. Next, the creator listens to the three tones, then the production render and final approval. |

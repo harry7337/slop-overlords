@@ -1,6 +1,8 @@
 "use strict";
 const $ = s => document.querySelector(s);
 const main = $("main");
+// A refreshed draft should open on its player, even after reviewing a long scene.
+history.scrollRestoration = "manual";
 const token = new URLSearchParams(location.hash.slice(1)).get("key");
 if (token) {
   sessionStorage.setItem("key", token);
@@ -10,7 +12,7 @@ const esc = value => String(value ?? "").replace(/[&<>"']/g, c =>
   ({"&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"})[c]);
 const num = n => String(n).padStart(2, "0");
 const seconds = ms => (ms / 1000).toFixed(3);
-let episode, scene, mediaURL, controller, draftURL, draftController, dirty = false, busy = false, toastTimer;
+let episode, scene, mediaURL, controller, draftURL, subtitleURL, draftController, dirty = false, busy = false, toastTimer;
 
 function warn(error) {
   $("#error").hidden = !error;
@@ -171,6 +173,7 @@ async function home() {
   const {report, episodes, picker, evaluation, favourites = []} = await api("");
   reportActivity(true);
   clearDraft();
+  releasePortrait();
   clearMedia();
   episode = scene = null;
   dirty = false;
@@ -186,7 +189,7 @@ async function home() {
     <button class="saved row" id="stories"><span>Animated stories</span>
       <small>Told with drawings, no footage needed</small><b>Open →</b></button>
     ${favouritesPanel(favourites, report.topics)}
-    ${shortlist(report.topics, picker)}
+    ${report.topics.length || picker ? shortlist(report.topics, picker) : ""}
     <footer>Scout report · ${esc(new Date(report.generated_at).toLocaleString())}</footer>
   </div>`;
   $("#stories").onclick = () => { location.href = "/stories"; };
@@ -270,7 +273,7 @@ function addExcerpt(topic, index) {
       </div>
       <label class="check"><input required type="checkbox" name="confirmed">
         I confirm this clip matches the exact shot above, contains no adult content and may be stored privately,
-        trimmed and used on YouTube Shorts, Instagram Reels and TikTok without expiry.</label>
+        trimmed and used on YouTube Shorts and TikTok without expiry.</label>
       <p>You’ll confirm the intended use again at editorial review.</p>
       <p class="issue" role="alert"></p>
       <div class="row"><button type="button">Cancel</button>
@@ -349,30 +352,62 @@ async function openEpisode(data, selected) {
   await startReview();
 }
 function clearDraft() {
-  $("#draft")?.pause();
   draftController?.abort();
+  const player = $("#draft");
+  if (player) {
+    player.pause();
+    player.removeAttribute("src");
+    player.load();
+  }
   if (draftURL) URL.revokeObjectURL(draftURL);
-  draftURL = null;
+  if (subtitleURL) URL.revokeObjectURL(subtitleURL);
+  draftURL = subtitleURL = null;
 }
-async function prepareDraft() {
-  const player = $("#draft"), message = $("#voiceStatus");
-  if (!episode.draft_voice) {
+async function prepareDraft(vertical = true) {
+  clearDraft();
+  const player = $("#draft"), message = $("#voiceStatus"), listen = $("#listen");
+  const {episode_id, revision, draft_voice} = episode;
+  $("#draftView").classList.toggle("portrait", vertical);
+  listen.disabled = true;
+  listen.textContent = "▶ Play";
+  $("#cutDownloads").hidden = true;
+  message.textContent = vertical ? "Timing narration and subtitles…" : "Preparing landscape draft…";
+  if (!draft_voice) {
     message.textContent = "Restart the studio and open its new private link to hear Kokoro Heart.";
     return;
   }
   draftController = new AbortController();
   const {signal} = draftController;
   try {
-    const blob = await api("/narrated", {episode_id:episode.episode_id, revision:episode.revision}, {signal});
+    let start = 0;
+    if (vertical) {
+      const timeline = await portraitFile(episode, "timeline");
+      if (signal.aborted) return;
+      start = timeline.scenes.find(s => s.scene_id === scene.scene_id).start_ms / 1000;
+      subtitleURL = URL.createObjectURL(new Blob([timeline.srt], {type:"application/x-subrip;charset=utf-8"}));
+      message.textContent = "Rendering the vertical cut…";
+    }
+    const blob = vertical ? await portraitFile(episode, "video") :
+      await api("/narrated", {episode_id, revision}, {signal});
     if (signal.aborted) return;
     draftURL = URL.createObjectURL(blob);
+    if (vertical) {
+      const filename = `Scout-${episode_id.slice(0, 8)}-r${revision}`;
+      $("#cutMP4").href = draftURL;
+      $("#cutMP4").download = filename + ".mp4";
+      $("#cutSRT").href = subtitleURL;
+      $("#cutSRT").download = filename + ".srt";
+    }
+    player.onloadedmetadata = () => { if (start && !signal.aborted) player.currentTime = start; };
     player.onloadeddata = () => {
-      message.textContent = `Full draft · ${episode.draft_voice}`;
-      $("#listen").disabled = false;
+      if (signal.aborted) return;
+      message.textContent = `${player.duration.toFixed(1)} s · ${draft_voice}`;
+      $("#cutDownloads").hidden = !vertical;
+      listen.disabled = false;
     };
-    player.onerror = () => { message.textContent = "This browser could not decode the narrated draft."; };
-    player.onplay = () => { $("#listen").textContent = "Pause"; };
-    player.onpause = () => { $("#listen").textContent = "▶ Play narrated draft"; };
+    player.onerror = () => { if (!signal.aborted) message.textContent = "This browser could not decode the narrated draft."; };
+    player.onplay = () => { listen.textContent = "Pause"; };
+    player.onpause = () => { listen.textContent = "▶ Play"; };
     player.src = draftURL;
   } catch (error) {
     if (!signal.aborted) message.textContent = error.message;
@@ -381,7 +416,9 @@ async function prepareDraft() {
 function showSource(show) {
   $("#draftView").hidden = show;
   $("#sourceView").hidden = !show;
-  $("#withVoice").setAttribute("aria-pressed", String(!show));
+  const vertical = $("#draftView").classList.contains("portrait");
+  $("#withVoice").setAttribute("aria-pressed", String(!show && vertical));
+  $("#landscape").setAttribute("aria-pressed", String(!show && !vertical));
   $("#silent").setAttribute("aria-pressed", String(show));
   $(show ? "#draft" : "#source").pause();
 }
@@ -516,7 +553,6 @@ function render(selected) {
         <label class="tone">Tone<select id="tone" ${proposed ? "disabled" : ""}>${Object.entries(episode.tones).map(([key,name]) =>
           `<option value="${key}" ${key === episode.tone ? "selected" : ""}>${esc(name)}</option>`).join("")}</select></label>
         <span class="badge ${approved ? 'good' : ''}">${approved ? 'Editorial approved' : 'Draft'} · Rev ${revision}</span>
-        <button class="primary" id="verticalEdit" ${proposed ? "disabled" : ""}>Vertical edit</button>
       </div></div>
     <form class="desk">
       <aside>
@@ -534,15 +570,26 @@ function render(selected) {
         </div>
       </aside>
       <section class="footage">
-        <div class="row tabs">
-          <button type="button" id="withVoice" aria-pressed="true">Narrated draft</button>
+        <div class="row tabs" role="group" aria-label="Preview">
+          <button type="button" id="withVoice" aria-pressed="true">Vertical</button>
+          <button type="button" id="landscape" aria-pressed="false">Landscape</button>
           <button type="button" id="silent" aria-pressed="false">Silent clip ${num(scenes.indexOf(scene)+1)}</button>
         </div>
-        <div id="draftView">
+        <div id="draftView" class="portrait">
+          <div class="row cut-tools" role="group" aria-label="Edit vertical cut">
+            <button type="button" id="verticalEdit" data-edit="Framing">Framing</button>
+            <button type="button" data-edit="Subtitles">Subtitles</button>
+            <button type="button" data-edit="Annotations">Marks</button>
+            <button type="button" data-edit="Diagram">Diagram</button>
+          </div>
           <div class="screen"><video id="draft" controls playsinline preload="auto" aria-label="Narrated draft"></video></div>
           <div class="row playback">
-            <button type="button" id="listen" class="primary" disabled>▶ Play narrated draft</button>
-            <p id="voiceStatus" role="status">Preparing Kokoro Heart…</p>
+            <button type="button" id="listen" class="primary" disabled>▶ Play</button>
+            <p id="voiceStatus" role="status"></p>
+            <span id="cutDownloads" hidden>
+              <a id="cutMP4" aria-label="Download vertical MP4">MP4</a>
+              <a id="cutSRT" aria-label="Download subtitles">SRT</a>
+            </span>
           </div>
         </div>
         <div id="clip"></div>
@@ -562,17 +609,25 @@ function render(selected) {
   const form = $(".desk"), fields = form.elements;
   $("#home").onclick = () => { if (canLeave()) run(home); };
   main.querySelectorAll("[data-scene]").forEach(btn => btn.onclick = () => {
-    if (canLeave()) { warn(); render(scenes[btn.dataset.scene]); }
+    if (canLeave()) {
+      warn();
+      render(scenes[btn.dataset.scene]);
+      $(".tabs").scrollIntoView({block:"nearest"});
+    }
   });
   if ($("#approve")) $("#approve").onclick = reviewDialog;
-  $("#verticalEdit").onclick = () => {
-    $("#draft").pause();
-    $("#source").pause();
-    openVertical(episode, scene, (updated, selected) => {
-      episode = updated;
-      render(selected);
-    });
-  };
+  const tools = main.querySelectorAll("[data-edit]");
+  for (const button of tools) {
+    button.disabled = proposed;
+    button.onclick = () => {
+      $("#draft").pause();
+      $("#source").pause();
+      openVertical(episode, scene, button.dataset.edit, (updated, selected) => {
+        episode = updated;
+        render(selected);
+      });
+    };
+  }
   $("#tone").onchange = e => {
     if (scenes.some(s => s.vertical?.captions) && !confirm("Each tone is read at its own pace. Changing it resets custom subtitles in this draft. Continue?"))
       e.target.value = episode.tone;
@@ -581,7 +636,13 @@ function render(selected) {
       throw error;
     }));
   };
-  $("#withVoice").onclick = () => showSource(false);
+  function showDraft(vertical) {
+    if (vertical !== $("#draftView").classList.contains("portrait") || !draftURL || $("#draft").error)
+      prepareDraft(vertical);
+    showSource(false);
+  }
+  $("#withVoice").onclick = () => showDraft(true);
+  $("#landscape").onclick = () => showDraft(false);
   $("#silent").onclick = () => showSource(true);
   $("#listen").onclick = () => {
     const player = $("#draft");
@@ -618,14 +679,15 @@ function render(selected) {
   function markDirty() {
     if (!dirty) {
       showSource(true);
-      $("#withVoice").disabled = true;
+      $("#withVoice").disabled = $("#landscape").disabled = true;
     }
     dirty = true;
     $("#save").disabled = false;
-    $("#verticalEdit").disabled = $("#tone").disabled = true;
+    for (const button of tools) button.disabled = true;
+    $("#tone").disabled = true;
     $("#propose").disabled = true;
     if ($("#approve")) $("#approve").disabled = true;
-    $("#checks").textContent = "Save changes before opening the vertical editor.";
+    $("#checks").textContent = "Save changes to update the vertical cut.";
     $("#checks").className = "waiting";
   }
   form.oninput = e => {
@@ -665,6 +727,7 @@ async function change(action, fields) {
   else if (!["approve", "tone"].includes(action)) data.scene_id = scene.scene_id;
   episode = await api("/change", {...data, fields});
   render(episode.scenes.find(s => s.scene_id === scene.scene_id));
+  if (["save", "accept"].includes(action)) $(".tabs").scrollIntoView({block:"nearest"});
   toast(({approve_with_rights:"Editorial approval recorded", approve:"Editorial approval recorded", save:"Scene saved", propose:"Local suggestion ready",
           accept:"Suggestion accepted", discard:"Suggestion discarded",
           tone:episode.tones[episode.tone] + " tone saved. Lines you wrote stay as they are."})[action]);

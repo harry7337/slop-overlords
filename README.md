@@ -18,15 +18,24 @@ Open **`library/report.html`** in a browser. Pick a topic, then a shot and sourc
 
 ### Edit a private episode
 
-Run `.venv/bin/python -m studio` and open the private link printed in the terminal. Choose **Create draft** on a ready topic or reopen a saved episode. **Play narrated draft** plays a prefilled story using [Kokoro Heart](#local-voice-setup) and FFmpeg. Restart an older studio and open its new private link to hear Heart on existing drafts. **Silent clip** shows the original footage. Use **Save scene** after optional edits. Fan theories need no citations. **Tone** rewrites Scout’s starter lines as Storyteller, Playful or Gen Z and changes the reading pace. **Vertical edit** sets the phone framing, subtitles, moving rings or arrows and an optional animated diagram for each scene, then renders a 1080 × 1920 review cut you can download. See [the vertical editor](docs/phases/02-studio.md#vertical-editor). **Review & approve** lets you review all clip permissions together. Stop the local server with Ctrl+C.
+Run `.venv/bin/python -m studio` and open the private link printed in the terminal. Choose **Create draft** on a ready topic or reopen a saved episode. **Play** starts the vertical draft using [Kokoro Heart](#local-voice-setup) and FFmpeg. Restart an older studio and open its new private link to hear Heart on existing drafts. **Silent clip** shows the original footage. Use **Save scene** after optional edits. Fan theories need no citations. **Tone** rewrites Scout’s starter lines as Storyteller, Playful or Gen Z and changes the reading pace. **Framing**, **Subtitles**, **Marks** and **Diagram** sit above the player. Download the saved MP4 and SRT below it. **Landscape** is optional. See [the vertical editor](docs/phases/02-studio.md#vertical-editor). **Review & approve** lets you review all clip permissions together. Stop the local server with Ctrl+C.
 
 The editor stores drafts, receipts and media copies in `.studio/`. Keep this directory and the access link private. See the [studio instructions](docs/BUILD.md#run-the-local-studio) for an offline demo with interchangeable clips. The editor stops at editorial approval.
+
+### Cut a local TV episode two ways
+
+Give [the local cutter](docs/phases/02-studio.md#local-episode-cuts) a private shot list, the folder for one show and a new output directory. It creates two independently editable drafts from the same footage. The longer one includes extra scenes.
+
+```sh
+.venv/bin/python -m studio.series .studio/story.json "/path/to/show" .studio/pair
+.venv/bin/python -m studio .studio/pair/report.json --data .studio/pair --open --port 0
+```
 
 ### Make a fully animated video
 
 Open the studio, choose **Animated stories** and type a topic. Scout collects sources, then gives you a request to paste into a Claude chat, which writes the script. Review each line beside its sources, make both cuts and approve. See [the steps](docs/phases/02-studio.md#from-a-topic-to-an-approved-script).
 
-To render a story file by hand, run `.venv/bin/python -m studio.animate examples/pig_war.json`. It draws and narrates a comic history story, then saves a cut under 60 seconds for YouTube and one over 60 for TikTok in `library/animations/pig_war/`. It needs the [local voice](#local-voice-setup) and FFmpeg, and no footage. Copy the example to write another story. See [how it works](docs/phases/02-studio.md#fully-animated-episodes).
+To render a story file by hand, run `.venv/bin/python -m studio.animate examples/pig_war.json`. It draws and narrates a comic history story, then saves a cut under 60 seconds for YouTube and one of 65–90 seconds for TikTok in `library/animations/pig_war/`. It needs the [local voice](#local-voice-setup) and FFmpeg, and no footage. Copy the example to write another story. See [how it works](docs/phases/02-studio.md#fully-animated-episodes).
 
 ### Pick today's story
 

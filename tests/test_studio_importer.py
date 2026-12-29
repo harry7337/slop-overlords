@@ -67,12 +67,18 @@ class ImportTests(unittest.TestCase):
     def create(self, name="movement"):
         return draft(self.report, name, self.library, self.root)
 
+    def test_old_report_loads_but_new_drafts_use_active_platforms(self):
+        self.assertEqual(self.report["destinations"], ["YouTube Shorts", "TikTok"])
+        self.report["destinations"] = ["YouTube Shorts", "Instagram Reels", "TikTok"]
+        self.assertEqual(self.create()["destinations"], ["youtube", "tiktok"])
+        self.assertIn("Instagram Reels", self.report["destinations"])
+
     def test_rank_and_snapshot_survive_report_and_library_removal(self):
         before = self.path.read_bytes()
         self.assertEqual(read_report(self.path), self.report)
         episode = self.create()
         self.assertEqual(before, self.path.read_bytes())
-        self.assertEqual(episode["destinations"], ["youtube", "instagram", "tiktok"])
+        self.assertEqual(episode["destinations"], ["youtube", "tiktok"])
         a, b = episode["scenes"]
         self.assertNotEqual(a["scene_id"], b["scene_id"])
         self.assertEqual([a["need_index"], b["need_index"]], [0, 1])
