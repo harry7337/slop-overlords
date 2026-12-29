@@ -39,7 +39,7 @@ Scout is a private production tool for a daily movie and TV analysis channel. Re
 | Fully animated episodes | Turns a topic into a sourced script, scenes and two cuts for YouTube and TikTok, with an original globe, maps and mini figures | Working locally in the studio up to script approval. Claude writes the script in a chat. Examples include [The Pig War](examples/pig_war.json), [the Emu War](examples/emu_war_script.json) and [the Whisky War](examples/whisky_war.json) |
 | Production render and final approval | Exports the finished vertical cut and records approval of that exact file | Planned |
 | QA reviewer | Measures, listens to and reads each finished cut on this Mac, then a fresh agent judges the picture and story. Reports time-coded fixes that go back to Crafter | Working locally on request, through Codex or a [handoff](docs/phases/02-studio.md#ai-quality-assurance) |
-| Publisher | An agent writes the title, caption and hashtags. Plain code uploads the approved post to YouTube, and to TikTok through Buffer | Working on request, on the creator's [standing permission](docs/phases/03-distribution.md#standing-permission) for now. Posts are public on both platforms. See [how it works](docs/phases/03-distribution.md) |
+| Publisher | An agent writes the title, caption, hashtags and translations, and a fresh one [checks them](docs/phases/03-distribution.md#the-post-check). Plain code uploads the approved post to YouTube, and to TikTok through Buffer | Working on request, on the creator's [standing permission](docs/phases/03-distribution.md#standing-permission) for now. Posts are public on both platforms. See [how it works](docs/phases/03-distribution.md) |
 | Optimisation | Measures retention and cost, then suggests one change at a time | Planned |
 | Daily local run | Picker, research or Spotter, Crafter, independent QA and publisher | [Active on this Mac](docs/local-schedule.md) from 30 December 2026 at 00:00, 05:00, 10:00 and 15:00 London time. First unattended run pending |
 
@@ -49,7 +49,7 @@ Scout is a private production tool for a daily movie and TV analysis channel. Re
 
 **Crafter files.** `./crafter`, `studio/crafter.py`, its instructions `studio/crafter.md`, `examples/crafter_shots.json` and `tests/test_crafter.py`. Original sound runs through `studio/series.py`, `studio/roughcut.py` and `studio/vertical.py`. Tunes are written in `studio/tunes.py` and mixed by `studio/music.py`, with `tests/test_studio_music.py`.
 
-**Publisher files.** `./publisher`, `distribution/`, its instructions `distribution/publisher.md` and `tests/test_distribution.py`. Runs, approvals and delivery records are in `.studio/publisher/`, and keys are in the macOS Keychain. Only the creator runs `connect`. `approve` needs the creator in a terminal unless the [standing permission](docs/phases/03-distribution.md#standing-permission) is on.
+**Publisher files.** `./publisher`, `distribution/`, its instructions `distribution/publisher.md`, the post checker's `distribution/reviewer.md` and `tests/test_distribution.py`. Runs, approvals and delivery records are in `.studio/publisher/`, and keys are in the macOS Keychain. Only the creator runs `connect`. `approve` needs the creator in a terminal unless the [standing permission](docs/phases/03-distribution.md#standing-permission) is on.
 
 **QA files.** `./qa`, `studio/qa.py`, `studio/Senses.swift`, `studio/reviewer.md` and `tests/test_qa.py`. `studio/agent.py` starts a fresh agent for both Crafter and the reviewer.
 

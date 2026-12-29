@@ -2,12 +2,13 @@
 
 **Status on 29 December 2026.** YouTube and TikTok are connected. The first pair went up as private drafts and the creator published both by hand, so Buffer does reach TikTok. Read the [build guide](../BUILD.md) and [shared contracts](../CONTRACTS.md) first.
 
-The publisher has two halves. **An agent writes the post**: title, caption, hashtags and TikTok cover. **Plain code uploads it**, with no model and no browser, so one approved post always makes the same request. The agent never sees a key, and the uploader never chooses a word. Between them, the creator approves the exact video and post, or has given a [standing permission](#standing-permission).
+The publisher has two halves. **An agent writes the post**: title, caption, hashtags, translations and TikTok cover. A second, fresh agent [checks it](#the-post-check). **Plain code uploads it**, with no model and no browser, so one approved post always makes the same request. The agent never sees a key, and the uploader never chooses a word. Between them, the creator approves the exact video and post, or has given a [standing permission](#standing-permission).
 
 ## Daily use
 
 ```sh
 ./publisher write .studio/crafter-runs/<run>/cuts
+./publisher review
 ./publisher approve
 ./publisher send
 ./publisher send --live
@@ -16,11 +17,12 @@ The publisher has two halves. **An agent writes the post**: title, caption, hash
 
 | Step | What happens |
 | --- | --- |
-| `write` | One fresh agent writes both posts from the lines, shot notes and times. Add `--handoff` to give the brief to another agent, then `--finish <run>`. Edit `post.json` to change anything. |
+| `write` | One fresh agent writes both posts from the lines, shot notes and times. A second one checks them, and one round of fixes goes back to the writer. Add `--handoff` to give the brief to another agent, then `--finish <run>`. After a handoff, run `review` yourself. Edit `post.json` to change anything. |
+| `review` | Runs the [post check](#the-post-check) again, which any edit needs. It takes `--handoff` and `--finish <run>` too. To have the writer fix what it found, use `write <cuts> --revise <run>`. |
 | `approve` | Creator only, in a terminal, unless `--standing` is added. Shows each post and asks two questions, plus one for each fix QA left open. Posts go public as soon as they are sent, unless you add `--draft` or `--at "2027-01-15 18:00"` in local time. |
 | `send` | Shows the exact request and anything holding it up. Sends nothing. |
 | `send --live` | Uploads what was approved. Running it twice changes nothing. |
-| `status` | Reads every upload back from its platform. |
+| `status` | Reads every upload back from its platform, and says if the live words, hashtags or translations differ from the approved ones, or if any country is blocked. |
 
 `approve` and `send` accept a run folder and `--platform`. Without a run they use the newest one.
 
@@ -30,6 +32,23 @@ The publisher has two halves. **An agent writes the post**: title, caption, hash
 | `--at` | Uploads as private now. YouTube makes it public at that time, which leaves time to notice a copyright claim. | Buffer holds it and posts at that time. |
 | `--now` (the default) | Public straight away | Buffer shares it straight away, without its queue. TikTok had the first one within two minutes. |
 
+## Viewers all over the world
+
+On 29 December 2026 the creator asked for videos to reach viewers everywhere, India especially. Checked the same day.
+
+- **Nothing limits a post to the UK.** A public post can be watched in any country where the platform works. All ten live YouTube videos had no country blocks. Neither YouTube's upload API nor Buffer has a setting that aims a post at a country.
+- **TikTok can't reach India.** The government [blocked it in 2020](https://techcrunch.com/2025/08/22/tiktok-denies-india-comeback-after-reports-of-website-going-live) and no report since shows that lifted. For now India means YouTube Shorts. Instagram Reels would be the second way in, and it waits for its [later phase](#not-done-yet).
+- **YouTube posts carry four more languages.** Each has a title and caption in Hindi, Spanish, Portuguese and Indonesian. YouTube [shows people the version in their language](https://support.google.com/youtube/answer/4792576), and those can appear in its search. The list is `LANGUAGES` in `distribution/post.py`. Posts also say the video is in English, which YouTube [needs before it takes translations](https://developers.google.com/youtube/v3/docs/videos).
+- **The voice stays English.** YouTube can [dub English into Hindi](https://support.google.com/youtube/answer/15569972) by itself, and turns that on by default for channels it accepts. The API has no switch for it. The creator can check it in the YouTube Studio app, under **Settings**, then **Automatic dubbing**. YouTube's page doesn't say whether Shorts are included, and videos with a copyright claim aren't.
+- **Hashtags don't choose a country.** They say what a video is about, and the same tag leads to the same place everywhere. YouTube [can remove a video](https://support.google.com/youtube/answer/6390658) for unrelated ones, so India is never tagged just for reach.
+- **TikTok starts near home.** Its [own page](https://www.tiktok.com/transparency/recommendation-system/) lists the region a video was posted from and the author's language among its signals, and gives no way to change them. What helps is a post that people anywhere understand.
+
+### The post check
+
+A fresh agent follows [its instructions](../../distribution/reviewer.md) and marks the hashtags, words and translations of each post `pass` or `fix`. It looks for misspelt, misleading or misplaced hashtags, claims the video doesn't make, phrases that only work in one country and translations that sound wrong or change the meaning. It never edits. The verdict counts only for those exact words.
+
+A post going out on the standing permission, including every scheduled one, needs a pass. The creator can approve a post without one in a terminal, because they read the words there. No person who speaks the four languages has read the translations.
+
 ## Standing permission
 
 On 29 December 2026 the creator paused the approval step, because answering in a terminal is a chore. While `.studio/publisher/standing.json` exists, an agent can approve a post with `./publisher approve <run> --standing --now`. The creator wants posts published, not scheduled, so `--standing` refuses `--at` and `--draft`. Delete the file to go back to approving each post. Anything approved but not yet sent is then held.
@@ -38,6 +57,7 @@ On 29 December 2026 the creator paused the approval step, because answering in a
 {"given_at": "2026-12-29", "words": "<what the creator said>", "daily_limit": 5}
 ```
 
+- **A passing [post check](#the-post-check) is required** for the words, hashtags and translations.
 - **A full QA pass is required.** With nobody watching the cut first, an open picture or story fix isn't enough. The creator can still accept one in a terminal.
 - **`daily_limit`** counts stories per platform since midnight on this Mac.
 - **The record is honest.** The approval holds the creator's words, `reviewer_id` is `standing permission` and `confirmed` is empty, because nobody confirmed anything about that cut.
@@ -82,7 +102,7 @@ Buffer's pages disagree about personal TikTok accounts. Its [current page](https
 
 - **QA first.** Approval needs a full `pass` from [QA](02-studio.md#ai-quality-assurance) on that exact file. The one exception is a picture or story fix, which is a reviewer's opinion. The creator can accept it while approving, and the approval records which one. A fault this Mac measured, a missing check or a newer review that doesn't pass still holds the post.
 - **Approval is exact.** It covers the file's digest, words, label, account and timing. Any change needs a fresh approval. A script without a terminal can't approve unless the standing permission is on.
-- **The words are checked.** Limits, three to five hashtags, no links or @ names, and no number the video never says. Code can't check every claim, so read the post.
+- **The words are checked.** Code holds the limits, three to five hashtags, no links or @ names, and no number the video never says. The [post check](#the-post-check) reads the rest.
 - **The right account.** Each upload first asks the platform which account it is signed in to.
 - **One post per story and platform.** Sending is claimed on disk before any upload. A new version waits until the old post is deleted and `status` has seen that.
 - **AI label.** On for TikTok, which [requires a label](https://support.tiktok.com/en/using-tiktok/creating-videos/ai-generated-content) on realistic AI audio. Off for YouTube, which [asks about realistic altered scenes and people](https://support.google.com/youtube/answer/14328491?hl=en). Neither page names an AI narrator, so this is a judgement. Change `ai_label` in `post.json` before approving.
@@ -104,7 +124,8 @@ Buffer's pages disagree about personal TikTok accounts. Its [current page](https
 | File | Job |
 | --- | --- |
 | `distribution/publisher.md` | The agent's instructions. Edit these to change the style. |
-| `distribution/post.py` | The brief, the checks, the manifest and the approval |
+| `distribution/reviewer.md`, `distribution/review.py` | The post checker's instructions, its brief and its verdict |
+| `distribution/post.py` | The brief, the limits, the manifest and the approval |
 | `distribution/deliver.py` | Claims, records and recovery |
 | `distribution/youtube.py`, `distribution/tiktok.py` | One module per platform |
 | `distribution/accounts.py`, `distribution/wire.py` | Sign-in and Keychain, and one HTTPS request |
@@ -116,4 +137,6 @@ Runs, approvals and [delivery records](../CONTRACTS.md#studio-to-distribution) a
 1. **A smoother manual route for TikTok.** A draft has to be opened in Buffer and added to the queue by hand. The creator wants to improve this later. Posts now skip that step by default, because Buffer shares them straight away.
 2. **A deleted TikTok video.** Buffer still calls it sent after it is deleted on TikTok, so its record stays `published` and holds back a new version.
 3. **A release panel in the studio**, so approving doesn't need a terminal.
-4. **Instagram**, in a later phase. Buffer supports it.
+4. **Instagram**, in a later phase. Buffer supports it. It would also reach India, where TikTok is blocked.
+5. **Translations on the ten YouTube videos already live.** Editing a live video needs a wider YouTube permission than the sign-in has, so the creator would have to connect again.
+6. **A real upload with translations.** The code follows Google's documentation and passes against a pretend YouTube. YouTube's daily cap was full when it was built.

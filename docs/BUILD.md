@@ -11,7 +11,7 @@ Build a private local workflow for **up to five new stories per batch, four batc
 3. **[Crafter](phases/02-studio.md#crafter) makes the cut.** It chooses the shots, writes the lines and decides when the original sound plays. The studio combines the clips, any animation, Heart narration and subtitles into a private export.
 4. **The [QA reviewer](phases/02-studio.md#ai-quality-assurance) checks it.** This Mac measures, listens and reads the subtitles, then a fresh agent judges the picture and story. It flags problems with timestamps and suggests fixes. Check the corrected cut again. Hold either version if a check is missing or a fix remains open.
 
-5. **The [publisher](phases/03-distribution.md) writes the post and uploads it.** An agent writes the title, caption and hashtags. With the applicable approval, plain code uploads to YouTube, and to TikTok through Buffer.
+5. **The [publisher](phases/03-distribution.md) writes the post and uploads it.** An agent writes the title, caption, hashtags and translations for viewers all over the world, and a fresh one [checks them](phases/03-distribution.md#the-post-check). With the applicable approval, plain code uploads to YouTube, and to TikTok through Buffer.
 
 ## Current progress
 
