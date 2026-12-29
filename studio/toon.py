@@ -137,7 +137,7 @@ COSTUMES = dict(  # coat, trousers, hat
     general=(NAVY, "8FA6C9", "plume"), emperor=("33405E", "2B3448", "spike"),
     judge=("3A3A44", "2B2B33", "wig"), minister=("3A3F4C", "2B2F39", "homburg"),
     officer=("9C8653", "7F6D45", "cap"), digger=("9C8653", "7F6D45", "slouch"),
-    politician=("6B4A35", "46301F", "bowler"), senator=("2F5D50", "26443C", "hair"),
+    politician=("6B4A35", "46301F", "bowler"), senator=("2F5D50", "26443C", "hair"), doctor=("F4F6F8", "46536B", "hair"),
     king=("7A2A55", "E9E4D8", "crown"), sailor=("F2EFE6", "26396B", "sailor"))
 MOODS = ("calm", "angry", "shock", "happy")
 POSES = dict(down=(12, -12), up=(150, -150), point=(12, -95), hips=(38, -38), hold=(70, -70))
@@ -331,6 +331,12 @@ def figure(p, m, t, look="settler", mood="calm", pose="down", talk=False, seed=0
         p(m, "m -24 -164 b -34 -120 -34 -80 -30 -32 l 30 -32 b 34 -80 34 -120 24 -164", "F2EFE6", INK, 3)
         for x, y in ((-8, -130), (10, -98), (-10, -66)):
             p(m, oval(x, y, 4, 7), INK, None)
+    elif look == "doctor":
+        p(m, bar(0, -100, 0, -36, 4), "9AA4AF", None)
+        p(m, box(18, -84, 30, 26, 4), WHITE, "9AA4AF", 4)
+        p(m, box(30, -98, 6, 22, 2), "3D63B8", INK, 2)  # A pen. The red cross is a protected emblem.
+        p(m, "m -30 -162 b -34 -100 -8 -92 0 -92 b 8 -92 34 -100 30 -162 l 22 -162 b 24 -110 6 -101 0 -101 b -6 -101 -24 -110 -22 -162", "2B2F39", None)
+        p(m, oval(0, -88, 11), "9AA4AF", INK, 3)
     elif look == "sailor":
         p(m, "m -40 -164 l 40 -164 0 -104", "26396B", INK, 3)
     elif look == "judge":
