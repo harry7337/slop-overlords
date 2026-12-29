@@ -68,14 +68,14 @@ The last `--finish` writes `shots.json` and `report.md`, which lists every shot 
 ./crafter "Who left the door open?" --shots .studio/spotter-runs/<run>/shots.json --media "/path/to/show" --render
 ```
 
-- **Cuts.** Two stretches either side of a cut never share a shot. FFmpeg scores every frame change. A cut is a jump that lasts one frame, so cuts between two dark shots count and a fast arm doesn't. A take over 12 seconds is split into numbered pieces.
+- **Cuts.** Two stretches either side of a cut never share a shot. FFmpeg scores every frame change, and a cut is a jump that lasts one frame, so cuts between two dark shots count and a fast arm doesn't. Fast action and flashing lights hide cuts from that score, so the Mac also compares thumbnails of neighbouring frames. When unsure it splits the shot. A take over 12 seconds is split into numbered pieces.
 - **Dialogue.** A text subtitle track or an `.srt` beside the episode is used if it covers the whole episode. Blu-ray subtitles are pictures and forced tracks hold only foreign lines, so those episodes are transcribed on this Mac. Expect wrong names.
 - **Crops.** `pan` is set only when everything the description names fits the crop at the start, middle and end. Otherwise it is left out, and Crafter uses the full frame.
 - **Original sound.** `original_ms` needs something sudden in the sound, no word cut in half, and enough level to sit beside Heart. `gain_db` is measured. The checker must also see an action that carries the moment.
-- **Speed.** The first idea from a 47 minute episode takes about 80 seconds to set up. The study is kept in `.studio/episodes/`, so the next idea takes about 5.
+- **Speed.** The first idea from a 47 minute episode takes 40 to 80 seconds to set up. The study is kept in `.studio/episodes/`, so the next idea takes about 5.
 - **What leaves the Mac.** Small stills, the episode's dialogue and the idea go to the agent. Paths, episode codes, clock times, video and audio stay here. To run all three steps through Codex, replace `--handoff` with `--frames`, which is your consent to send the stills.
 
-**Known limits.** One episode at a time, named like `S01E03`. A slow dissolve between two shots isn't measured, so the describer and checker are told to look for one. Nobody listens to the sound moments. A damaged or half-downloaded file stops with a message.
+**Known limits.** One episode at a time, named like `S01E03`. A slow dissolve between two shots isn't measured, so the describer and checker are told to look for one. Shots under 0.6 seconds are left out, which can lose a very quick blow. Two runs of the same idea pick different shots, so read the report before using the list. Nobody listens to the sound moments. A damaged or half-downloaded file stops with a message.
 
 ## Crafter
 

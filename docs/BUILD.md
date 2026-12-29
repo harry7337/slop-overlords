@@ -15,6 +15,27 @@ Build a private local workflow for **one original movie, TV or comic history vid
 
 ## Current progress
 
+**Checked shot lists on 29 December 2026.** [`./spotter`](phases/02-studio.md#spotter) turns a story idea and one local episode into the shot list Crafter works from. The Mac measures every cut, crop and sudden sound. Three fresh agents then find, describe and check the shots. It is the step between the picker and Crafter that was done by hand.
+
+The trial used Breaking Bad's *Fly* and the idea behind the first cut. Fresh agents judged both lists under the same instructions.
+
+| | Made by hand, after its correction | Spotter |
+| --- | --- | --- |
+| Shots | 25 | 59, from 39 moments |
+| Shots with a cut inside | 6, two of them not mentioned | 0 |
+| Descriptions judged right | 6 | 57. The other two were corrected |
+| Phone crops judged to lose something | 5 of 19 | 5 of 21, all changed to the full frame |
+
+Its 16 remaining crops hold their subject at the start, middle and end. Crafter accepts the list, and its brief holds no path, episode code or clock time.
+
+- **The lists tell the story differently.** Only 9 of the 25 hand-picked moments are in this run. It has the pills going into the mug and the fly on Jesse's shoe, but not Walt hitting the floor. An earlier run of the same idea, `20261229T115243Z-9f9c56de`, has that fall with its sound. The two runs share 19 of about 40 picks.
+- **Fast cuts were being missed.** The describer noticed one in the middle of a swing. FFmpeg's score hides cuts behind fast action and flashing lights. The spotter now compares whole pictures too, which split *Fly* in 15 more places. Five are real cuts inside the story, and most of the rest are in the opening and credits. It also found real missed cuts in episodes of *The Boys* and *Stranger Things*.
+- **Subtitles in the Breaking Bad files are pictures**, so dialogue comes from on-device speech and has wrong names.
+
+All 241 tests passed. Unverified: no cut has been made from the new list, nobody listened to the sound moments, and the Codex route is untested. No provider charges.
+
+**Next.** Make the *Fly* cut again from the new list and put it through QA. A Crafter brief is ready in `.studio/crafter-runs/20261229T122122Z-edfb336a`.
+
 **Publisher on 29 December 2026.** [`./publisher`](phases/03-distribution.md) takes a finished cut to YouTube and TikTok through APIs, with no browser. An agent writes the words and code does the upload. TikTok's own API turns away tools made for uploading to your own account, so TikTok goes through Buffer's free plan. YouTube stopped locking uploads from unaudited projects to private on 2 November 2026, so its own API now works for a personal tool.
 
 All 25 publisher tests passed against pretend services, covering dropped uploads, lost replies, two workers at once and changes after approval. Twelve deliberate breaks were each caught, two of them only after the tests were tightened. Every Buffer field used is in its published schema. A fresh agent wrote real posts for the *Fly* pair and they passed the checks. Unverified: signing in, and any real upload. No accounts, uploads or charges.
@@ -33,13 +54,13 @@ QA now reads the level the animator measured, so silent music can't pass again. 
 
 Fresh reviewers passed the story on both, and every local check passed. They still want three picture fixes, and the frames confirm each one:
 
-- "Except he's holding Jesse's ladder" plays mostly over Jesse's back, at 35.0 seconds on YouTube and 45.6 on TikTok. The wide ladder shot shows it better.
+- "Except he's holding Jesse's ladder" plays mostly over Jesse's back, at 35.0 seconds on YouTube and 45.6 on TikTok. The reviewer suggested the wide ladder shot, but that doesn't show it either. Walt is asleep in a chair with his hand in his lap.
 - The crop cuts off the fly when it "lands next to Jesse", at 37.3 seconds on YouTube. The full frame has it.
 - Walt's hand is too dark to read at 52.2 seconds on TikTok.
 
 All 200 offline tests passed. The viewing page at `library/review-03/index.html` played all 12 cuts at desktop and phone widths in headless Helium. Nobody has listened by ear or watched on a phone. The Codex route for the reviewer is untested because its quota ran out. No provider charges, approvals or uploads.
 
-**Next.** Every fix still open in this cut came from describing shots by hand. Build the step that turns a picked idea into a checked shot list, with real cut points and crops that keep the thing being named in view.
+Every fix still open in this cut came from describing shots by hand, which is what the spotter now replaces.
 
 **Crafter and the sound mix on 29 December 2026.** [Crafter](phases/02-studio.md#crafter) now makes the edit in a fresh session, from a shot list, an animated story's sources or a bare topic. Two instruction files gave different treatments of the same brief. One independent run chose 11 shots from a synthetic list, placed an original sound beat and rendered 44.0 and 66.5 seconds. Codex then ran out of quota, so a run can also be handed to another agent and finished later.
 
@@ -51,7 +72,7 @@ TV cuts can play up to six seconds of the show's own sound at a time. Narration 
 
 All 169 offline tests passed. Headless Helium at 1440 × 1000 and 390 × 844 verified default portrait playback and editing with synthetic footage. The four real TV cuts played in the local viewing page at desktop and phone widths. Both private studios reopened on a phone-sized viewport. Reviewers checked sampled frames and audio separately. No physical phone, live platform overlay or release workflow was tested. No provider charges. No approval, schedule or upload occurred.
 
-**Next.** Get creator feedback on pacing and humour, then trial [one daily local agent run](local-schedule.md) under supervision. The shot list still needs an editor or agent to find exact in points and write each line. Recheck timing after manual edits. The two drafts are independent after creation.
+**Next.** Get creator feedback on pacing and humour, then trial [one daily local agent run](local-schedule.md) under supervision. The [spotter](phases/02-studio.md#spotter) now finds exact in points, and Crafter writes each line. Recheck timing after manual edits. The two drafts are independent after creation.
 
 **Automatic story drafting on 28 December 2026.** A topic now becomes a sourced script, staged scenes and two cuts to approve in the studio. See [the steps](phases/02-studio.md#from-a-topic-to-an-approved-script). The script is written by Claude in a chat, not by the studio. The first story, *The time Australia fought the emus*, runs 56.6 and 87.4 seconds. Both cuts measured −15.2 LUFS, with no black frames and no still picture longer than 0.6 seconds.
 
@@ -90,7 +111,7 @@ In temporary libraries, headless Helium at 1440 × 1000 and 390 × 844 verified 
 | Phase | Last verified state | Next action |
 | --- | --- | --- |
 | [1 · Media sourcing](phases/01-media.md) | Working locally. Four pilot topics, three imported silent videos, two topics ready for review. Cloud package prepared, deployment unverified. | [Private imports](phases/01-media.md#private-clip-imports) work locally. Next, match suggested shots to the creator’s local episodes. |
-| [2 · Production studio](phases/02-studio.md) | Local editor with prefilled fan theories in three tones, Kokoro Heart narration, optional edits, vertical review cuts with animated diagrams and combined clip rights review. Animated stories from a topic to an approved script. On-device topic picker and blind rating round. Crafter and the QA reviewer, with one correction round between them. | Turn a picked idea into a checked shot list, the one step between the picker and Crafter that is still done by hand. Then build the [production render](phases/02-studio.md#third-milestone--narrate-caption-and-render) and [final approval](phases/02-studio.md#fourth-milestone--final-review-and-handoff). |
+| [2 · Production studio](phases/02-studio.md) | Local editor with prefilled fan theories in three tones, Kokoro Heart narration, optional edits, vertical review cuts with animated diagrams and combined clip rights review. Animated stories from a topic to an approved script. On-device topic picker and blind rating round. The spotter, Crafter and the QA reviewer, with one correction round between the last two. | Make the *Fly* cut again from the spotter's shot list and put it through QA. Then build the [production render](phases/02-studio.md#third-milestone--narrate-caption-and-render) and [final approval](phases/02-studio.md#fourth-milestone--final-review-and-handoff). |
 | [3 · Distribution](phases/03-distribution.md) | The publisher writes, approves and uploads posts, tested against pretend services. No account connected and nothing uploaded. | The creator [connects both accounts](phases/03-distribution.md#connect-the-accounts-once), then one private test upload of a cut that has passed QA. |
 | [4 · Optimisation](phases/04-optimisation.md) | Planned. No live viewing data collected. | Use sample delivery records, scene timings and retention data until a post exists. |
 
