@@ -108,7 +108,6 @@ Runs, approvals and [delivery records](../CONTRACTS.md#studio-to-distribution) a
 ## Not done yet
 
 1. **A smoother manual route for TikTok.** A draft has to be opened in Buffer and added to the queue by hand. The creator wants to improve this later. `--now` and `--at` skip that step.
-2. **A cut with a full QA pass.** None has one yet. The first pair went out with one picture fix the creator accepted.
-3. **A deleted TikTok video.** Buffer still calls it sent after it is deleted on TikTok, so its record stays `published` and holds back a new version.
-4. **A release panel in the studio**, so approving doesn't need a terminal.
-5. **Instagram**, in a later phase. Buffer supports it.
+2. **A deleted TikTok video.** Buffer still calls it sent after it is deleted on TikTok, so its record stays `published` and holds back a new version.
+3. **A release panel in the studio**, so approving doesn't need a terminal.
+4. **Instagram**, in a later phase. Buffer supports it.

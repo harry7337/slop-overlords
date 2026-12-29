@@ -15,6 +15,28 @@ Build a private local workflow for **one original movie, TV or comic history vid
 
 ## Current progress
 
+**Five stories posted, on 29 December 2026.** The creator asked for music under film and TV cuts, up to five videos that day, and no approval step for now. All ten cuts passed QA in full and went out on the [standing permission](phases/03-distribution.md#standing-permission).
+
+| Story | Tune | YouTube, TikTok | Correction rounds | Public |
+| --- | --- | --- | --- | --- |
+| The Whisky War, animated | `hop` | 48.5, 68.9 s | None | 14:30 |
+| *Stranger Things*, the alphabet wall as a text message | `sneak` | 50.6, 66.0 s | One | 15:45 |
+| *The Boys*, Homelander's report card as a dad | `strut` | 49.5, 67.0 s | One | 17:30 |
+| *Breaking Bad*, who killed the RV's battery | `sneak` | 53.7, 67.7 s | Two | 19:00 |
+| *Prisoner of Azkaban*, the clue 26 minutes early | `caper` | 50.8, 65.4 s | Three | 20:30 |
+
+- **Fresh reviewers were worth it.** All four film and TV pairs came back once with a real fault, such as a light said to blink that didn't. The second Azkaban reviewer doubted "Nobody asks". The film has someone ask "What?" there.
+- **Check quoted moments against the dialogue.** The spotter's episode index has every line with its time, so a claim about what is said takes seconds to settle.
+- **Dark shots.** Scenes lit by candles were almost black on a phone. The cutter now [brightens them](phases/02-studio.md#local-episode-cuts).
+- **Loud moments.** The generator explosion peaked at −0.1 dBFS after encoding. A limiter now leaves headroom.
+- **A frame too long.** Lettering could stay on the next shot's first frame. Its times now round down.
+- **The careful text reader failed.** A macOS service got stuck, so QA read subtitles with the [plainer reader](phases/02-studio.md#ai-quality-assurance) and passed doubtful lines to the reviewer. A restart should bring the careful one back.
+- **Incomplete files.** Some local episode files are incomplete and can't be studied, so their stories wait.
+
+All 261 tests passed. Nobody has listened to the music or watched a cut in full. Any copyright claim would show in YouTube Studio. Stills and dialogue from the episodes went to agents. No provider charges.
+
+**Next.** The creator listens to the tunes and says which suit. Then a smoother manual route from Buffer.
+
 **The *Fly* pair from the checked shot list, on 29 December 2026.** Crafter made a new pair from the spotter's 59 shots, arguing that Jesse is the best parent in *Breaking Bad*. The cuts run 51.6 and 68.3 seconds and play in `library/review-04/index.html`. Each was reviewed by its own fresh agent, with still frames, which the creator allowed for this pair only. The creator then approved the pair, and both are uploaded as private drafts.
 
 | | First version | After one correction |

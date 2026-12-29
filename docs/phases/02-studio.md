@@ -75,7 +75,7 @@ The last `--finish` writes `shots.json` and `report.md`, which lists every shot 
 - **Speed.** The first idea from a 47 minute episode takes 40 to 80 seconds to set up. The study is kept in `.studio/episodes/`, so the next idea takes about 5.
 - **What leaves the Mac.** Small stills, the episode's dialogue and the idea go to the agent. Paths, episode codes, clock times, video and audio stay here. To run all three steps through Codex, replace `--handoff` with `--frames`, which is your consent to send the stills.
 
-**Known limits.** One episode at a time, named like `S01E03`. A slow dissolve between two shots isn't measured, so the describer and checker are told to look for one. Shots under 0.6 seconds are left out, which can lose a very quick blow. If a cut splits the blow, add both halves to a copy of the list as one entry and describe the cut. Two runs of the same idea pick different shots, so read the report before using the list. Nobody listens to the sound moments. A damaged or half-downloaded file stops with a message.
+**Known limits.** One episode at a time, named like `S01E03`. A slow dissolve between two shots isn't measured, so the describer and checker are told to look for one. Shots under 0.6 seconds are left out, which can lose a very quick blow. If cuts split the action, add the whole run to a copy of the list as one entry and describe each cut. The *Breaking Bad* generator explosion went from a tenth of a second of fire to two seconds that way. Two runs of the same idea pick different shots, so read the report before using the list. Nobody listens to the sound moments. A damaged or half-downloaded file stops with a message.
 
 ## Crafter
 
