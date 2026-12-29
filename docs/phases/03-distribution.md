@@ -17,7 +17,7 @@ The publisher has two halves. **An agent writes the post**: title, caption, hash
 | Step | What happens |
 | --- | --- |
 | `write` | One fresh agent writes both posts from the lines, shot notes and times. Add `--handoff` to give the brief to another agent, then `--finish <run>`. Edit `post.json` to change anything. |
-| `approve` | Creator only, in a terminal, unless `--standing` is added. Shows each post and asks two questions, plus one for each fix QA left open. YouTube goes public as soon as it is sent and TikTok waits as a draft, unless you add `--now`, `--draft` or `--at "2027-01-15 18:00"` in local time. |
+| `approve` | Creator only, in a terminal, unless `--standing` is added. Shows each post and asks two questions, plus one for each fix QA left open. Posts go public as soon as they are sent, unless you add `--draft` or `--at "2027-01-15 18:00"` in local time. |
 | `send` | Shows the exact request and anything holding it up. Sends nothing. |
 | `send --live` | Uploads what was approved. Running it twice changes nothing. |
 | `status` | Reads every upload back from its platform. |
@@ -26,14 +26,13 @@ The publisher has two halves. **An agent writes the post**: title, caption, hash
 
 | Timing | YouTube | TikTok |
 | --- | --- | --- |
-| Nothing chosen | Public straight away | Saves a draft in Buffer. Schedule it there. |
-| `--draft` | Uploads as private. Publish it in YouTube Studio. | The same draft in Buffer |
+| `--draft` | Uploads as private. Publish it in YouTube Studio. | Saves a draft in Buffer. Schedule it there. |
 | `--at` | Uploads as private now. YouTube makes it public at that time, which leaves time to notice a copyright claim. | Buffer holds it and posts at that time. |
-| `--now` | Public straight away | Posts straight away |
+| `--now` (the default) | Public straight away | Buffer shares it straight away, without its queue. TikTok had the first one within two minutes. |
 
 ## Standing permission
 
-On 29 December 2026 the creator paused the approval step, because answering in a terminal is a chore. While `.studio/publisher/standing.json` exists, an agent can approve a post with `./publisher approve <run> --standing --now`. For TikTok alone it can use `--platform tiktok --at`. The creator wants YouTube posts published, not scheduled, so `--standing` refuses `--at` and `--draft` for YouTube. Delete the file to go back to approving each post. Anything approved but not yet sent is then held.
+On 29 December 2026 the creator paused the approval step, because answering in a terminal is a chore. While `.studio/publisher/standing.json` exists, an agent can approve a post with `./publisher approve <run> --standing --now`. The creator wants posts published, not scheduled, so `--standing` refuses `--at` and `--draft`. Delete the file to go back to approving each post. Anything approved but not yet sent is then held.
 
 ```json
 {"given_at": "2026-12-29", "words": "<what the creator said>", "daily_limit": 5}
@@ -47,7 +46,7 @@ On 29 December 2026 the creator paused the approval step, because answering in a
 
 The [local schedule](../local-schedule.md) starts on 30 December 2026. Use the batch command for these pairs. It leaves ordinary standing approvals under their existing limit. For each scheduled slot it checks both cuts before either approval, reserves up to five stories and counts all standing approvals towards 20 per platform per day. A pair must have been rendered in this slot and must have no prior delivery by story name or file digest.
 
-The preview checks the exact publisher folder locally. With `--live`, the guard calls the same approval and upload code with public release at send time. The services can succeed separately. Stop and reconcile ambiguous results, including Buffer posts still processing. Disabling the schedule permission or changing the connected accounts holds pending scheduled approvals. Pausing the automation prevents new triggers.
+The preview checks the exact publisher folder locally. With `--live`, the guard calls the same approval and upload code with public release at send time. When YouTube's [daily cap](#why-these-routes) is full, the story still goes to TikTok and the YouTube cut is recorded as `held`. Any other YouTube failure stops the batch before TikTok. After sending to TikTok, the guard waits up to three minutes for Buffer's answer. The services can succeed separately. Stop and reconcile ambiguous results, including Buffer posts still processing. Disabling the schedule permission or changing the connected accounts holds pending scheduled approvals. Pausing the automation prevents new triggers.
 
 ## Connect the accounts once
 
@@ -114,7 +113,7 @@ Runs, approvals and [delivery records](../CONTRACTS.md#studio-to-distribution) a
 
 ## Not done yet
 
-1. **A smoother manual route for TikTok.** A draft has to be opened in Buffer and added to the queue by hand. The creator wants to improve this later. `--now` and `--at` skip that step.
+1. **A smoother manual route for TikTok.** A draft has to be opened in Buffer and added to the queue by hand. The creator wants to improve this later. Posts now skip that step by default, because Buffer shares them straight away.
 2. **A deleted TikTok video.** Buffer still calls it sent after it is deleted on TikTok, so its record stays `published` and holds back a new version.
 3. **A release panel in the studio**, so approving doesn't need a terminal.
 4. **Instagram**, in a later phase. Buffer supports it.

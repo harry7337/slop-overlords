@@ -72,7 +72,7 @@ It prints anything to fix with its time. Add `--frames` to let the hosted review
 ./publisher send --live
 ```
 
-YouTube posts go public as soon as they are sent. TikTok posts wait as drafts in Buffer unless you approve a time. Leave off `--live` to see exactly what would be sent.
+Posts go public as soon as they are sent. Add `--draft` or `--at` when approving to hold one. Leave off `--live` to see exactly what would be sent.
 
 ### Make a fully animated video
 

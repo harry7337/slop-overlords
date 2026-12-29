@@ -9,11 +9,14 @@ from . import accounts, wire
 API = "https://www.googleapis.com/youtube/v3/"
 UPLOAD = "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status"
 TRIES = 6
+FULL = "YouTube won't take any more videos from this channel for now."
 
 
 def _why(status, body):
     error = wire.parsed(body).get("error")
     reason = error.get("message") if isinstance(error, dict) else None
+    if status == 400 and "exceeded the number of videos" in (reason or ""):  # The channel's own daily cap, not the API's.
+        return FULL + " Its daily limit is reached. Try again 24 hours after the earlier uploads."
     return f"YouTube answered {status}. {re.sub('<[^>]+>', '', reason or 'It gave no reason.')}"[:400]
 
 

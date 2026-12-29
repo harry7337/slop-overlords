@@ -137,3 +137,44 @@ class BatchTests(Case):
         with self.assertRaises(ValueError):
             batch.publish(slot, self.pair("Another story"), self.home, self.runs, live=True)
         self.assertEqual((self.google.starts, len(self.buffer.files)), (1, 1))
+
+    def test_a_full_youtube_still_posts_to_tiktok_and_the_batch_carries_on(self):
+        slot = batch.start(self.home)
+        self.google.trouble = ["full"]
+        job = batch.publish(slot, self.pair(), self.home, self.runs, live=True)
+        self.assertEqual(job["results"], dict(youtube="held", tiktok="queued"))
+        self.assertEqual((self.google.starts, len(self.buffer.posts)), (0, 1))
+        job = batch.publish(slot, self.pair("Another story"), self.home, self.runs, live=True)  # Room again.
+        self.assertEqual((job["results"]["youtube"], self.google.starts, len(self.buffer.posts)), ("published", 1, 2))
+
+    def test_any_other_youtube_refusal_still_stops_before_tiktok(self):
+        slot = batch.start(self.home)
+        self.google.trouble = ["refuse"]
+        with self.assertRaisesRegex(ValueError, "youtube returned failed"):
+            batch.publish(slot, self.pair(), self.home, self.runs, live=True)
+        with self.assertRaisesRegex(ValueError, "needs review"):
+            batch.publish(slot, self.pair("Another story"), self.home, self.runs, live=True)
+        self.assertEqual((self.google.starts, len(self.buffer.files)), (0, 0))
+
+    def test_waits_for_tiktok_to_take_a_post_that_buffer_is_sharing(self):
+        slot = batch.start(self.home)
+        for trouble, story, result in (("sharing", "The Emu War", "published"), ("bounced", "Another story", "failed")):
+            self.buffer.trouble, self.buffer.looks = trouble, 0
+            folder = self.pair(story)
+            with self.subTest(trouble), patch.object(batch.time, "sleep") as sleep:
+                if result == "failed":
+                    with self.assertRaisesRegex(ValueError, "tiktok returned failed"):
+                        batch.publish(slot, folder, self.home, self.runs, live=True)
+                else:
+                    self.assertEqual(batch.publish(slot, folder, self.home, self.runs, live=True)["results"]["tiktok"], result)
+                self.assertEqual(sleep.call_count, 2)
+        with self.assertRaisesRegex(ValueError, "needs review"):
+            batch.current(self.home, slot)
+
+    def test_a_slow_tiktok_post_does_not_stop_the_batch(self):
+        slot = batch.start(self.home)
+        self.buffer.trouble = "sharing"
+        with patch.object(batch.time, "sleep"), patch.object(batch.tiktok, "look", side_effect=OSError("No answer.")) as look:
+            job = batch.publish(slot, self.pair(), self.home, self.runs, live=True)
+        self.assertEqual((job["results"]["tiktok"], look.call_count, len(self.buffer.posts)), ("sending", 12, 1))
+        self.assertEqual(batch.current(self.home, slot)[3], 4)

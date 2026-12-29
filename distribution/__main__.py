@@ -97,9 +97,9 @@ def approve(args):
     if not permission:
         person()
     folder = newest(args.run, args.home)
-    if permission and (args.at or args.draft) and "youtube" in (args.platform or post.posts(folder)[1]):
-        raise ValueError("The creator wants YouTube posts public as soon as they are sent. Leave out --at and --draft, or add --platform tiktok.")
-    release = dict(mode="at", at=post.moment(args.at)) if args.at else dict(mode="now") if args.now else dict(mode="draft") if args.draft else None
+    if permission and (args.at or args.draft):
+        raise ValueError("The creator wants posts public as soon as they are sent. Leave out --at and --draft.")
+    release = dict(mode="at", at=post.moment(args.at)) if args.at else dict(mode="draft" if args.draft else "now")
     done = post.approve(folder, args.platform, release, ask, args.home, permission=permission)
     print(f"\nApproved: {', '.join(deliver.NAMES[p] for p in done) or 'nothing'}." + (" Next, run ./publisher send --live" if done else ""))
 
@@ -156,9 +156,9 @@ def main(argv=None):
     step.add_argument("--platform", action="append", choices=deliver.ROUTES)
     step.add_argument("--standing", action="store_true", help="Use the creator's standing permission. Needs a full QA pass")
     when = step.add_mutually_exclusive_group()
-    when.add_argument("--draft", action="store_true", help="Upload privately and publish by hand (the default for TikTok)")
+    when.add_argument("--draft", action="store_true", help="Upload privately and publish by hand")
     when.add_argument("--at", metavar='"2027-01-15 18:00"', help="Go public at this local time")
-    when.add_argument("--now", action="store_true", help="Go public as soon as it is sent (the default for YouTube)")
+    when.add_argument("--now", action="store_true", help="Go public as soon as it is sent (the default)")
     step = steps.add_parser("send", help="Show what would be uploaded. Add --live to upload approved posts")
     step.add_argument("run", type=Path, nargs="?", help="Defaults to the newest run")
     step.add_argument("--platform", action="append", choices=deliver.ROUTES)

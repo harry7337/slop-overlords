@@ -39,6 +39,8 @@ class YouTube:
         if method == "POST":
             if trouble == "refuse":
                 return self.reply(403, error=dict(message="The <b>quota</b> is used up."))
+            if trouble == "full":
+                return self.reply(400, error=dict(message="The user has exceeded the number of videos they may upload."))
             self.starts, self.got, self.body, self.size = self.starts+1, b"", json.loads(body), int(headers["X-Upload-Content-Length"])
             self.session = f"https://upload.example/{self.starts}"
             return 200, {"Location": self.session}, b""
@@ -72,6 +74,7 @@ class Buffer:
     def __init__(self):
         self.posts, self.files, self.trouble, self.row = [], [], None, dict(id="ch-1", name="test.tok", service="tiktok", isDisconnected=False,
                                                                             isLocked=False, isQueuePaused=False)
+        self.looks = 0
 
     def call(self, method, url, headers=None, body=None, timeout=60):
         assert headers["Authorization"] == "Bearer key"
@@ -94,6 +97,8 @@ class Buffer:
             made = dict(id=f"post-{len(self.posts)+1}", status="draft" if given["saveToDraft"] else "scheduled", dueAt=given.get("dueAt"), sentAt=None,
                         externalLink=None, channelId=given["channelId"], text=given["text"], error=None,
                         assets=[dict(id=given["assets"][0]["video"]["id"])])
+            if self.trouble in ("sharing", "bounced"):  # What Buffer really answers when it shares a post straight away.
+                made["status"] = "sending"
             if self.trouble != "vanish":
                 self.posts.append(made)
             if self.trouble in ("silent", "vanish"):
@@ -103,6 +108,10 @@ class Buffer:
             since = given["filter"]["createdAt"]["start"]
             return self.data(posts=dict(edges=[dict(node=p) for p in self.posts if since <= deliver.now()]))
         found = [p for p in self.posts if p["id"] == given["id"]]
+        self.looks += 1
+        if found and self.looks > 1 and self.trouble in ("sharing", "bounced"):
+            found[0].update(dict(status="sent", sentAt="2027-01-01T00:01:35.000Z", externalLink="https://tiktok.com/@test/video/7")
+                            if self.trouble == "sharing" else dict(status="error", error=dict(message="TikTok said no.")))
         return self.data(post=found[0]) if found else (200, {}, json.dumps(
             dict(data=None, errors=[dict(message="Not found", extensions=dict(code="NOT_FOUND"))])).encode())
 
@@ -293,27 +302,29 @@ class ApprovalTests(Case):
 
 
 class YouTubeTests(Case):
-    def test_goes_public_as_soon_as_it_is_sent_unless_told_otherwise(self):
+    def test_posts_go_public_as_soon_as_they_are_sent_unless_told_otherwise(self):
         folder = self.written()
         self.assertEqual(post.approve(folder, None, None, lambda *a: True, self.home, self.runs), ["youtube", "tiktok"])
-        self.assertEqual([post.approved(folder, p)[0]["release"] for p in ("youtube", "tiktok")], [dict(mode="now"), dict(mode="draft")])
+        self.assertEqual([post.approved(folder, p)[0]["release"] for p in ("youtube", "tiktok")], [dict(mode="now")]*2)
         self.assertEqual(post.holds(folder, "youtube", self.home, self.runs), [])
         record = deliver.send(*post.approved(folder, "youtube"), home=self.home)
         self.assertEqual((record["state"], self.google.body["status"]["privacyStatus"]), ("published", "public"))
         self.assertNotIn("publishAt", self.google.body["status"])
+        m = post.approved(folder, "tiktok")[0]
+        sent = tiktok.request(m["post"], m["release"], m["account"], "file-1")
+        self.assertEqual((sent["mode"], sent["saveToDraft"], "dueAt" in sent), ("shareNow", False, False))
 
-    def test_an_agent_cannot_schedule_or_hide_a_youtube_post(self):
+    def test_an_agent_cannot_schedule_or_hide_a_post(self):
         folder = self.written()
         deliver.save(self.home/"standing.json", dict(given_at="2026-12-29", words="Publish, don't schedule.", daily_limit=5))
         def refused(*extra):
             with patch.object(cli.deliver, "HOME", self.home), patch.object(cli.sys, "stderr", io.StringIO()) as err, self.assertRaises(SystemExit):
                 cli.main(["approve", str(folder), "--standing", *extra])
             return err.getvalue()
-        for extra in (["--at", "2099-01-01 18:00"], ["--draft"], ["--platform", "youtube", "--at", "2099-01-01 18:00"]):
+        for extra in (["--at", "2099-01-01 18:00"], ["--draft"], ["--platform", "tiktok", "--at", "2099-01-01 18:00"]):
             with self.subTest(extra):
                 self.assertIn("public as soon as they are sent", refused(*extra))
-        self.assertIn("full QA pass", refused("--platform", "tiktok", "--at", "2099-01-01 18:00"))  # TikTok can still wait for a time.
-        self.assertEqual(self.google.starts, 0)
+        self.assertEqual((self.google.starts, self.buffer.files), (0, []))
 
     def test_each_kind_of_release(self):
         for release, state, status in ((dict(mode="draft"), "draft", "private"), (dict(mode="at", at="2099-01-01T10:00:00Z"), "queued", "private"),

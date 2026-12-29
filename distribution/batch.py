@@ -5,14 +5,16 @@ import fcntl
 import os
 from pathlib import Path
 import shutil
+import time
 from zoneinfo import ZoneInfo
 
 from scout.storage import digest
 from studio import qa
-from . import deliver, post, tiktok
+from . import deliver, post, tiktok, youtube
 
 HOURS = (0, 5, 10, 15)
 PLATFORMS = ("youtube", "tiktok")
+DONE = ("published", "queued", "sending", "held")  # Held means YouTube was full, so only TikTok got the story.
 
 
 def clock():
@@ -90,7 +92,7 @@ def current(home, slot):
     left = min(config["per_batch"] - len(state["jobs"]), capacity(home, config))
     if state["slot"] != slot or left < 1:
         raise ValueError("Batch or daily limit reached.")
-    if any(any(job["results"].get(p) not in ("published", "queued") for p in PLATFORMS)
+    if any(any(job["results"].get(p) not in DONE for p in PLATFORMS)
            for job in state["jobs"]):
         raise ValueError("A previous delivery needs review. Stop this batch.")
     return config, path, state, left
@@ -120,6 +122,21 @@ def verify(folder, home, runs, state):
     return story
 
 
+def outcome(platform, record):
+    """How a delivery ended. Buffer takes a minute or two to hand a post to TikTok, so wait up to three for its answer."""
+    if platform == "youtube" and record["state"] == "failed" and (record.get("note") or "").startswith(youtube.FULL):
+        return "held"
+    for _ in range(12):
+        if platform != "tiktok" or record["state"] != "sending":
+            break
+        time.sleep(15)
+        try:
+            record = dict(record, **tiktok.look(record, record["manifest"]))
+        except (ValueError, KeyError, TypeError, AttributeError, OSError):  # The post is already with Buffer. The next look may work.
+            pass
+    return record["state"]
+
+
 def publish(slot, folder, home, runs, live=False):
     """Reserve before any external call. An uncertain delivery stays counted and needs review."""
     _, path, _, _ = current(home, slot)
@@ -141,8 +158,10 @@ def publish(slot, folder, home, runs, live=False):
             record = deliver.send(*post.approved(folder, p), home=home)
             job["results"][p] = record["state"]
             deliver.save(path, state)
-            if record["state"] not in ("published", "queued"):
-                raise ValueError(f"{p} returned {record['state']}. Stop and check delivery.")
+            job["results"][p] = outcome(p, record)
+            deliver.save(path, state)
+            if job["results"][p] not in DONE:
+                raise ValueError(f"{p} returned {job['results'][p]}. Stop and check delivery.")
         return job
 
 

@@ -152,17 +152,13 @@ def accepting(fix):
     return f"QA asked for a {fix['check']} fix at {int(t//60)}:{t%60:04.1f}, and you're posting the cut without it. {fix['problem']}"
 
 
-# When nobody chooses, YouTube goes public as soon as it is sent and TikTok waits in Buffer.
-RELEASE = dict(youtube=dict(mode="now"), tiktok=dict(mode="draft"))
-
-
 def draft(folder, platforms, release, home=deliver.HOME):
     written, cuts = posts(folder)
     known = accounts(home)
     for p in platforms or cuts:
         if p not in cuts:
             raise ValueError(f"This run has no {deliver.NAMES[p]} cut.")
-        yield p, manifest(p, written[p], cuts[p], release or RELEASE[p], known.get(p))
+        yield p, manifest(p, written[p], cuts[p], release or dict(mode="now"), known.get(p))
 
 
 def standing(home=deliver.HOME):
