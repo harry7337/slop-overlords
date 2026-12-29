@@ -12,9 +12,8 @@ import random
 import re
 import sys
 import tempfile
-import warnings
 
-from . import heart, roughcut, story, toon
+from . import heart, music, roughcut, story, toon
 from .vertical import _HEADER, _auto, _clock, _digest, _literal, _size, _width, record
 
 FPS = 30
@@ -24,10 +23,6 @@ CUTS = dict(youtube=(20_000, 59_000), tiktok=(65_000, 90_000))
 HOLD_MS = 900  # Rest on the last picture.
 CAPTION_Y = 1450  # Keeps two lines above the buttons and description on both apps.
 OUT = Path(__file__).resolve().parents[1] / "library" / "animations"
-MUSIC = OUT.parent / "music" / "animation.wav"
-# Bass that a phone can't play would set the level and hide the tune, so take it out before measuring.
-MUSIC_TONE = "highpass=f=200:p=2,highpass=f=200:p=2,treble=g=6:f=700"
-MUSIC_DB = -11  # Beside the narration. The creator could hear –16 and asked for more.
 
 STAGES = dict(globe={"from", "to", "move", "cy"}, map={"land"}, field={"sea", "dusk"}, room=set(), burst={"colours"})
 ENTER = ("pop", "left", "right", "top", "bottom", "none")
@@ -73,6 +68,7 @@ def validate(spec):
         raise ValueError("A story needs a title, tone, sources and scenes.")
     if spec["tone"] not in story.TONES:
         raise ValueError("Choose a tone from: " + ", ".join(story.TONES) + ".")
+    music.check(spec.get("music"))
     if not spec["sources"] or not all(str(s.get("url", "")).startswith("https://") for s in spec["sources"]):
         raise ValueError("List at least one source with an https link.")
     for n, scene in enumerate(spec["scenes"], 1):
@@ -382,58 +378,7 @@ def _sound(name):
     return out
 
 
-def _on_a_phone(samples, work):
-    """Average level in dB through a filter as weak in the bass as a phone speaker."""
-    samples = array("h", samples)
-    if sys.byteorder != "little":
-        samples.byteswap()
-    path = work / "level.pcm"
-    path.write_bytes(samples.tobytes())
-    log = roughcut._run(["-f", "s16le", "-ar", str(heart.RATE), "-ac", "1", "-i", str(path), "-af",
-                         "highpass=f=350:p=2,highpass=f=350:p=2,volumedetect", "-f", "null", "-"], "Couldn't measure the music.").stderr
-    return float(re.search(r"mean_volume: (-?[\d.]+) dB", log)[1])
-
-
-def _add_music(mix, work):
-    """Loop a private instrumental beneath the finished narration and effects.
-    Return how far below them it sits on a phone, in dB, or None without music."""
-    if not MUSIC.exists():
-        warnings.warn("No library/music/animation.wav. Rendering narration and effects only.", stacklevel=2)
-        return None
-    if MUSIC.is_symlink() or not MUSIC.is_file():
-        raise ValueError("Use a regular local WAV file for the animation music.")
-    pcm = work / "music.pcm"
-    roughcut._run(["-protocol_whitelist", "file", "-f", "wav", "-i", str(MUSIC),
-                   "-map", "0:a:0", "-af", MUSIC_TONE, "-ac", "1", "-ar", str(heart.RATE), "-t", str(len(mix)/heart.RATE),
-                   "-f", "s16le", str(pcm)], "Couldn't read library/music/animation.wav.")
-    bed = array("h", pcm.read_bytes())
-    del bed[len(mix):]
-    if sys.byteorder != "little":
-        bed.byteswap()
-    if len(bed) < heart.RATE // 4 or not any(bed):
-        raise ValueError("The animation music is too short or silent.")
-
-    # Blend over the join even when the recording ends mid-phrase.
-    overlap = min(heart.RATE // 4, len(bed) // 4)
-    loop = bed[overlap:] if len(bed) < len(mix) else None
-    while len(bed) < len(mix):
-        for i in range(overlap):
-            bed[i-overlap] = round(bed[i-overlap] + (bed[i] - bed[i-overlap]) * i / overlap)
-        bed.extend(loop[:len(mix)-len(bed)])
-
-    # A single loud note is trimmed at –12 dBFS. It must not turn the whole tune down.
-    gain = 10**(MUSIC_DB/20) * (sum(v*v for v in mix) / sum(v*v for v in bed)) ** .5
-    intro, outro = heart.RATE // 2, heart.RATE * 3 // 2
-    for i, v in enumerate(bed):
-        fade = min(1, i/intro, (len(mix)-1-i)/outro)
-        bed[i] = round(max(-8192, min(8192, v*gain))*fade)
-    under = _on_a_phone(bed, work) - _on_a_phone(mix, work)
-    for i, v in enumerate(bed):
-        mix[i] = max(-32768, min(32767, mix[i] + v))
-    return round(under, 1)
-
-
-def _mix(rows, work):
+def _mix(rows, work, mood, title):
     total = sum(r["frames"] for r in rows)*STEP
     mix = array("h", bytes(2*total))
     for row in rows:
@@ -445,7 +390,7 @@ def _mix(rows, work):
                 at = start + round(item["at"]*heart.RATE)
                 for i, v in enumerate(_sound(item["spec"]["sound"])[:max(0, total-at)]):
                     mix[at+i] = max(-32768, min(32767, mix[at+i]+round(v)))
-    music_db = _add_music(mix, work)
+    music_db = music.add(mix, mood, title, work, turn=rows[-1]["first"]*STEP)
     if sys.byteorder != "little":
         mix.byteswap()
     return mix.tobytes(), music_db
@@ -454,13 +399,13 @@ def _mix(rows, work):
 def render(spec, cut, out):
     cache = out / "cache"
     cache.mkdir(parents=True, exist_ok=True)
-    rows, code = plan(spec, cut, cache), _code()
+    rows, code, mood = plan(spec, cut, cache), _code(), music.choose(spec, music.latest(spec["title"]))
     with ThreadPoolExecutor(3) as pool:
         segments = list(pool.map(lambda r: _segment(r, cache, code), rows))
     with tempfile.TemporaryDirectory(dir=cache) as temp:
         work = Path(temp)
         (work / "list.txt").write_text("".join(f"file '{s.resolve()}'\n" for s in segments))
-        sound, music_db = _mix(rows, work)
+        sound, music_db = _mix(rows, work, mood, spec["title"])
         (work / "sound.pcm").write_bytes(sound)
         roughcut._run(["-f", "concat", "-safe", "0", "-i", "list.txt", "-f", "s16le", "-ar", str(heart.RATE),
                        "-ac", "1", "-i", "sound.pcm", "-map", "0:v", "-map", "1:a", "-c:v", "copy",
@@ -483,7 +428,7 @@ def render(spec, cut, out):
         (work / "cut.mp4").replace(out / f"{cut}.mp4")
     record(out / f"{cut}.mp4", spec["title"], [
         dict(scene_id=row["scene"]["id"], start_ms=row["first"]*1000//FPS, end_ms=(row["first"]+row["frames"])*1000//FPS,
-             line=row["scene"]["line"], original=False, shot=row["scene"]["basis"], marks=[]) for row in rows], music_db=music_db)
+             line=row["scene"]["line"], original=False, shot=row["scene"]["basis"], marks=[]) for row in rows], music=mood, music_db=music_db)
     return out / f"{cut}.mp4", sum(r["frames"] for r in rows)/FPS
 
 

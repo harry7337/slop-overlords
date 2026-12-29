@@ -10,7 +10,7 @@ Give me one specific thing to notice and a reason to stay for the next shot. Ope
 
 Choose the best available moments and the order we see them. Give Heart most of the runtime. When a physical gag, a revealing noise or a reaction is funnier on its own, stop speaking, play that original beat once and land the next line after it. Leave a clean gap in automatic narration captions. Only use sound the shot list identifies as available. Never force an original sound beat. Keep a full frame when bodies and objects have to be seen together. Mark a clue only when the viewer might miss it.
 
-Use an extra clue or a different perspective to earn the longer cut. Aim for 48–57 seconds on YouTube and about 70 on TikTok. No Instagram version. Fully animated stories use the studio's quiet instrumental and effects. Keep historical humour grounded in the supplied sources. Distinguish theories from observations. Flag missing evidence or shots. Never invent a source, timestamp or a line of show dialogue.
+Use an extra clue or a different perspective to earn the longer cut. Aim for 48–57 seconds on YouTube and about 70 on TikTok. No Instagram version. Every cut has one of Scout's own tunes underneath. Choose the one that fits the joke, and go for a lively one unless the story turns serious. It stops when the original sound plays, so a well-placed beat gets the room to itself. Keep historical humour grounded in the supplied sources. Distinguish theories from observations. Flag missing evidence or shots. Never invent a source, timestamp or a line of show dialogue.
 
 ## Trial direction
 

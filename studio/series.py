@@ -9,7 +9,7 @@ import shutil
 import tempfile
 
 from scout.storage import digest, prepare_preview, DiscoveryError
-from . import diagram, editor, excerpts, heart, roughcut, story, vertical
+from . import diagram, editor, excerpts, heart, music, roughcut, story, vertical
 from .animate import CUTS as TARGETS
 from .picker import ADULT
 from .store import Store, now, uid
@@ -25,6 +25,7 @@ def validate(spec):
     if (not isinstance(spec, dict) or not isinstance(spec.get("tone"), str)
             or spec["tone"] not in story.TONES):
         raise ValueError("Choose a narration tone.")
+    music.check(spec.get("music"))
     rows = spec.get("scenes")
     if not isinstance(rows, list) or not 2 <= len(rows) <= 24:
         raise ValueError("Use 2 to 24 scenes.")
@@ -175,7 +176,7 @@ def episode_for(spec, platform, clips):
     topic = dict(id=ident, title=title, work=spec["work"], needs=needs, status="ready",
                  reason="Local excerpts for review.", required=len(needs), covered=len(needs))
     return dict(episode_id=ident, topic_id=ident, title=title, work=spec["work"], topic=topic,
-                revision=1, state="draft", created_at=now(), tone=spec["tone"], destinations=[platform], scenes=scenes)
+                revision=1, state="draft", created_at=now(), tone=spec["tone"], music=spec["music"], destinations=[platform], scenes=scenes)
 
 
 def build(spec, media, output, *, limits=None):
@@ -206,6 +207,7 @@ def build(spec, media, output, *, limits=None):
                                           destinations=list(LABELS.values()), topics=[])))
         store = Store(root, report, "local-creator")
         results = {}
+        spec = dict(spec, music=music.choose(spec, music.latest(spec["title"])))  # Both cuts share a tune.
         for platform in TARGETS:
             episode = episode_for(spec, platform, clips)
             if editor.problems(episode, root, allow_pending=True):
@@ -220,7 +222,8 @@ def build(spec, media, output, *, limits=None):
                      original="original_ms" in s, shot=s.get("shot", ""),
                      marks=[dict(kind=m["kind"], start_ms=r["start_ms"]+m["start_ms"], end_ms=r["start_ms"]+m["end_ms"])
                             for m in vertical.settings_for(e)["marks"]])
-                for s, e, r in zip(shown, episode["scenes"], plan["scenes"])], episode["episode_id"], episode["revision"])
+                for s, e, r in zip(shown, episode["scenes"], plan["scenes"])], episode["episode_id"], episode["revision"],
+                **json.loads(video.with_suffix(".json").read_text(encoding="utf-8")))
             with store.transaction() as db:
                 store.append(db, episode)
                 if platform == "tiktok":

@@ -98,6 +98,7 @@ class CrafterTests(unittest.TestCase):
         self.assertIn("A door slams.", prompt)
         for local in ("S02E03", "42.125", "gain_db", str(media)):
             self.assertNotIn(local, prompt)
+        self.assertIn("mock-heroic brass", prompt)
         script = crafter.read_json(folder / "script.json")
         build.assert_called_once_with(script, media, folder / "cuts", limits=[4000, 3000, 2000])
         first, extra, sound = script["scenes"]
@@ -118,6 +119,14 @@ class CrafterTests(unittest.TestCase):
             with self.subTest(change=change), patch.dict(self.plan["scenes"][-1], change):
                 with self.assertRaises(ValueError):
                     crafter.tv_script(self.plan, self.catalog["work"], choices)
+
+    def test_the_script_may_name_its_music(self):
+        choices = crafter.shot_choices(self.catalog)
+        self.assertNotIn("music", crafter.tv_script(self.plan, "Fixture", choices))
+        self.assertNotIn("music", crafter.tv_script(dict(self.plan, music=None), "Fixture", choices))
+        self.assertEqual(crafter.tv_script(dict(self.plan, music="march"), "Fixture", choices)["music"], "march")
+        with self.assertRaisesRegex(ValueError, "Unknown music “polka”. Choose from sneak"):
+            crafter.tv_script(dict(self.plan, music="polka"), "Fixture", choices)
 
     def test_measured_voice_overrun_stops_before_media_access(self):
         self.answer = json.dumps(self.plan)

@@ -147,8 +147,7 @@ def compose(script, notes):
         raise ValueError("\n".join(problems))
     spec = dict(title=script.get("title", notes["topic"]), tone=script.get("tone", "playful"),
                 sources=[dict(title=s["title"], url=s["url"]) for s in notes["sources"]], scenes=scenes)
-    if "charts" in script:
-        spec["charts"] = script["charts"]
+    spec.update({k: script[k] for k in ("charts", "music") if k in script})
     animate.validate(spec)
     return spec
 

@@ -48,7 +48,8 @@ class DraftTests(unittest.TestCase):
             draft.compose(script, NOTES)
 
     def test_lines_that_leave_their_sources_are_refused(self):
-        draft.compose(SCRIPT, NOTES)
+        self.assertNotIn("music", draft.compose(SCRIPT, NOTES))
+        self.assertEqual(draft.compose(dict(SCRIPT, music="chase"), NOTES)["music"], "chase")
         self.refuse("The YouTube line has 3,000", youtube="In 1901, Ambridge buys three thousand geese.")
         self.refuse("The YouTube line has Paris", youtube="In 1901, Paris buys 2,500 geese.")
         self.refuse("“a terrible idea”", youtube="In 1901, 2,500 geese are “a terrible idea”.")

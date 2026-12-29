@@ -1,16 +1,16 @@
 from array import array
 import copy
 import json
-from math import sin, tau
+from math import sin
 from pathlib import Path
-from random import Random
 import re
 import tempfile
 import unittest
 from unittest.mock import patch
 import wave
 
-from studio import animate, heart, roughcut, toon
+from studio import animate, heart, music, roughcut, toon
+from tests.test_studio_music import hum
 
 STORY = Path(__file__).resolve().parents[1] / "examples" / "pig_war.json"
 
@@ -36,54 +36,9 @@ class AnimateTests(unittest.TestCase):
         patcher = patch.object(heart, "synthesize", voice)
         patcher.start()
         self.addCleanup(patcher.stop)
-        music = patch.object(animate, "MUSIC", self.folder / "fixture.wav")
-        music.start()
-        self.addCleanup(music.stop)
-
-    def noise_bed(self, seconds):
-        """A non-musical, stereo noise recording at a different sample rate."""
-        with wave.open(str(animate.MUSIC), "wb") as out:
-            out.setparams((2, 2, 16000, 0, "NONE", ""))
-            out.writeframes(Random(19).randbytes(round(64000 * seconds)))
-
-    def test_music_sits_below_voice_and_fades_without_changing_duration(self):
-        rate = heart.RATE
-        voice = array("h", Random(10).randbytes(8*rate))
-        voice = array("h", (v//9 for v in voice))
-        for seconds in (.5, 6):
-            with self.subTest(seconds=seconds), tempfile.TemporaryDirectory() as tmp:
-                self.noise_bed(seconds)
-                mix = voice[:]
-                under = animate._add_music(mix, Path(tmp))
-                self.assertTrue(-14 < under < -9, under)
-                self.assertEqual(len(mix), len(voice))
-                bed = [m-v for m, v in zip(mix, voice)]
-                self.assertEqual((bed[0], bed[-1]), (0, 0))
-                middle = bed[rate:2*rate]
-                ratio = sum(v*v for v in middle)/sum(v*v for v in voice[rate:2*rate])
-                self.assertTrue(.05 < ratio < .12, ratio)
-                self.assertLessEqual(max(map(abs, bed)), 8192)
-                self.assertLess(max(map(abs, bed[:240])), 110)
-                self.assertLess(max(map(abs, bed[-240:])), 10)
-
-    def test_a_tune_buried_in_bass_is_still_heard_on_a_phone(self):
-        rate = heart.RATE
-        tune = array("h", (round(6000*sin(tau*55*i/rate) + 300*sin(tau*523*i/rate)) for i in range(4*rate)))
-        with wave.open(str(animate.MUSIC), "wb") as out:
-            out.setparams((1, 2, rate, 0, "NONE", ""))
-            out.writeframes(tune.tobytes())
-        mix = array("h", (v//9 for v in array("h", Random(10).randbytes(8*rate))))
-        under = animate._add_music(mix, self.folder)
-        self.assertTrue(-20 < under < -8, under)
-
-    def test_music_fallback_is_explicit_and_a_broken_recording_is_refused(self):
-        mix = array("h", [100] * heart.RATE)
-        with self.assertWarnsRegex(UserWarning, "narration and effects only"):
-            self.assertIsNone(animate._add_music(mix, self.folder))
-        self.assertEqual(set(mix), {100})
-        animate.MUSIC.write_bytes(b"not a WAV")
-        with self.assertRaisesRegex(ValueError, "animation.wav"):
-            animate._add_music(mix, self.folder)
+        tune = patch.object(music, "compose", side_effect=hum)
+        self.compose = tune.start()
+        self.addCleanup(tune.stop)
 
     def refuse(self, change, message):
         spec = copy.deepcopy(self.spec)
@@ -103,6 +58,7 @@ class AnimateTests(unittest.TestCase):
         self.refuse(lambda s: s["scenes"][2]["items"][0].update(geo=[0, 0]), "need a globe")
         self.refuse(lambda s: s.pop("charts"), "one of the story's charts")
         self.refuse(lambda s: s["scenes"][2]["stage"].update(land=[[0, 0]]), "one of the story's charts")
+        self.refuse(lambda s: s.update(music="polka"), "Unknown music “polka”. Choose from sneak")
         self.refuse(lambda s: s.update(sources=[{"url": "http://example.com"}]), "https")
 
     def test_each_cut_gets_its_own_lines_scenes_and_items(self):
@@ -182,8 +138,7 @@ class AnimateTests(unittest.TestCase):
             animate.validate(spec)
 
     def test_a_short_story_renders_with_picture_sound_and_subtitles(self):
-        self.noise_bed(.5)
-        spec = dict(self.spec, scenes=[dict(id="a", lines=dict(youtube="Oh no. A pig."), basis="Test.",
+        spec = dict(self.spec, music="march", scenes=[dict(id="a", lines=dict(youtube="Oh no. A pig."), basis="Test.",
                                             stage=dict(kind="field"),
                                             items=[dict(kind="pig", x=500, y=600, at="A pig", sound="pop")])])
         with patch.object(animate, "CUTS", dict(youtube=(500, 9000))):
@@ -194,7 +149,9 @@ class AnimateTests(unittest.TestCase):
         self.assertIn("48000 Hz", info)
         self.assertRegex(info, "Duration: 00:00:0%d" % int(seconds))
         self.assertIn("A pig.", path.with_suffix(".srt").read_text())
-        self.assertIsInstance(json.loads(path.with_suffix(".json").read_text())["music_db"], float)  # QA judges the level.
+        record = json.loads(path.with_suffix(".json").read_text())
+        self.assertEqual((record["music"], self.compose.call_args.args[0]), ("march", "march"))
+        self.assertAlmostEqual(record["music_db"], music.UNDER_DB, delta=.5)  # QA judges the level.
 
 
 if __name__ == "__main__":

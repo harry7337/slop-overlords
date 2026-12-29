@@ -10,10 +10,10 @@ import tempfile
 import textwrap
 from uuid import uuid4
 
-from . import diagram, heart, importer, roughcut, story
+from . import diagram, heart, importer, music, roughcut, story
 
 FPS = roughcut.FPS
-VERSION = "portrait-v5"
+VERSION = "portrait-v6"
 DEFAULT = dict(framing="fit", pan_x=500, pan_y=500, position="bottom", captions=None, marks=[], diagram=None)
 INK = "0x10191e"
 HOLD_MS = 200  # Hold the last frame over a gap this short. Longer gaps get a commentary card.
@@ -364,10 +364,25 @@ def record(video, title, scenes, episode_id=None, revision=None, **sound):
     video.with_suffix(".json").write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
+def _sound(episode, timeline, audio, mood, work):
+    """Join the narration and original sound on the picture's frames, with music that leaves the original sound alone."""
+    mix, quiet, start = array("h"), [], 0
+    for scene, row, pcm in zip(episode["scenes"], timeline["scenes"], audio):
+        start = len(mix)
+        mix.extend(music.samples(pcm.read_bytes()))
+        mix.extend([0] * (start + row["frames"]*roughcut.SAMPLES_PER_FRAME - len(mix)))
+        if roughcut.original(scene):
+            quiet.append((start, len(mix)))
+    under = music.add(mix, mood, episode["title"], work, quiet, start)
+    (work / "sound.pcm").write_bytes(music.samples(mix.tobytes()).tobytes())
+    return under
+
+
 def render(root, episode, timeline, audio, folder):
-    """Only locally verified originals enter the filter graph. User text stays in a private file."""
-    scenes = episode["scenes"]
-    key = _digest([VERSION, episode["episode_id"], episode["work"], timeline,
+    """Only locally verified originals enter the filter graph. User text stays in a private file.
+    The music and its level are saved beside the cut."""
+    scenes, mood = episode["scenes"], music.choose(episode)
+    key = _digest([VERSION, episode["episode_id"], episode["work"], episode["title"], mood, music.UNDER_DB, timeline,
                    [[s["visual"]["sha256"], s["source_in_ms"], s.get("vertical"), pcm.name]
                     for s, pcm in zip(scenes, audio)]])
     output = folder / (key + ".mp4")
@@ -379,28 +394,28 @@ def render(root, episode, timeline, audio, folder):
         work = Path(tmp)
         (work / "edit.ass").write_text(_overlays(episode, timeline), encoding="utf-8")
         target = work / "cut.mp4"
+        under = _sound(episode, timeline, audio, mood, work)
         inputs, filters, merge = [], [], []
-        for i, (s, row, pcm) in enumerate(zip(scenes, timeline["scenes"], audio)):
+        for i, (s, row) in enumerate(zip(scenes, timeline["scenes"])):
             original = root / s["visual"]["private_ref"]
             demux = {".mp4": "mov", ".ogv": "ogg", ".webm": "matroska"}[original.suffix]
             source = ["-protocol_whitelist", "file", "-threads", "1", "-f", demux]
             clip = ["-i", str(original.absolute())]
             inputs.extend([*source, "-ss", f"{s['source_in_ms']/1000:.3f}", "-t", f"{row['shot_ms']/1000:.3f}",
-                           *clip, "-f", "s16le", "-ar", str(heart.RATE),
-                           "-ac", "1", "-i", str(pcm.absolute())])
+                           *clip])
             count = row["frames"]
             # Hold the last frame over a short gap. A blank flash between shots looks like a fault.
             shown = (min(count, (row["shot_ms"]*FPS+999)//1000)
                      if row["duration_ms"]-row["shot_ms"] > HOLD_MS else count)
             layout = _layout(settings_for(s), _matrix(source + clip))
             filters += [
-                f"[{2*i}:v]fps={FPS}:start_time=0:round=up,{layout},format=yuv420p,"
+                f"[{i}:v]fps={FPS}:start_time=0:round=up,{layout},format=yuv420p,"
                 f"tpad=stop_mode=clone:stop={shown},trim=end_frame={shown},setpts=N/({FPS}*TB),"
-                f"tpad=stop_mode=add:color={INK}:stop={count-shown},setpts=N/({FPS}*TB)[v{i}]",
-                f"[{2*i+1}:a]apad=whole_len={count*roughcut.SAMPLES_PER_FRAME},asetpts=PTS-STARTPTS[a{i}]"]
-            merge.append(f"[v{i}][a{i}]")
-        filters.append("".join(merge) + f"concat=n={len(scenes)}:v=1:a=1[base][voice];"
-                       "[voice]loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[audio];"
+                f"tpad=stop_mode=add:color={INK}:stop={count-shown},setpts=N/({FPS}*TB)[v{i}]"]
+            merge.append(f"[v{i}]")
+        inputs.extend(["-f", "s16le", "-ar", str(heart.RATE), "-ac", "1", "-i", "sound.pcm"])
+        filters.append("".join(merge) + f"concat=n={len(scenes)}:v=1:a=0[base];"
+                       f"[{len(scenes)}:a]loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[audio];"
                        "[base]setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709,"
                        "ass=edit.ass[video]")
         roughcut._run([*inputs, "-filter_complex_threads", "2", "-filter_complex", ";".join(filters),
@@ -416,5 +431,6 @@ def render(root, episode, timeline, audio, folder):
         frames = re.findall(r"^frame=(\d+)", check.stdout, re.M)
         if not frames or int(frames[-1]) != sum(r["frames"] for r in timeline["scenes"]):
             raise ValueError("Missing vertical frames. Check the source trims.")
+        output.with_suffix(".json").write_text(json.dumps(dict(music=mood, music_db=under)), encoding="utf-8")
         target.replace(output)
     return output

@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 from scout.storage import digest
-from . import agent, draft, series, story, vertical
+from . import agent, draft, music, series, story, vertical
 from .picker import ADULT
 
 INSTRUCTIONS = Path(__file__).with_suffix(".md")
@@ -59,8 +59,8 @@ def shot_choices(data):
 
 
 def tv_script(plan, work, choices):
-    if not isinstance(plan, dict) or set(plan) != {"title", "tone", "scenes"} or not isinstance(plan["scenes"], list):
-        raise ValueError("Expected a title, tone and list of scene decisions.")
+    if not isinstance(plan, dict) or set(plan) - {"music"} != {"title", "tone", "scenes"} or not isinstance(plan["scenes"], list):
+        raise ValueError("Expected a title, tone, list of scene decisions and an optional music.")
     rows = []
     for decision in plan["scenes"]:
         if (not isinstance(decision, dict) or type(decision.get("original", False)) is not bool
@@ -85,6 +85,8 @@ def tv_script(plan, work, choices):
     if len({s["id"] for s in plan["scenes"]}) != len(rows):
         raise ValueError("A shot was repeated.")
     script = dict(title=plan["title"], work=work, tone=plan["tone"], scenes=rows)
+    if plan.get("music") is not None:
+        script["music"] = plan["music"]
     series.validate(script)
     return script
 
@@ -114,6 +116,8 @@ def brief(mode, topic, instructions, material, root, history="", **origin):
         guide = draft.brief(material)
         task["story_format_and_evidence"] = guide[guide.index("## The facts"):]
     contract = dict(tv=TV, animation=ANIMATION, pitch=PITCH)[mode]
+    if mode != "pitch":  # A revision answers its own earlier cut, so it may keep that tune.
+        contract += "\n" + music.menu(None if history else music.latest())
     prompt = instructions + "\n\n## Output\n" + contract + "\n\n## Assignment\n" + json.dumps(task, ensure_ascii=False) + history
     folder = root / (datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ-") + uuid4().hex[:8])
     folder.mkdir(mode=0o700, parents=True)

@@ -1,4 +1,5 @@
 """Private local shot lists, dual exports, and post-import review boundaries."""
+import json
 from pathlib import Path
 import subprocess
 import tempfile
@@ -7,8 +8,9 @@ from unittest.mock import patch
 
 from scout.model import DiscoveryError
 from scout.storage import digest, ffmpeg
-from studio import editor, excerpts, importer, series, vertical
+from studio import editor, excerpts, importer, music, series, vertical
 from studio.store import Store
+from tests.test_studio_music import hum
 from tests.test_studio_vertical import fake_voice, ring
 
 
@@ -16,6 +18,9 @@ class SeriesTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
+        tune = patch.object(music, "compose", side_effect=hum)
+        self.compose = tune.start()
+        self.addCleanup(tune.stop)
         self.root = Path(temp.name)
         self.media = self.root / "Season one"
         self.media.mkdir()
@@ -30,6 +35,8 @@ class SeriesTests(unittest.TestCase):
                        dict(start=True), dict(pan=1.25), dict(line=" "), dict(extra=True)):
             with patch.dict(self.rows[0], change), self.assertRaises(ValueError):
                 series.validate(self.spec)
+        with self.assertRaisesRegex(ValueError, "Unknown music “polka”. Choose from sneak"):
+            series.validate(dict(self.spec, music="polka"))
         with self.assertRaises(ValueError):
             series.settings(dict(self.rows[0], mark=dict(ring(), end_ms=1001)), 24)
 
@@ -80,6 +87,12 @@ class SeriesTests(unittest.TestCase):
         times = series.build(self.spec, self.media, self.output)
         self.assertEqual(times, {"youtube": 1000, "tiktok": 2000})
         self.assertEqual(digest(self.file), original)
+        records = [json.loads((self.output/f"{p}.json").read_text()) for p in times]
+        self.assertEqual(len({r["music"] for r in records} | {c.args[0] for c in self.compose.call_args_list}), 1)
+        self.assertEqual(len({c.args[1] for c in self.compose.call_args_list}), 1)  # One tune for the pair, at two lengths.
+        for record in records:
+            self.assertIn(record["music"], music.MOODS)
+            self.assertAlmostEqual(record["music_db"], music.UNDER_DB, delta=.5)
         self.file.unlink()
         store = Store(self.output, self.output/"report.json", "test")
         self.assertEqual(len(store.shortlist()["episodes"]), 2)
@@ -135,7 +148,10 @@ class SeriesTests(unittest.TestCase):
                         "-f", "lavfi", "-i", "sine=frequency=500:d=3", "-c:v", "libx264", "-c:a", "aac",
                         str(self.file)], check=True, timeout=20)
         self.rows.insert(1, dict(episode="S01E01", start=1.25, original_ms=500, gain_db=2))
-        lengths = series.build(self.spec, self.media, self.output)
+        lengths = series.build(dict(self.spec, music="caper"), self.media, self.output)
+        self.assertEqual({c.args[0] for c in self.compose.call_args_list}, {"caper"})
+        # Music plays under each line and leaves the show's own half second alone.
+        self.assertEqual([c.args[3] for c in self.compose.call_args_list], [[(0, 24000)], [(0, 24000), (36000, 60000)]])
         self.assertEqual(lengths, dict(youtube=1500, tiktok=2500))
         self.assertEqual(speak.call_args.args[0], ["First.", "Bonus."])
         store = Store(self.output, self.output/"report.json", "test")

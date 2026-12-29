@@ -83,7 +83,7 @@ class ListeningTests(unittest.TestCase):
 
 
 class ReadingTests(unittest.TestCase):
-    def test_animated_music_must_be_heard_but_stay_under_the_voice(self):
+    def test_music_must_be_heard_but_stay_under_the_voice(self):
         for render, faults in (({}, []), (dict(music_db=-12.2), []), (dict(music_db=None), ["note"]),
                                (dict(music_db=-35.1), ["fix"]), (dict(music_db=-6), ["fix"])):
             self.assertEqual([f["severity"] for f in qa.music_under(render, 5000)], faults, render)

@@ -264,13 +264,13 @@ def loudness_of(beats, samples, subtitles):
 
 
 def music_under(render, end):
-    """The animator measures its music through a phone-like filter while it is still apart from the voice."""
+    """The studio measures its music through a phone-like filter while it is still apart from the voice."""
     if "music_db" not in render:
         return []
     under = render["music_db"]
     if under is None:
-        return [finding("narration", "note", 0, end, "There is no music under this animated cut.",
-                        "Add library/music/animation.wav and render again.")]
+        return [finding("narration", "note", 0, end, "There is no music under this cut.",
+                        "Shorten the original sound to leave it room, or render again.")]
     if -20 <= under <= -8:
         return []
     return [finding("narration", "fix", 0, end, f"The music is {-under:.0f} dB under the narration on a phone speaker, too "

@@ -12,9 +12,10 @@ import wave
 
 from scout.model import DiscoveryError
 from scout.storage import ffmpeg
-from studio import demo, heart, vertical
+from studio import demo, heart, music, vertical
 from studio.store import Conflict, Store
 from tests.test_studio import fields as scene_fields
+from tests.test_studio_music import hum
 
 SPEECH = {}  # Line -> milliseconds of synthetic speech before Heart's closing pause.
 
@@ -117,6 +118,9 @@ class VerticalTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
+        tune = patch.object(music, "compose", side_effect=hum)
+        tune.start()
+        self.addCleanup(tune.stop)
         SPEECH.clear()
         self.root = Path(tmp.name)
         self.store = Store(self.root, self.report, "test-reviewer")
