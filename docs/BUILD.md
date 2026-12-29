@@ -36,7 +36,23 @@ All 272 tests passed. The 11 [batch tests](../tests/test_batch.py) use fake plat
 - **Choose the cover by eye.** Two of the cover times picked from the script alone landed on a weak frame, one showing "0 kettles hurt". Look at the frame before approving.
 - **Unverified.** Nobody has listened to or watched these cuts in full. Reviewers saw stills. The creator should watch each one before paying to promote it. TikTok restricts alcohol in ads. The Pig War mentions whisky, and the marathon briefly shows a brown bottle.
 - **Checks.** All 278 tests passed. The careful subtitle reader worked again on the last cut without a restart.
-- **Next.** Run `./publisher status` after each time to confirm the post went public. The creator then chooses which ones to promote. The YouTube cuts were made but not posted.
+- **Next.** Run `./publisher status` after each time to confirm the post went public. The creator then chooses which ones to promote. The YouTube cuts are below.
+
+**YouTube versions of the same seven, on 29 December 2026.** The creator then asked for these to go out too. Each needed its own review, because they are different edits.
+
+| Story | YouTube | State | Public, planned |
+| --- | --- | --- | --- |
+| The Emu War | 56.6 s | Scheduled | 29 December, 18:00 |
+| The Kettle War | 48.0 s | Scheduled | 29 December, 20:30 |
+| Sweden's switch to driving on the right | 53.9 s | Scheduled | 30 December, 12:30 |
+| Liechtenstein's 81 men | 52.5 s | Scheduled | 30 December, 17:00 |
+| The Pig War | 56.8 s | Passed QA. YouTube refused the upload | Not set |
+| The 1904 Olympic marathon | 54.6 s | Passed QA. Post written, not approved | Not set |
+| The Cod Wars | 58.1 s | In correction for two picture fixes | Not set |
+
+- **The channel's daily cap.** YouTube accepted ten uploads between 13:50 and 17:25 and refused the eleventh. The first should drop out of the 24 hours at 13:50 on 30 December.
+- **Effect on the daily batches.** The [batch guard](../distribution/batch.py) sends to YouTube first and stops when it refuses, so TikTok doesn't get that pair either. Batches before 13:50 on 30 December are likely to stop this way. The planned maximum of 20 a day is also above the cap seen here. The creator has to choose what happens then.
+- **A wrong detail.** The marathon's hitchhiker called out "Morning!", but the race started at 3 PM. The YouTube cut now says "Afternoon!". The TikTok cut in Buffer still has the old word.
 
 **Five stories posted, on 29 December 2026.** The creator asked for music under film and TV cuts, up to five videos that day, and no approval step for now. All ten cuts passed QA in full and went out on the [standing permission](phases/03-distribution.md#standing-permission).
 
