@@ -491,7 +491,8 @@ function writing() {
   const factual = ["observation", "fact"].includes(kind);
   return `<div class="row between"><h2>Narration</h2>
       <button type="button" id="propose" ${scene.proposal ? "hidden" : ""}>Try another line</button></div>
-    <textarea maxlength="4000" name="narration" aria-label="Narration" placeholder="What if…" rows="5">${esc(scene.narration)}</textarea>
+    ${scene.visual.sound_ref ? "<p>Leave the line empty to play this shot’s original audio. Adding narration replaces the sound.</p>" : ""}
+    <textarea maxlength="4000" name="narration" aria-label="Narration" placeholder="${scene.visual.sound_ref ? "Original audio" : "What if…"}" rows="5">${esc(scene.narration)}</textarea>
     ${scene.proposal ? `<div class="proposal"><div class="kicker">Alternate theory</div>
       <p>${esc(scene.proposal)}</p>
       <p>Accept to hear the new line. The previous line and its notes stay in revision ${episode.revision}.</p>
@@ -523,7 +524,7 @@ function reviewDialog() {
   $("#source").pause();
   $("#rights").innerHTML = episode.scenes.map((s,i) => `
     <section><strong>${num(i+1)} · ${esc(s.label)}</strong>
-      <p>${esc(s.narration)}</p>
+      <p>${s.visual.sound_ref && !s.narration ? "Original episode audio · " + seconds(s.source_out_ms - s.source_in_ms) + " s" : esc(s.narration)}</p>
       ${verticalSummary(s.vertical)}
       <p>${link(s.visual.source.page_url, s.usage.credits)} · ${esc(s.usage.basis)}</p>
       <p>${esc(s.usage.purpose)} ${esc(s.usage.constraints)}</p>
@@ -559,7 +560,7 @@ function render(selected) {
         <div class="row between"><h2>Scenes</h2><small>${count} / ${scenes.length} ready</small></div>
         <nav>${scenes.map((s,i) => `<button type="button" data-scene="${i}" aria-pressed="${scene === s}">
           <span class="kicker">Scene ${num(i+1)} · ${seconds(s.source_out_ms - s.source_in_ms)} s</span>
-          <strong>${esc(s.label)}</strong>
+          <strong>${s.visual.sound_ref && !s.narration ? "Original audio · " : ""}${esc(s.label)}</strong>
           <span class="${problems[s.scene_id] ? 'waiting' : 'ok'}">${problems[s.scene_id] ? 'Needs review' : 'Ready'}</span>
           </button>`).join("")}</nav>
         <div class="gate">

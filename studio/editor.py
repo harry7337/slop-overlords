@@ -104,7 +104,10 @@ def problems(episode, root, *, allow_pending=False):
             issues.append("Check the clip boundaries.")
         if scene["proposal"]:
             issues.append("Accept or discard the proposed line.")
-        if not scene["narration"]:
+        if not scene["narration"] and visual.get("sound_ref"):
+            if scene["claims"]:
+                issues.append("Remove claims from original sound.")
+        elif not scene["narration"]:
             issues.append("Add narration or try another line.")
         elif not scene["claims"] or not all(supported(c, scene["narration"]) for c in scene["claims"]):
             issues.append("Check the source for this factual line or write it as a theory.")
@@ -177,7 +180,8 @@ def save(scene, fields, episode, reviewer, root):
             settings["marks"] = []
         if visual != scene["visual"]:
             settings.update(framing="fit", pan_x=500, pan_y=500)
-    scene.update(narration=fields["narration"], claims=[claim], visual=visual,
+    claims = [] if not fields["narration"] and visual.get("sound_ref") else [claim]
+    scene.update(narration=fields["narration"], claims=claims, visual=visual,
                  source_in_ms=start, source_out_ms=end, usage=usage, usage_decision_id=decision_id)
 
 

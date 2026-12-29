@@ -61,10 +61,16 @@ def visual(receipt):
                   status="imported", eligible=True, rights="creator_review", silent=True, issue="",
                   start=0, end=None, duration=r["duration_ms"] / 1000, sha256=r["sha256"],
                   size_bytes=r["size_bytes"], imported_at=r["imported_at"], cost_usd=r["cost_usd"])
-    return dict(kind="source", asset_id=r["asset_id"], sha256=r["sha256"], receipt=r, source=source,
+    clip = dict(kind="source", asset_id=r["asset_id"], sha256=r["sha256"], receipt=r, source=source,
                 private_ref="assets/" + r["sha256"] + ".original" + r["extension"],
                 preview_ref="assets/" + r["preview_sha256"] + ".preview.mp4",
                 default_in_ms=0, default_out_ms=r["duration_ms"], duration_ms=r["duration_ms"])
+    if "sound_sha256" in r:
+        if (not local or not re.fullmatch("[0-9a-f]{64}", r["sound_sha256"])
+                or not 1 <= r["duration_ms"] <= 6000):
+            raise ValueError("Invalid local sound receipt.")
+        clip["sound_ref"] = "assets/" + r["sound_sha256"] + ".sound.pcm"
+    return clip
 
 
 def prepare(root, data, reviewer):

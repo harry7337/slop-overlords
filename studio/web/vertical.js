@@ -386,7 +386,7 @@ function openVertical(ep, selected, tab, done) {
             <input type="range" min="0" max="1000" data-pan="pan_${k}" value="${fields["pan_"+k]}"></label>`).join("")}`}
         <h3>Subtitle position</h3>${choice("position",{bottom:"Bottom",top:"Top"})}
         <p>Check that subtitles leave the clue visible and clear of platform controls.</p>
-        <h3>Narration</h3><p>${esc(ep.scenes[index].narration)}</p>`;
+        <h3>Audio</h3><p>${esc(ep.scenes[index].narration || "Original episode audio")}</p>`;
       tools.querySelectorAll("[data-pan]").forEach(input => input.oninput = () => {
         fields[input.dataset.pan] = +input.value;
         input.previousElementSibling.textContent = (+input.value/10) + "%";

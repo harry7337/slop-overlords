@@ -59,6 +59,13 @@ class SeriesTests(unittest.TestCase):
 
     @patch("studio.heart.synthesize", side_effect=fake_voice)
     @patch.object(series, "TARGETS", {"youtube": (800, 1500), "tiktok": (1750, 2500)})
+    def test_measured_take_must_fit_supplied_shot_before_reading_media(self, speak):
+        with self.assertRaisesRegex(ValueError, "Scene 2 exceeds"):
+            series.build(self.spec, self.media, self.output, limits=[1000, 999])
+        self.assertFalse(self.output.exists())
+
+    @patch("studio.heart.synthesize", side_effect=fake_voice)
+    @patch.object(series, "TARGETS", {"youtube": (800, 1500), "tiktok": (1750, 2500)})
     def test_real_video_only_extraction_two_editable_cuts_no_approval(self, speak):
         try:
             binary = ffmpeg()
@@ -103,3 +110,60 @@ class SeriesTests(unittest.TestCase):
         (self.output/first["visual"]["private_ref"]).write_bytes(b"changed")
         with self.assertRaises(ValueError):
             importer.verify(self.output, first["visual"])
+
+    def test_original_audio_requires_a_short_unvoiced_local_interval(self):
+        cue = dict(episode="S01E01", start=1.25, original_ms=500)
+        self.rows.insert(1, cue)
+        series.validate(self.spec)
+        for bad in (dict(original_ms=6001), dict(original_ms=True), dict(line="Overlapping voice"),
+                    dict(gain_db=19), dict(gain_db=float("nan"))):
+            with patch.dict(cue, bad), self.assertRaises(ValueError):
+                series.validate(self.spec)
+        with patch.dict(self.rows[0], gain_db=1), self.assertRaises(ValueError):
+            series.validate(self.spec)
+
+    @patch("studio.heart.synthesize", side_effect=fake_voice)
+    @patch.object(series, "TARGETS", {"youtube": (1400, 1600), "tiktok": (2400, 2600)})
+    def test_action_audio_has_its_own_timing_receipt_and_caption_gap(self, speak):
+        try:
+            binary = ffmpeg()
+        except DiscoveryError as exc:
+            self.skipTest(str(exc))
+        subprocess.run([binary, "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=320x180:r=24:d=3",
+                        "-f", "lavfi", "-i", "sine=frequency=500:d=3", "-c:v", "libx264", "-c:a", "aac",
+                        str(self.file)], check=True, timeout=20)
+        self.rows.insert(1, dict(episode="S01E01", start=1.25, original_ms=500, gain_db=2))
+        lengths = series.build(self.spec, self.media, self.output)
+        self.assertEqual(lengths, dict(youtube=1500, tiktok=2500))
+        self.assertEqual(speak.call_args.args[0], ["First.", "Bonus."])
+        store = Store(self.output, self.output/"report.json", "test")
+        eid = next(e["episode_id"] for e in store.shortlist()["episodes"] if "TikTok" in e["title"])
+        ep = store.get(eid)
+        self.assertEqual(ep["problems"], {})
+        scene = ep["scenes"][1]
+        self.assertFalse(scene["narration"])
+        self.assertFalse(scene["claims"])
+        self.assertIn(scene["scene_id"], ep["pending_rights"])
+        timeline = store.portrait(eid, 1, "timeline")
+        self.assertEqual(timeline["scenes"][1]["captions"], [])
+        self.assertIn("00:00:01,500 -->", timeline["srt"])
+        for video in [store.portrait(eid, 1, "video"), store.narrated(eid, 1)]:
+            pcm = subprocess.check_output([binary, "-loglevel", "error", "-ss", "1.1", "-i", str(video),
+                                           "-t", "0.25", "-ac", "1", "-ar", "24000", "-f", "s16le", "-"])
+            # 500 Hz fixture is audible throughout and has no synthetic speech over it.
+            samples = memoryview(pcm).cast("h")
+            self.assertGreater(max(samples), 300)
+            self.assertAlmostEqual(sum(a <= 0 < b for a, b in zip(samples, samples[1:])), 125, delta=3)
+        self.assertEqual(speak.call_args.args[0], ["First.", "Bonus."])
+        from tests.test_studio import fields
+        values = fields(scene, narration="My new line.", source_in_ms=0, source_out_ms=500,
+                        kind="theory", cleared=False, verified=False, url="", note="")
+        store.change(eid, 1, None, "save", scene["scene_id"], values)
+        self.assertTrue(store.portrait(eid, 2, "timeline")["scenes"][1]["captions"])
+        values.update(narration="", source_in_ms=100)
+        store.change(eid, 2, None, "save", scene["scene_id"], values)
+        self.assertEqual(store.portrait(eid, 3, "timeline")["scenes"][1]["frames"], 10)
+        (self.output/scene["visual"]["sound_ref"]).write_bytes(b"replaced")
+        for call in (store.narrated, lambda eid, rev: store.portrait(eid, rev, "timeline")):
+            with self.assertRaisesRegex(ValueError, "checksum"):
+                call(eid, 3)

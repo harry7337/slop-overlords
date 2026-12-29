@@ -130,10 +130,12 @@ def verify(root: Path, visual: dict) -> None:
                 raise ValueError("Private clip differs from its receipt.")
             _check(_file(root, visual["private_ref"]), receipt["sha256"], receipt["size_bytes"])
             _check(_file(root, visual["preview_ref"]), receipt["preview_sha256"])
+            if "sound_ref" in visual:
+                _check(_file(root, visual["sound_ref"]), receipt["sound_sha256"])
             return
         key = hashlib.sha256(source["media_url"].encode()).hexdigest()
         original, preview = _references(source, receipt, key)
-        if (visual["kind"] != "source" or visual["sha256"] != receipt["sha256"]
+        if ("sound_ref" in visual or visual["kind"] != "source" or visual["sha256"] != receipt["sha256"]
                 or visual["private_ref"] != original or visual["preview_ref"] != preview):
             raise ValueError("The selected visual does not match its receipt.")
         _check(_file(root, original), receipt["sha256"], receipt["size_bytes"])

@@ -44,6 +44,27 @@ def _voice(folder, index):
     return pcm, pcm.stat().st_size // 2
 
 
+def original(scene):
+    return not scene["narration"] and bool(scene["visual"].get("sound_ref"))
+
+
+def sound_trim(root, scene, folder):
+    """Read only the current trim of the verified, separate mono audio."""
+    ref = scene["visual"]["sound_ref"]
+    start, end = scene["source_in_ms"], scene["source_out_ms"]
+    output = folder / f"{Path(ref).stem}-{start}-{end}.pcm"
+    if output.is_symlink():
+        raise ValueError("Unsafe original audio cache.")
+    samples = (root/ref).read_bytes()[2*(start*RATE//1000):2*(end*RATE//1000)]
+    if not samples:
+        raise ValueError("Original audio trim is empty.")
+    with tempfile.TemporaryDirectory(dir=folder) as temp:
+        path = Path(temp)/"trim.pcm"
+        path.write_bytes(samples)
+        path.replace(output)
+    return output
+
+
 def _compose(root, scenes, folder, target, speed):
     inputs, filters, pairs = [], [], []
     frame_count = 0
@@ -52,15 +73,22 @@ def _compose(root, scenes, folder, target, speed):
         start, end = scene["source_in_ms"], scene["source_out_ms"]
         if not 0 <= start < end <= visual["duration_ms"]:
             raise ValueError(f"Check the trim for scene {i + 1}.")
-        if not scene["narration"].strip():
+        if not original(scene) and not scene["narration"].strip():
             raise ValueError(f"Add narration to scene {i + 1} to hear the draft.")
         importer.verify(root, visual)
 
-    heart.synthesize([s["narration"] for s in scenes], folder, speed)
+    lines = [s["narration"] for s in scenes if not original(s)]
+    if lines:
+        heart.synthesize(lines, folder, speed)
+    spoken = iter(range(len(lines)))
     for i, scene in enumerate(scenes):
         visual = scene["visual"]
         start, end = scene["source_in_ms"], scene["source_out_ms"]
-        voice, samples = _voice(folder, i)
+        if original(scene):
+            voice = sound_trim(root, scene, folder)
+            samples = voice.stat().st_size // 2
+        else:
+            voice, samples = _voice(folder, next(spoken))
         # At 24 fps each frame spans exactly 1,000 samples. Round up both tracks
         # together. Heart already includes the breath after each line.
         duration = end - start

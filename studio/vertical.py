@@ -74,9 +74,12 @@ def _speech(root, scenes, folder, speed):
         if not 0 <= scene["source_in_ms"] < scene["source_out_ms"] <= scene["visual"]["duration_ms"]:
             raise ValueError(f"Check the trim in scene {i + 1}.")
         text = scene["narration"]
-        if not text.strip():
+        if not roughcut.original(scene) and not text.strip():
             raise ValueError(f"Write a line for scene {i + 1} first.")
-    return takes([s["narration"] for s in scenes], folder, speed)
+    paths, chars = takes([s["narration"] for s in scenes if not roughcut.original(s)], folder, speed)
+    spoken = iter(paths)
+    return [roughcut.sound_trim(root, s, folder) if roughcut.original(s) else next(spoken)
+            for s in scenes], chars
 
 
 def takes(lines, folder, speed):
@@ -229,7 +232,7 @@ def plan(root, episode, folder):
         settings = settings_for(scene)
         settings["diagram"] = diagram.fit(settings["diagram"], duration, shot)
         validate(settings, duration, shot)
-        auto = _auto(scene["narration"], pcm, duration)
+        auto = [] if roughcut.original(scene) else _auto(scene["narration"], pcm, duration)
         cues = auto if settings["captions"] is None else settings["captions"]
         for cue in cues:
             a, b = _clock(start+cue["start_ms"]), _clock(start+cue["end_ms"])

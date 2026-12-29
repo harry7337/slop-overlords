@@ -9,7 +9,7 @@ import shutil
 import tempfile
 
 from scout.storage import digest, prepare_preview, DiscoveryError
-from . import diagram, editor, excerpts, roughcut, story, vertical
+from . import diagram, editor, excerpts, heart, roughcut, story, vertical
 from .animate import CUTS as TARGETS
 from .picker import ADULT
 from .store import Store, now, uid
@@ -35,9 +35,17 @@ def validate(spec):
                 or (row.get("pan") is not None and not number(row["pan"], 0, 1))
                 or type(row.get("extra", False)) is not bool):
             raise ValueError("Check the episode code, start time, crop and extra flag.")
+        if "original_ms" in row:
+            if (type(row["original_ms"]) is not int or not 125 <= row["original_ms"] <= 6000
+                    or "line" in row or not number(row.get("gain_db", 0), -18, 18)):
+                raise ValueError("Use 125–6000 ms of original sound without a line, gain from −18 to +18 dB.")
+        elif "gain_db" in row:
+            raise ValueError("Only original audio can set gain.")
     if len({row.get("extra", False) for row in rows}) != 2:
         raise ValueError("Include shared scenes and at least one extra TikTok scene.")
-    for text in [spec.get("title"), spec.get("work"), *(s.get("line") for s in rows)]:
+    if not any(not s.get("extra") and "line" in s for s in rows):
+        raise ValueError("Include shared narration.")
+    for text in [spec.get("title"), spec.get("work"), *(s.get("line") for s in rows if "original_ms" not in s)]:
         if (not isinstance(text, str) or not 0 < len(text.strip()) <= 4000
                 or not text.isprintable() or ADULT.search(text)):
             raise ValueError("Provide a non-adult title, work and narration for each scene.")
@@ -60,8 +68,10 @@ def locate(folder, codes):
 
 def timing(spec, folder):
     rows = spec["scenes"]
-    audio, chars = vertical.takes([s["line"] for s in rows], folder, story.pace(spec))
-    frames = [math.ceil(path.stat().st_size / (2 * roughcut.SAMPLES_PER_FRAME)) for path in audio]
+    audio, chars = vertical.takes([s["line"] for s in rows if "line" in s], folder, story.pace(spec))
+    spoken = iter(audio)
+    frames = [round(s["original_ms"] * vertical.FPS / 1000) if "original_ms" in s else
+              math.ceil(next(spoken).stat().st_size / (2 * roughcut.SAMPLES_PER_FRAME)) for s in rows]
     for platform, (low, high) in TARGETS.items():
         duration = sum(f for f, s in zip(frames, rows)
                        if platform == "tiktok" or not s.get("extra")) * 1000 / vertical.FPS
@@ -91,6 +101,21 @@ def settings(row, frames):
     return v
 
 
+def _sound(path, demux, start, frames, gain, target):
+    """Extract only the requested beat. Never retain a whole episode audio track."""
+    samples = frames * roughcut.SAMPLES_PER_FRAME
+    duration = samples / heart.RATE
+    filters = (f"aresample={heart.RATE}:first_pts=0,atrim=end_sample={samples},asetpts=N/SR/TB,"
+               f"volume={gain}dB,afade=t=in:d=0.015,afade=t=out:st={duration-.08:.6f}:d=0.08,"
+               "alimiter=limit=0.82:level=false:latency=true")
+    roughcut._run(["-protocol_whitelist", "file", "-f", demux, "-ss", f"{start/1000:.3f}",
+                   "-i", str(path), "-map", "0:a:0", "-vn", "-sn", "-dn",
+                   "-af", filters, "-ac", "1", "-ar", str(heart.RATE), "-f", "s16le", str(target)],
+                  "Could not extract the selected episode sound.")
+    if target.stat().st_size != 2*samples or not any(target.read_bytes()):
+        raise ValueError("Original sound is incomplete or silent. Check the source interval.")
+
+
 def select(root, media, row, frames, work):
     path, checksum = media
     start = round(row["start"] * 1000)
@@ -117,7 +142,13 @@ def select(root, media, row, frames, work):
                        shot_key=key, asset_id=uid(), destinations=[], expires_at=None, cost_usd=None,
                        imported_at=now(), extension=ext, size_bytes=raw.stat().st_size, duration_ms=round(duration*1000),
                        sha256=digest(raw), preview_sha256=digest(proxy))
+        if "original_ms" in row:
+            sound = Path(tmp)/"sound.pcm"
+            _sound(path, demux, start, frames, row.get("gain_db", 0), sound)
+            receipt.update(sound_sha256=digest(sound), gain_db=row.get("gain_db", 0))
         clip = excerpts.visual(receipt)
+        if "sound_ref" in clip:
+            sound.replace(root / clip["sound_ref"])
         raw.replace(root / clip["private_ref"])
         proxy.replace(root / clip["preview_ref"])
         return clip
@@ -135,8 +166,9 @@ def episode_for(spec, platform, clips):
                      usage_decision_id=None, sha256=clip["sha256"], expires_at=None,
                      reviewer_id=None, allowed_destinations=[])
         needs.append(dict(label=label, kind="scene", required=True, covered=True, sources=[clip["source"]]))
-        scenes.append(dict(scene_id=uid(), need_index=len(scenes), label=label, narration=row["line"],
-                           claims=[dict(text=row["line"], kind="theory", sources=[], review_status="creative")],
+        scenes.append(dict(scene_id=uid(), need_index=len(scenes), label=label, narration=row.get("line", ""),
+                           claims=[dict(text=row["line"], kind="theory", sources=[], review_status="creative")]
+                           if "line" in row else [],
                            usage=terms, usage_decision_id=None, alternatives=[clip], visual=clip, proposal=None,
                            source_in_ms=0, source_out_ms=frames*1000//vertical.FPS, vertical=v))
     title = spec["title"] + " · " + LABELS[platform]
@@ -146,7 +178,7 @@ def episode_for(spec, platform, clips):
                 revision=1, state="draft", created_at=now(), tone=spec["tone"], destinations=[platform], scenes=scenes)
 
 
-def build(spec, media, output):
+def build(spec, media, output, *, limits=None):
     """Use a new private studio. Publish the pair locally only when both drafts decode."""
     validate(spec)
     if output.exists():
@@ -157,6 +189,12 @@ def build(spec, media, output):
         cache = root/"reviews"/"vertical"
         cache.mkdir(parents=True)
         frames, chars = timing(spec, cache)
+        if limits is not None:
+            if len(limits) != len(frames):
+                raise ValueError("Each selected shot needs a duration limit.")
+            for i, (count, limit) in enumerate(zip(frames, limits), 1):
+                if count * 1000 > limit * vertical.FPS:
+                    raise ValueError(f"Scene {i} exceeds its verified shot of {limit} ms.")
         rows = spec["scenes"]
         edits = [settings(row, n) for row, n in zip(rows, frames)]
         files = locate(media, {s["episode"] for s in rows})
@@ -179,8 +217,9 @@ def build(spec, media, output):
                 store.append(db, episode)
                 if platform == "tiktok":
                     store.usage(db, episode, "vertical_voice", chars, "characters")
-                    store.usage(db, episode, "media_snapshot", sum(c["receipt"]["size_bytes"]
-                                for c, _, _ in clips), "bytes")
+                    size = sum(c["receipt"]["size_bytes"] for c, _, _ in clips)
+                    size += sum((root/c["sound_ref"]).stat().st_size for c, _, _ in clips if "sound_ref" in c)
+                    store.usage(db, episode, "media_snapshot", size, "bytes")
             results[platform] = plan["duration_ms"]
         root.rename(output)
     return results

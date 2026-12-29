@@ -300,7 +300,7 @@ class Store:
                 visual = scene["visual"]
                 importer.verify(self.root, visual)
                 tracks.append([visual["receipt"]["preview_sha256"], scene["source_in_ms"],
-                               scene["source_out_ms"], scene["narration"]])
+                               scene["source_out_ms"], scene["narration"], visual.get("sound_ref")])
             key = editor.digest([heart.cache_key(story.pace(episode)), episode_id, tracks])
             folder = self.root / "reviews"
             if folder.is_symlink():
