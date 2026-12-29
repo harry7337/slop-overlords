@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import json
 import math
-from operator import mul
+from operator import mul, sub
 import os
 from pathlib import Path
 import re
@@ -24,6 +24,7 @@ RUNS, EPISODES = PRIVATE / "spotter-runs", PRIVATE / "episodes"
 VERSION = 2  # Raise it when the way an episode is studied changes.
 STEPS = ("find", "describe", "check")
 FRAME = 1000 / vertical.FPS
+THUMB = 32*18  # Pixels in the thumbnail used to compare one frame with the next.
 PART_MS = 120000  # An episode is decoded in up to four parts, none shorter than this.
 SHORTEST, LONGEST = 600, 12000  # A usable shot in ms, and the most one entry may offer.
 HEART_DB = -19  # The loudest 0.4 s of a usual Heart line, in dBFS. QA likes a beat about 3 dB under it.
@@ -63,7 +64,8 @@ def probe(path):
 
 
 def _scan(path, info, folder):
-    """Decode the whole picture once, in parts. Score every frame change and keep two small stills a second."""
+    """Decode the whole picture once, in parts. Score every frame change, keep a thumbnail of each frame
+    for comparing, and save two small stills a second."""
     parts = max(1, min(4, info["duration_ms"]//PART_MS))
     size, tall = info["duration_ms"]/1000/parts, 2*round(160/info["dar"])
     (folder/"stills").mkdir()
@@ -75,33 +77,58 @@ def _scan(path, info, folder):
             try:
                 roughcut._run(["-protocol_whitelist", "file", *hardware, "-ss", f"{max(0, i*size-1):.3f}", "-t", f"{size+2:.3f}", "-copyts",
                                "-i", str(path), "-filter_complex",
-                               f"[0:v:0]{chain},split[a][b];[a]scdet=t=0,metadata=print:file=scores-{i}.txt[x];[b]fps=2:round=up[y]",
+                               f"[0:v:0]{chain},split=3[a][b][c];[a]scdet=t=0,metadata=print:file=scores-{i}.txt[x];[b]fps=2:round=up[y];"
+                               "[c]scale=32:18:flags=area,format=gray[z]",
                                "-map", "[x]", "-f", "null", "-", "-map", "[y]", "-fps_mode", "passthrough", "-frame_pts", "1", "-q:v", "4",
-                               "-y", "stills/%06d.jpg"], f"Couldn't decode all of {path.name}. The file may be damaged or still downloading.",
+                               "-y", "stills/%06d.jpg", "-map", "[z]", "-fps_mode", "passthrough", "-f", "rawvideo", f"frames-{i}.gray"], f"Couldn't decode all of {path.name}. The file may be damaged or still downloading.",
                               cwd=folder, timeout=900)
-                return (folder/f"scores-{i}.txt").read_text()
+                return (folder/f"scores-{i}.txt").read_text(), (folder/f"frames-{i}.gray").read_bytes()
             except ValueError:
                 if not hardware:
                     raise
 
-    scores = {}
+    frames = {}
     with ThreadPoolExecutor(parts) as pool:
-        for log in pool.map(part, range(parts)):
+        for log, thumbs in pool.map(part, range(parts)):
             for n, (at, score) in enumerate(re.findall(r"pts_time:(-?[\d.]+)\n.*?scd\.score=([\d.]+)", log, re.S)):
                 ms = round(float(at)*1000) - info["offset_ms"]
                 # A part's second frame always scores as a jump. Neighbouring parts overlap by a second, which covers it.
-                scores[ms] = max(scores.get(ms, 0), float(score) if n > 1 else 0)
-    if not scores or max(scores) < info["duration_ms"]*.98 - 1000:
+                frames[ms] = max(frames.get(ms, (0, b"")), (float(score) if n > 1 else 0, thumbs[n*THUMB:(n+1)*THUMB]))
+    if not frames or max(frames) < info["duration_ms"]*.98 - 1000:
         raise ValueError(f"{path.name} stops early. The file may be damaged or still downloading.")
-    return sorted(scores.items())
+    return [(ms, *frames[ms]) for ms in sorted(frames)]
+
+
+def _alike(frames):
+    """How alike each frame is to the one before, from 1 for the same picture to 0 or below for another one.
+    A light coming on barely counts. The added THUMB stops noise in a black frame from counting."""
+    sums = [sum(b) for _, _, b in frames]
+    spread = [sum(map(mul, b, b)) - s*s/THUMB + THUMB for (_, _, b), s in zip(frames, sums)]
+    return [1] + [(sum(map(mul, frames[i-1][2], frames[i][2])) - sums[i-1]*sums[i]/THUMB + THUMB) / (spread[i-1]*spread[i])**.5
+                  for i in range(1, len(frames))]
 
 
 def cuts(frames):
     """A cut jumps for one frame, while movement also lifts its neighbours. Dark shots jump very little,
-    so compare each score with those around it as well as with a fixed level."""
-    score = [s for _, s in frames]
-    return [t for i, (t, s) in enumerate(frames)
-            if s >= 5 or (s >= 1 and s >= .3 + 2*max(score[max(0, i-6):i] + score[i+1:i+7], default=0))]
+    so compare each score with those around it as well as with a fixed level.
+
+    FFmpeg takes the movement before a frame off its score, which hides a cut in the middle of a fast swing.
+    So also look for one frame far less like the last than its neighbours are. When the two shots happen to
+    look alike, half the picture must have changed at once. An extra cut only splits a shot, but a missed one
+    puts two shots under one description."""
+    score, alike = [f[1] for f in frames], _alike(frames)
+
+    def change(i):
+        return sorted(map(abs, map(sub, frames[i-1][2], frames[i][2])))[THUMB//2]
+
+    found = []
+    for i in range(1, len(frames)):
+        near = [n for n in range(max(1, i-3), min(len(frames), i+4)) if n != i]
+        drop = min((alike[n] for n in near), default=1) - alike[i]
+        if (score[i] >= 5 or (score[i] >= 1 and score[i] >= .3 + 2*max(score[max(0, i-6):i] + score[i+1:i+7], default=0))
+                or drop >= .2 or (drop >= .12 and change(i) >= 1.5*(max(map(change, near)) + 1))):
+            found.append(frames[i][0])
+    return found
 
 
 def _subtitles(path, info, folder):

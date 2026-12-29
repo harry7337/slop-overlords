@@ -79,7 +79,23 @@ class SpotterTests(unittest.TestCase):
         score[10] = 1.4           # A cut between two dark shots.
         score[20:26] = [2, 3, 3.5, 4, 3.2, 2]   # A fast arm.
         score[33] = 14
-        self.assertEqual(spotter.cuts([(i*42, s) for i, s in enumerate(score)]), [420, 1386])
+        self.assertEqual(spotter.cuts([(i*42, s, bytes(576)) for i, s in enumerate(score)]), [420, 1386])
+
+    def test_cut_inside_fast_action_is_found_by_comparing_pictures(self):
+        across, down = bytes(60 + 5*x for _ in range(18) for x in range(32)), bytes(60 + 9*y for y in range(18) for _ in range(32))
+
+        def swing(picture, i):  # An arm a quarter of the frame wide sweeps across it.
+            return bytes(110 if 0 <= n % 32 - 4*i + 8 < 8 else v for n, v in enumerate(picture))
+        swings = [swing(across, i) for i in range(8)]
+        self.assertEqual(spotter.cuts([(i*42, 2.5, b) for i, b in enumerate(swings)]), [])
+        self.assertEqual(spotter.cuts([(i*42, 2.5, b) for i, b in enumerate(swings[:4] + [swing(down, i) for i in range(4, 8)])]), [168])
+        # A strobe hides this cut from FFmpeg, which only counts how much more changed than in the frame before.
+        clip = self.root/"strobe.mp4"
+        scene = "color=0x505050:s=320x180:r=24:d=2,drawbox=x=0:y=0:w={}:h={}:color=0x707070:t=fill,eq=brightness='.12*mod(n,2)':eval=frame"
+        subprocess.run([ffmpeg(), "-loglevel", "error", "-filter_complex", f"{scene.format(160, 180)}[a];{scene.format(320, 90)}[b];[a][b]concat=n=2[v]",
+                        "-map", "[v]", "-pix_fmt", "yuv420p", str(clip)], check=True, timeout=30)
+        frames = spotter._scan(clip, spotter.probe(clip), self.folder("strobe"))
+        self.assertEqual(spotter.cuts(frames), [2000])
 
     def test_long_take_is_split_but_never_across_a_cut(self):
         numbered = spotter.shots(dict(cuts=[4000, 4300, 34000], duration_ms=40000))
