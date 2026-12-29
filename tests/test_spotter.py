@@ -1,0 +1,244 @@
+"""Find, describe and check shots in a small synthetic episode. No model, microphone or network."""
+from array import array
+from contextlib import redirect_stderr, redirect_stdout
+import io
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+from scout.model import DiscoveryError
+from scout.storage import ffmpeg
+from studio import crafter, qa, spotter
+
+BOX = "drawbox=x='{x}':y=70:w=20:h=20:color=white:t=fill"
+# A box drifting right, two dark shots, a small box far right, and a box crossing the whole frame.
+SCENES = [(3, "gray", BOX.format(x="60+20*t")), (2, "0x080808", "drawbox=x=0:y=0:w=80:h=180:color=0x181818:t=fill"),
+          (3, "0x080808", "drawbox=x=240:y=0:w=80:h=180:color=0x181818:t=fill"),
+          (3, "0x305030", BOX.format(x="228")), (3, "0x503030", BOX.format(x="90*t"))]
+SRT = "1\n00:00:00,400 --> 00:00:01,900\n<i>Where did it\ngo?</i>\n\n2\n00:00:11,500 --> 00:00:13,000\nOver there, on the ladder.\n"
+
+
+def setUpModule():
+    global SHARED, EPISODE
+    try:
+        binary = ffmpeg()
+    except DiscoveryError as exc:
+        raise unittest.SkipTest(str(exc))
+    SHARED = tempfile.TemporaryDirectory()
+    unittest.addModuleCleanup(SHARED.cleanup)
+    EPISODE = Path(SHARED.name)/"Test show"/"Test show - S01E02.mkv"
+    EPISODE.parent.mkdir()
+    graph = "".join(f"color={colour}:size=320x180:r=24:d={d},{draw}[v{i}];" for i, (d, colour, draw) in enumerate(SCENES))
+    graph += "".join(f"[v{i}]" for i in range(len(SCENES))) + f"concat=n={len(SCENES)}[v]"
+    subprocess.run([binary, "-loglevel", "error", "-f", "lavfi", "-i",
+                    "aevalsrc='if(between(t,8.5,8.9),0.3*sin(3000*t),0.0005*sin(1200*t))':d=14:s=48000",
+                    "-filter_complex", graph, "-map", "[v]", "-map", "0:a", "-c:v", "libx264", "-g", "48", "-c:a", "aac", str(EPISODE)],
+                   check=True, timeout=30)
+    EPISODE.with_suffix(".srt").write_text(SRT)
+
+
+def described(shot, name, text, keep, **changes):
+    return dict(dict(shot=shot, id=name, from_ms=0, to_ms=2900, description=text, keep=keep, sound_ms=None), **changes)
+
+
+def verdict(name, **changes):
+    return dict(dict(id=name, description="right", crop="none", sound="none", problem=""), **changes)
+
+
+STILL = [[0, 71, 78], [1500, 71, 78], [2900, 71, 78]]
+
+
+class SpotterTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+
+    def begin(self):
+        # Every test shares one reading of the episode.
+        return spotter.begin("Who saw the box?", "Test show", "S01E02", EPISODE.parent, self.root/"runs", Path(SHARED.name)/"episodes")
+
+    def reply(self, run, data):
+        step = spotter.read_json(run/"run.json")["status"]
+        (run/step/"answer.md").write_text("```json\n" + json.dumps(data) + "\n```")
+        return spotter.finish(run)
+
+    def pixels(self, file):
+        return subprocess.run([ffmpeg(), "-v", "error", "-i", str(file), "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True, check=True).stdout
+
+    def test_cut_is_one_frame_however_dark_and_movement_is_not(self):
+        score = [.1]*40
+        score[10] = 1.4           # A cut between two dark shots.
+        score[20:26] = [2, 3, 3.5, 4, 3.2, 2]   # A fast arm.
+        score[33] = 14
+        self.assertEqual(spotter.cuts([(i*42, s) for i, s in enumerate(score)]), [420, 1386])
+
+    def test_study_finds_true_boundaries_words_and_sudden_sounds_once(self):
+        run = self.begin()
+        index = spotter.read_json(Path(spotter.read_json(run/"run.json")["study"])/"index.json")
+        # The cutter's clock starts with the earliest stream, here a sliver of audio before the first picture.
+        late = -index["offset_ms"]
+        self.assertTrue(0 <= late < 30)
+        self.assertEqual(index["cuts"], [t+late for t in (3000, 5000, 8000, 11000)])
+        numbered = spotter.shots(index)
+        self.assertEqual({n: b-a for n, (a, b) in numbered.items() if 1 < n < 5}, {2: 1958, 3: 2958, 4: 2958})
+        for n, side in ((2, 10), (3, 300)):  # The first and last frames of each dark shot belong to it.
+            a, b = numbered[n]
+            (files,), _ = spotter._frames(EPISODE, a, [0, b-a], [f"crop=8:8:{side}:80,format=gray"], self.root, f"n{n}")
+            self.assertTrue(all(min(self.pixels(f)) > 18 for f in files), n)
+        self.assertEqual([line["text"] for line in index["lines"]], ["Where did it go?", "Over there, on the ladder."])
+        self.assertEqual([round(t/100) for t in index["hits"]], [85])
+        with patch.object(spotter, "_scan", side_effect=AssertionError("read twice")):
+            self.begin()
+
+    def test_idea_and_episode_become_a_list_crafter_accepts(self):
+        run = self.begin()
+        self.assertTrue((run/"find"/"sheet-01.jpg").is_file())
+        self.reply(run, dict(picks=[dict(shot=n, why="Needed.") for n in (4, 1, 5, 3)]))
+        self.assertEqual([p.name for p in sorted((run/"describe").glob("*.jpg"))], [f"shot-000{n}-1.jpg" for n in (1, 3, 4, 5)])
+        box = [dict(what="white box", at=STILL)]
+        self.reply(run, dict(shots=[
+            described(4, "box-bangs", "A white box sits still. A bang.", box, from_ms=400, sound_ms=900),
+            described(4, "box-still", "A white box sits still.", box),
+            described(1, "box-drifts", "A white box drifts right.", [dict(what="white box", at=[[0, 18, 26], [1500, 28, 35], [2900, 37, 44]])], sound_ms=800),
+            described(5, "box-crosses", "A white box crosses the room.", [dict(what="white box", at=[[0, 0, 7], [1500, 42, 49], [2900, 81, 88]])]),
+            described(3, "a-guess", "A man hides in the dark.", [dict(what="man", at=STILL)]),
+            described(3, "no-name", "It is dark.", [dict(what="cat", at=STILL)])]))
+        middle = spotter.read_json(run/"described.json")
+        self.assertEqual([d["id"] for d in middle["dropped"]], ["no-name"])
+        self.assertEqual(middle["notes"], ["box-drifts: no original sound. Nothing sudden is heard there."])
+        self.assertEqual({s["id"]: "pan" in s for s in middle["shots"]},
+                         {"box-drifts": True, "a-guess": True, "box-still": True, "box-bangs": True, "box-crosses": False})
+        self.reply(run, dict(shots=[verdict("box-bangs", crop="keeps", sound="fits"), verdict("box-still", crop="loses", problem="Too near the edge."),
+                                    verdict("box-drifts", crop="keeps"), verdict("box-crosses"),
+                                    verdict("a-guess", description="wrong", crop="loses", problem="There is no man.")]))
+        made = spotter.read_json(run/"shots.json")
+        self.assertEqual([(s["id"], round(s["start"], 1), s["available_ms"], "pan" in s) for s in made["shots"]],
+                         [("box-drifts", 0, 2900, True), ("box-still", 8, 2900, False), ("box-bangs", 8.4, 2500, True), ("box-crosses", 11, 2900, False)])
+        bang, = [s for s in made["shots"] if "original_ms" in s]
+        self.assertEqual(bang["original_ms"], 900)
+        self.assertAlmostEqual(bang["gain_db"], -7, delta=1)  # The bang fills most of 0.4 s at about -15 dBFS.
+        report = (run/"report.md").read_text()
+        for text in ("a-guess: There is no man.", "box-still: full frame only. Too near the edge.", "no-name"):
+            self.assertIn(text, report)
+
+        given = crafter.prepare(SimpleNamespace(shots=run/"shots.json", sources=None, topic="Who saw the box?", instructions=crafter.INSTRUCTIONS),
+                                self.root/"crafter")
+        briefs = [run/step/"prompt.md" for step in spotter.STEPS] + [given/"prompt.md"]
+        for text in [p.read_text() for p in briefs]:
+            for private in ("S01E02", str(EPISODE.parent), "8.4", ".mkv", "00:0"):
+                self.assertNotIn(private, text)
+        self.assertNotIn("Who saw the box?", (run/"check"/"prompt.md").read_text())  # The checker judges the frames, not the story.
+        with self.assertRaisesRegex(ValueError, "finished"):
+            spotter.finish(run)
+
+    def test_crop_holds_what_is_named_through_the_real_cutter_filter(self):
+        crop = 100*9/16/(16/9)
+        self.assertEqual(spotter.pan_for([dict(what="wide", at=[[0, 10, 60], [1500, 10, 60], [2900, 10, 60]])], 0, 2900, 16/9), None)
+        self.assertEqual(spotter.pan_for([dict(what="gone", at=[[0, 71, 78], [900, 71, 78]])], 0, 2900, 16/9), None)
+        for at in (STILL, [[0, 0, 7], [1500, 5, 9], [2900, 10, 15]], [[0, 90, 100], [1500, 85, 95], [2900, 80, 90]]):
+            pan = spotter.pan_for([dict(what="box", at=at)], 0, 2900, 16/9)
+            left = pan*(100-crop)
+            self.assertTrue(left <= min(a for _, a, _ in at) and max(b for _, _, b in at) <= left+crop+.1, (at, pan))
+        pan = spotter.pan_for([dict(what="box", at=STILL)], 0, 2900, 16/9)
+        for where, found in ((pan, True), (.48, False)):  # The hand-made crop that lost the fly sat at 0.48.
+            (files,), _ = spotter._frames(EPISODE, 8000, [0, 1500, 2900], [f"{spotter._crop(where)},scale=36:64,format=gray"], self.root, f"t{found}")
+            for file in files:
+                self.assertEqual(sum(v > 200 for v in self.pixels(file)) > 40, found, (where, file.name))
+
+    def test_original_sound_needs_a_bang_whole_words_and_enough_level(self):
+        shot, line = dict(start=8.4, available_ms=2500), dict(text="Hey", start_ms=9100, end_ms=9500)
+        index = dict(hits=[8500], lines=[])
+        self.assertEqual(spotter.beat(EPISODE, shot, 900, index)["original_ms"], 900)
+        self.assertEqual(spotter.beat(EPISODE, shot, 900, dict(index, lines=[line]))["original_ms"], 1150)  # Let the word finish.
+        for changes, wanted, reason in ((dict(hits=[]), 900, "sudden"), (dict(lines=[dict(line, start_ms=8000)]), 900, "starts in the middle"),
+                                        (dict(lines=[dict(line, end_ms=10700)]), 900, "stops in the middle"), ({}, 9000, "6 seconds"), ({}, True, "6 seconds")):
+            with self.assertRaisesRegex(ValueError, reason):
+                spotter.beat(EPISODE, shot, wanted, dict(index, **changes))
+        with self.assertRaisesRegex(ValueError, "too quiet"):
+            spotter.beat(EPISODE, dict(start=9.2, available_ms=1500), 900, dict(index, hits=[9300]))
+
+    def test_dialogue_falls_back_to_this_mac_and_ignores_forced_tracks(self):
+        info = spotter.probe(EPISODE)
+        with patch.object(qa, "hear", return_value=[dict(text="Hi", start_ms=100, end_ms=300, confidence=1)]) as hear:
+            lines, _, note = spotter._listen(EPISODE, info, self.root)
+            self.assertEqual((lines[0]["text"], note), ("Where did it go?", ""))
+            bare = self.root/"S01E03.mkv"
+            bare.symlink_to(EPISODE)
+            forced = dict(info, subtitles=[dict(index=2, codec="subrip", language="eng", forced=True), dict(index=3, codec="hdmv_pgs_subtitle", language="eng", forced=False)])
+            lines, _, note = spotter._listen(bare, forced, self.root)
+            self.assertEqual(lines[0]["text"], "Hi")
+            self.assertIn("transcribed", note)
+            hear.return_value = None
+            self.assertIn("No dialogue", spotter._listen(bare, info, self.root)[2])
+
+    def test_embedded_text_subtitles_are_read(self):
+        both = self.root/"S01E04.mkv"
+        subprocess.run([ffmpeg(), "-loglevel", "error", "-i", str(EPISODE), "-i", str(EPISODE.with_suffix(".srt")), "-map", "0", "-map", "1", "-c", "copy",
+                        "-metadata:s:s:0", "language=eng", str(both)], check=True, timeout=20)
+        info = spotter.probe(both)
+        self.assertEqual(info["subtitles"], [dict(index=2, language="eng", codec="subrip", forced=False)])
+        self.assertEqual(spotter._subtitles(both, info, self.root)[0], dict(text="Where did it go?", start_ms=400, end_ms=1900))
+
+    def test_sudden_sounds_leave_out_speech(self):
+        quiet, loud = [20]*(qa.RATE//2), [9000, -9000]*(qa.RATE//10)
+        samples = array("h", quiet + loud + quiet + loud + quiet)
+        self.assertEqual(spotter.hits(samples, []), [500, 1200])
+        self.assertEqual(spotter.hits(samples, [dict(text="Oi", start_ms=1150, end_ms=1400)]), [500])
+
+    def test_bad_answers_and_files_stop_with_a_reason(self):
+        run = self.begin()
+        with self.assertRaisesRegex(ValueError, "Save the answer"):
+            spotter.finish(run)
+        for picks in ([dict(shot=1, why="")], [dict(shot=1, why=""), dict(shot=99, why="")], [dict(shot=1, why=""), dict(shot=1, why="")]):
+            with self.assertRaisesRegex(ValueError, "Pick 2 to 40"):
+                self.reply(run, dict(picks=picks))
+        self.reply(run, dict(picks=[dict(shot=1, why=""), dict(shot=4, why="")]))
+        box = [dict(what="box", at=STILL)]
+        with self.assertRaisesRegex(ValueError, "own id"):
+            self.reply(run, dict(shots=[described(4, "a b", "A box.", box)]))
+        with self.assertRaisesRegex(ValueError, "Fewer than two"):
+            self.reply(run, dict(shots=[described(4, "one", "A box.", box), described(5, "not-supplied", "A box.", box), described(4, "outside", "A box.", box, to_ms=9000),
+                                        described(4, "short", "A box.", box, to_ms=300), described(4, "blank", "", box)]))
+        self.reply(run, dict(shots=[described(4, "one", "A box.", box), described(1, "two", "A box.", [dict(what="box", at=[[0, 18, 26]])])]))
+        for rows in ([verdict("one", crop="keeps")], [verdict("one"), verdict("two")], [verdict("one", crop="keeps", sound="fits"), verdict("two")]):
+            with self.assertRaises(ValueError):
+                self.reply(run, dict(shots=rows))
+        broken = self.root/"Season"/"S01E05.mkv"
+        broken.parent.mkdir()
+        broken.write_bytes(bytes(4096))
+        with self.assertRaisesRegex(ValueError, "still downloading"):
+            spotter.begin("An idea", "Test show", "S01E05", broken.parent, self.root/"runs", self.root/"episodes")
+        half = EPISODE.read_bytes()
+        broken.write_bytes(half[:len(half)//2])
+        with self.assertRaisesRegex(ValueError, "still downloading"):
+            spotter.begin("An idea", "Test show", "S01E05", broken.parent, self.root/"runs", self.root/"episodes")
+
+    def test_hosted_route_needs_consent_for_frames_and_walks_every_step(self):
+        command = ["spotter", "Who saw the box?", "--work", "Test show", "--episode", "S01E02", "--media", str(EPISODE.parent)]
+        with patch("sys.argv", command), redirect_stderr(io.StringIO()) as error, self.assertRaises(SystemExit):
+            spotter.main()
+        self.assertIn("--frames", error.getvalue())
+        box = [dict(what="box", at=STILL)]
+        replies = dict(find=dict(picks=[dict(shot=1, why=""), dict(shot=4, why="")]),
+                       describe=dict(shots=[described(4, "one", "A box.", box), described(1, "two", "A grey room.", [dict(what="room", at=[[0, 0, 100]])])]),
+                       check=dict(shots=[verdict("one", crop="keeps"), verdict("two")]))
+        seen = []
+
+        def ask(prompt, folder, images):
+            seen.append((folder.name, len(images), all(i.is_file() for i in images)))
+            return json.dumps(replies[folder.name])
+        run = self.begin()
+        with patch("sys.argv", command+["--frames"]), patch.object(spotter, "begin", return_value=run), patch.object(spotter.agent, "ask", side_effect=ask), \
+                redirect_stdout(io.StringIO()) as out:
+            spotter.main()
+        self.assertEqual(seen, [("find", 1, True), ("describe", 2, True), ("check", 2, True)])
+        self.assertIn(str(run/"shots.json"), out.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()
