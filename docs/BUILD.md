@@ -15,6 +15,16 @@ Build a private local workflow for **up to five new stories per batch, four batc
 
 ## Current progress
 
+**Viewers all over the world, on 29 December 2026.** The creator asked for videos to reach everywhere, India especially, and for an agent that checks the hashtags. [How it works](phases/03-distribution.md#viewers-all-over-the-world).
+
+- **Already live.** Nothing was limited to the UK. All ten YouTube videos are public with no country blocks, and their titles, captions and hashtags match what was approved. The captions and hashtags of all 13 TikToks were read on their public pages and match too.
+- **India.** TikTok is blocked there, so only YouTube reaches it.
+- **New.** YouTube posts carry a title and caption in Hindi, Spanish, Portuguese and Indonesian. A fresh agent checks the words, hashtags and translations, and no post goes out on the standing permission without its pass. `status` reports live words that differ from the approved ones, and names India when it is blocked.
+- **The three waiting YouTube cuts** have new posts with translations. The code turned away a temperature the marathon video never gives, and the checker sent back two Cod Wars translations. All three then passed. They are in the queued run folders, with the earlier wording kept as `post.before-reach.json`.
+- **Checker's view of the 23 live posts.** It passed 19, with no misspelt or misleading hashtags. It suggested `#DagenH` on both Sweden posts, `#1904Olympics` on the marathon TikTok, and a plainer word than "booze" in the Whisky War's YouTube title. Nothing live was changed.
+- **Unverified.** No real upload has carried translations yet, because YouTube's daily cap was full. No person who speaks the four languages has read them. Whether they bring viewers from India isn't known until YouTube's own statistics are read.
+- **Next.** Check the first real upload with `./publisher status`. The creator decides whether to bring Instagram Reels forward, which would be a second way into India.
+
 **Daily schedule set up on 29 December 2026.** The device-only Codex automation **Scout daily video batches** targets the existing Mac project. First run due at 00:00 on 30 December, then 05:00, 10:00 and 15:00 London time each day. The [instructions](local-schedule.md) cover fresh sessions, usage checks, duplicate prevention and the separate campaign. The previous five-story allowance stays unchanged. A scheduled permission from 30 December covers up to five pairs per slot, 20 per platform per day including other standing approvals.
 
 All 272 tests passed. The 11 [batch tests](../tests/test_batch.py) use fake platforms. The saved automation, project and times were checked. No setup upload or live delivery test. The Mac had roughly 4 GiB free. At less than 2 GiB the next story waits. Next, check the first unattended run for access to local models, the network and Keychain and compare actual usage with the reserves.

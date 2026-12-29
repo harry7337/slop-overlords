@@ -35,7 +35,7 @@ def shown(platform, m):
     else:
         lines.append(f"  Cover    {p['cover_ms']/1000:.1f} s")
     lines += ["  Text     " + p["text"].replace("\n", "\n           "), f"  AI label {'On' if p['ai_label'] else 'Off'}"]
-    lines += [f"  {post.LANGUAGES.get(code, code):<8} {t['title']}\n           {t['text'].splitlines()[0]}" for code, t in p.get("translations", {}).items()]
+    lines += [f"  {post.LANGUAGES.get(code, code):<10} {t['title']}\n             {t['text'].splitlines()[0]}" for code, t in p.get("translations", {}).items()]
     return "\n".join(lines)
 
 
