@@ -15,6 +15,25 @@ Build a private local workflow for **one original movie, TV or comic history vid
 
 ## Current progress
 
+**The *Fly* pair from the checked shot list, on 29 December 2026.** Crafter made a new pair from the spotter's 59 shots, arguing that Jesse is the best parent in *Breaking Bad*. The cuts run 51.6 and 68.3 seconds and play in `library/review-04/index.html`. Each was reviewed by its own fresh agent, with still frames, which the creator allowed for this pair only. Nothing was approved or uploaded.
+
+| | First version | After one correction |
+| --- | --- | --- |
+| File, voice | Pass | Pass |
+| Subtitles | A false alarm on both | Pass |
+| Story | Jesse seemed to drink the drugged coffee himself | Pass |
+| Picture | Walt's face too small at the end, the fly out of sight, Jesse's blow missing | One fix, the same on both |
+
+- **Still open.** At 6.2 seconds, "Jesse Pinkman is the best parent in Breaking Bad" plays while Walt walks at the camera. Jesse then appears as a small, dim face in a door window. Both cuts stay on `revise`, so neither can be approved for the test upload.
+- **The new list's descriptions held up.** No reviewer traced a fault to a wrong description or an unmentioned cut. One crop did fail: it put the fly on Walt's forehead at the very top of the screen, under where the app's buttons sit.
+- **Reviewers aren't fully blind.** Agents started in this folder also load `AGENTS.md`, so they knew earlier *Fly* cuts had been reviewed.
+- **The spotter had dropped the best blow.** A cut splits it into 0.4 and 0.5 seconds, both under its minimum. The corrected list, `.studio/crafter/fly-shots-4.json`, puts them back as one 0.9 second beat. It also starts the hand-over later and shows the fly in the full frame.
+- **QA mistook the show's name for a subtitle.** A subtitle line reading exactly "Breaking Bad" matched the header, so the tool saw one box from the header to the subtitle and reported a covered face. It now keeps the lettering that sits together, then the lowest. The creator approved the change.
+
+All 242 tests passed, and the four cuts with planted faults are still caught at the same times. Nobody has listened by ear or watched on a phone. No provider charges.
+
+**Next.** The creator decides on a second round. Revise `.studio/crafter-runs/20261229T130610Z-bb6d3949` with the reviews `20261229T131755Z-ed7cb07e` and `20261229T131755Z-07776f3c`. The list has clear shots of Jesse for that line.
+
 **Checked shot lists on 29 December 2026.** [`./spotter`](phases/02-studio.md#spotter) turns a story idea and one local episode into the shot list Crafter works from. The Mac measures every cut, crop and sudden sound. Three fresh agents then find, describe and check the shots. It is the step between the picker and Crafter that was done by hand.
 
 The trial used Breaking Bad's *Fly* and the idea behind the first cut. Fresh agents judged both lists under the same instructions.
@@ -32,9 +51,7 @@ Its 16 remaining crops hold their subject at the start, middle and end. Crafter 
 - **Fast cuts were being missed.** The describer noticed one in the middle of a swing. FFmpeg's score hides cuts behind fast action and flashing lights. The spotter now compares whole pictures too, which split *Fly* in 15 more places. Five are real cuts inside the story, and most of the rest are in the opening and credits. It also found real missed cuts in episodes of *The Boys* and *Stranger Things*.
 - **Subtitles in the Breaking Bad files are pictures**, so dialogue comes from on-device speech and has wrong names.
 
-All 241 tests passed. Unverified: no cut has been made from the new list, nobody listened to the sound moments, and the Codex route is untested. No provider charges.
-
-**Next.** Make the *Fly* cut again from the new list and put it through QA. A Crafter brief is ready in `.studio/crafter-runs/20261229T122122Z-edfb336a`.
+All 241 tests passed. Unverified: nobody listened to the sound moments, and the Codex route is untested. No provider charges.
 
 **Publisher on 29 December 2026.** [`./publisher`](phases/03-distribution.md) takes a finished cut to YouTube and TikTok through APIs, with no browser. An agent writes the words and code does the upload. TikTok's own API turns away tools made for uploading to your own account, so TikTok goes through Buffer's free plan. YouTube stopped locking uploads from unaudited projects to private on 2 November 2026, so its own API now works for a personal tool.
 
