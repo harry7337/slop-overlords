@@ -474,6 +474,70 @@ def patrol_ship(p, m, t, flag="uk", seed=0, still=False, **_):
         p(m, oval(x+foam, -4, 50, 9), WHITE, None, 0, 0x38)
 
 
+def trawler(p, m, t, flag="uk", seed=0, still=False, eaten=False, **_):
+    """A fishing boat with its net out behind. `eaten` means the net has been cut away. The bow is on the right."""
+    if not eaten:
+        p(m, bar(-150, -170, -300, -20, 4), "4A2D20", None)
+        net(p, within(m, -330, 6), t)
+    p(m, box(-154, -250, 9, 180), WOOD, INK, 3)
+    p(m, bar(-150, -240, 40, -150, 4), "4A2D20", None)
+    p(m, box(20, -168, 96, 84, 8), CREAM)
+    p(m, box(12, -182, 112, 18, 6), RED)
+    for x in (34, 74):
+        p(m, box(x, -148, 28, 26, 4), "2A4A5C", INK, 3)
+    p(m, "m -186 -96 l -40 -84 60 -84 190 -116 150 -16 b 100 0 -100 0 -160 -12", "2F6B62")
+    p(m, "m -172 -38 l 160 -40 150 -16 b 100 0 -100 0 -160 -12", "8C3A34", None)
+    banner(p, m, flag, -145, -250, 66, 42)
+    foam = 0 if still else 6*sin(t*3+seed)
+    for x in (-130, -40, 50, 120):
+        p(m, oval(x+foam, -4, 46, 9), WHITE, None, 0, 0x38)
+
+
+def net(p, m, t, **_):
+    """A bag of net with fish in it."""
+    p(m, "m -78 -70 b -40 -92 40 -92 78 -70 b 92 10 40 62 0 62 b -40 62 -92 10 -78 -70", "E8D9B0", INK, 5, 0x30)
+    for x, y in ((-24, 14), (30, -20)):
+        fish(p, within(m, x, y, 0, .42), t, still=True)
+    for x in (-48, -16, 16, 48):
+        p(m, bar(x*1.35, -80, x*.55, 52, 4), "6B412D", None)
+    for y, w in ((-48, 80), (-14, 78), (20, 58)):
+        p(m, bar(-w, y, w, y, 4), "6B412D", None)
+
+
+def cutter(p, m, t, **_):
+    """The hook a coast guard ship towed to cut a trawl line. The line runs up and to the right."""
+    p(m, bar(6, -150, 150, -260, 6), "4A2D20", None)
+    p(m, "m -12 -150 l 14 -150 14 -52 b 14 6 -78 6 -78 -52 l -96 -46 -66 -96 -40 -44 -54 -50 b -52 -24 -12 -24 -12 -52", "9AA4AF")
+    p(m, oval(1, -152, 17), "7F8894")
+
+
+def gramophone(p, m, t, still=False, **_):
+    """Plays a record. Notes drift up from the horn."""
+    p(m, box(-74, -66, 148, 66, 8), WOOD)
+    p(m, oval(-8, -72, 62, 13), "2B2B33")
+    p(m, oval(-8, -74, 18, 4), RED, None)
+    p(m, bar(52, -70, 40, -140, 12), GOLD)
+    p(m, "m 30 -136 b 0 -170 -60 -170 -104 -262 b -40 -300 40 -290 86 -236 b 60 -200 58 -160 50 -132", GOLD)
+    p(m, "m -104 -262 b -40 -300 40 -290 86 -236 b 30 -214 -50 -222 -104 -262", "B98B2E")
+    for i in range(2):
+        rise = (i/2 + (.3 if still else t*.5)) % 1
+        x, y, fade = -60+90*i+14*sin(t*3+i), -300-90*rise, int(200*rise)
+        p(m, oval(x, y, 13, 10), INK, None, 0, fade)
+        p(m, box(x+8, y-46, 5, 46), INK, None, 0, fade)
+        p(m, box(x+8, y-46, 22, 9), INK, None, 0, fade)
+
+
+def submarine(p, m, t, seed=0, still=False, **_):
+    """The bow is on the right."""
+    p(m, box(-6, -196, 8, 60), "4A4F5A", INK, 3)
+    p(m, box(-6, -200, 34, 12, 4), "4A4F5A", INK, 3)
+    p(m, box(-46, -150, 96, 70, 14), "4A4F5A")
+    p(m, "m -200 -50 l -236 -92 -236 -4", "3A3F49")
+    p(m, "m -200 -46 b -170 -104 120 -104 190 -46 b 120 4 -170 4 -200 -46", "5A606D")
+    for x in (-90, -20, 50, 116):
+        p(m, oval(x, -48, 13), "CFE6EA", INK, 4)
+
+
 def cannon(p, m, t, **_):
     p(within(m, -6, -56, -14), "m -52 -24 l 96 -17 b 106 -16 106 16 96 17 l -52 24 b -76 14 -76 -14 -52 -24", "4A4F5A")
     p(m, "m -76 -8 l 18 -52 34 -30 -60 0", WOOD)
@@ -671,7 +735,7 @@ def smoke(p, m, t, seed=0, still=False, **_):
 PROPS = dict(ship=ship, cannon=cannon, tent=tent, flag=flag, crop=crop, grave=grave, glass=glass, truck=truck, gun=gun,
              camera=camera, wheat=wheat, medal=medal, bottle=bottle, fish=fish, kettle=kettle,
              shield=shield, smoke=smoke, lights=lights, wrapped_lights=wrapped_lights, train=train,
-             patrol_ship=patrol_ship)
+             patrol_ship=patrol_ship, trawler=trawler, net=net, cutter=cutter, gramophone=gramophone, submarine=submarine)
 LOOKS = {*COSTUMES, *FLAGS}
 
 
@@ -836,6 +900,20 @@ def project(view, lon, lat):
     return 540 + x*view[2], view[3] - y*view[2], z > .08
 
 
+def pin(p, view, lon, lat, size, text, literal, width, ring=0, grown=1):
+    """A named dot that stays on its place as the globe turns. `ring` draws a limit that many degrees around it."""
+    x, y, seen = project(view, lon, lat)
+    if not seen:
+        return
+    if ring:
+        spots = [project(view, lon + ring*grown*sin(pi*i/24)/cos(radians(lat)), lat + ring*grown*cos(pi*i/24)) for i in range(48)]
+        for i in range(0, 48, 2):
+            (a, b, _), (c, d, _) = spots[i], spots[i+1]
+            p(FLAT, bar(a, b, c, d, 11), GOLD, INK, 3)
+    p(FLAT, oval(x, y, 15*size), RED, WHITE, 5)
+    label(p, x, y-46*size, size, text, literal, width, WHITE, INK)
+
+
 def globe(p, view, t):
     lon, lat, r, cy = view
     p(FLAT, box(0, 0, W, H), "131C33", None)
@@ -913,7 +991,7 @@ def room(p, t):
     for x in range(0, W, 135):
         p(FLAT, box(x, 0, 7, 1180), "6B412D", None)
     p(FLAT, box(330, 330, 420, 470, 10), SKY, "4A2D20", 20)
-    p(FLAT, box(331, 690, 418, 109), SEA, None)
+    p(FLAT, "m 331 700 b 430 640 520 650 590 690 b 650 650 700 650 749 670 l 749 799 331 799", GREEN, None)
     p(FLAT, box(532, 330, 16, 470), "4A2D20", None)
     p(FLAT, box(330, 556, 420, 16), "4A2D20", None)
     p(FLAT, box(0, 1180, W, 740), "5B3826", None)

@@ -105,7 +105,7 @@ def doubts(scene, notes):
         found += [f"“{q}”" for q in re.findall(r"[“\"]([^”\"]+)[”\"]", line) if " ".join(_bare(q)) not in " ".join(_bare(cited))]
         out[where] = found
     shown = [float(i["count"]) for i in scene["items"] if i["kind"] == "counter"]
-    shown += amounts(" . ".join([scene.get("stamp", ""), *(i["text"] for i in scene["items"] if i["kind"] in ("label", "counter"))]))
+    shown += amounts(" . ".join([scene.get("stamp", ""), *(i["text"] for i in scene["items"] if i["kind"] in ("label", "pin", "counter"))]))
     out["The picture"] = [f"{n:,.10g}" for n in dict.fromkeys(shown) if n not in amounts(cited)]
     return [(where, what) for where, found in out.items() for what in dict.fromkeys(found)]
 

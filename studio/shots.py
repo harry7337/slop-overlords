@@ -18,15 +18,15 @@ SIZES = dict(tiny=.6, small=.85, normal=1.3, big=1.7, huge=2.1)
 # Height of each drawing at size 1, in pixels, so speech starts above the head.
 TALL = dict(figure=375, emu=375, pig=165, ship=300, cannon=100, tent=262, flag=205, crop=85, grave=230, glass=95,
             truck=215, gun=150, camera=275, wheat=140, medal=175, bottle=215, fish=115, kettle=190, shield=262, smoke=170,
-            lights=332, wrapped_lights=346, train=202, patrol_ship=246)
+            lights=332, wrapped_lights=346, train=202, patrol_ship=246, trawler=250, net=86, cutter=200, gramophone=290, submarine=200)
 WIDE = dict(figure=150, emu=230, truck=420, ship=390, gun=270, tent=250, grave=230, pig=250, fish=235, kettle=200, shield=165, smoke=90,
-            lights=90, wrapped_lights=116, train=840, patrol_ship=400)
+            lights=90, wrapped_lights=116, train=840, patrol_ship=400, trawler=560, net=170, cutter=180, gramophone=200, submarine=430)
 LEFT = {"pig", "emu", "fish"}  # Drawn facing left. Everything else faces right.
 ZOOM = dict(wide=470, region=900, close=1500)
 CAST = {"who", "slot", "up", "size", "back", "mood", "pose", "facing", "at", "until", "enter", "goes", "talks", "says", "then",
         "crowd", "by", "geo", "ghost", "munch", "hat", "eaten", "flag", "cuts", "sound", "lane"}
 SCENE = {"id", "youtube", "tiktok", "uses", "basis", "note", "stamp", "set", "place", "from", "zoom", "colours", "map",
-         "cast", "numbers", "labels", "paper", "bang", "extra"}
+         "cast", "numbers", "labels", "pins", "paper", "bang", "extra"}
 SETS = ("field", "sea", "dusk", "road", "room", "burst", "globe", "map")
 
 
@@ -84,7 +84,7 @@ def _actor(actor, kind, ground):
     heading = _slot(actor["goes"]["to"])-x if "goes" in actor else 1 if x < 480 else -1 if x > 520 or drawing in LEFT else 1
     facing = actor.get("facing", "right" if heading >= 0 else "left")
     # Lettering on a ship's or truck's side would mirror, and those read fine either way.
-    if drawing in ("figure", "pig", "emu", "gun", "truck", "fish", "cannon", "camera", "train", "patrol_ship") and (facing == "left") != (drawing in LEFT):
+    if drawing in ("figure", "pig", "emu", "gun", "truck", "fish", "cannon", "camera", "train", "patrol_ship", "trawler", "submarine") and (facing == "left") != (drawing in LEFT):
         item["flip"] = True
     if "crowd" in actor:
         n = actor["crowd"]
@@ -95,7 +95,7 @@ def _actor(actor, kind, ground):
         rows = ceil(n/columns)
         gap = min((400 if half else 860)/columns, 200)
         size = min(size, gap*1.08/WIDE.get(drawing, 170)*1.12)
-        item["crowd"] = [rows, columns, round(gap)]
+        item["crowd"] = [rows, columns, round(gap), n]
         x = (270 if x < 500 else 730) if half else 500
         y -= (rows-1)*gap*.62*1.08/1.92
         item.setdefault("at", .03)
@@ -143,6 +143,10 @@ def stage(scene):
                                **({"until": until[0]} if until else {}), **({"cuts": actor["cuts"]} if "cuts" in actor else {})))
     for text, x, y, *size in scene.get("labels", []):
         items.append(dict(kind="label", text=text, x=x, y=y, size=size[0] if size else .8, enter="none"))
+    for pin in scene.get("pins", []):
+        if kind != "globe" or not isinstance(pin, dict) or not {"text", "place"} <= pin.keys() <= {"text", "place", "ring", "at", "by", "until", "size", "cuts"}:
+            raise ValueError("a pin needs text and a place, on the globe set. It can take ring, at, by, until, size and cuts.")
+        items.append(dict(kind="pin", geo=pin["place"], size=pin.get("size", .8), enter="none", **{k: pin[k] for k in pin if k not in ("place", "size")}))
     numbers = scene.get("numbers", [])
     for i, number in enumerate(numbers):
         x = 500 if len(numbers) == 1 else (265, 735)[i % 2]
@@ -174,6 +178,8 @@ def _boxes(spec, kind, x, y, size):
         return "words", (x-220*size, y-130*size, x+220*size, y+130*size)
     if kind == "paper":
         return "words", (x-190*size, y-470*size, x+190*size, y)
+    if kind == "pin":
+        kind, y = "label", y-46*size
     if kind == "label":
         w = _width(spec["text"])*toon._fit([spec["text"]], _width, 54, 700)*size
         return "words", (x-w/2, y-30*size, x+w/2, y+30*size)

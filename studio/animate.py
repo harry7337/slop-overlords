@@ -29,7 +29,7 @@ ENTER = ("pop", "left", "right", "top", "bottom", "none")
 COMMON = {"kind", "x", "y", "geo", "size", "at", "until", "to", "go", "by", "enter", "flip", "sound", "cuts"}
 ITEMS = dict(figure={"look", "mood", "pose", "talk", "then", "crowd"}, pig={"mood", "ghost", "munch", "then"},
              emu={"mood", "munch", "hat", "then", "crowd"},
-             bubble={"text", "tail"}, bang={"text"}, label={"text", "dark"}, paper={"text"},
+             bubble={"text", "tail"}, bang={"text"}, label={"text", "dark"}, pin={"text", "ring"}, paper={"text"},
              counter={"text", "from", "count", "colour"}, track={"points", "colour"},
              **{name: {"flag", "eaten", "then", "crowd"} for name in toon.PROPS})
 SOUNDS = ("pop", "thud", "boom")
@@ -253,6 +253,8 @@ class Scene:
         if kind == "label":
             colours = (toon.INK, toon.CREAM) if s.get("dark") else (toon.WHITE, toon.INK)
             return toon.label(p, x, y, size, s["text"], _literal, _width, *colours)
+        if kind == "pin":
+            return toon.pin(p, view, *s["geo"], size, s["text"], _literal, _width, s.get("ring", 0), toon.ease(now/.8))
         if kind == "counter":
             first = s.get("from", 0)
             number = f"{round(first+(s['count']-first)*travel):,}"
@@ -267,14 +269,15 @@ class Scene:
 
     def _crowd(self, p, t, now, item, s, x, y, size):
         """Rows that fill in one by one, the back row first so nearer figures overlap it."""
-        rows, columns, gap = s["crowd"]
-        total, span = rows*columns, item["by"]-item["at"]
+        rows, columns, gap, *count = s["crowd"]
+        total, span = count[0] if count else rows*columns, item["by"]-item["at"]
         for n in range(total):
             row, column = divmod(n, columns)
             grown = toon.pop((now - span*n/total)/.25)
             if grown <= 0:
                 break
-            self._body(p, t, s, x + (column-(columns-1)/2 + (row % 2)*.5-.25)*gap*toon.W/1000,
+            wide = min(columns, total-row*columns)  # The nearest row may be short, so it stands in the middle.
+            self._body(p, t, s, x + (column-(wide-1)/2 + ((row % 2)*.5-.25 if wide == columns else 0))*gap*toon.W/1000,
                        y + row*gap*.62*toon.W/1000, size*grown, n*1.9, False, False)
 
     def _body(self, p, t, s, x, y, size, seed, moving, talking):
@@ -289,7 +292,7 @@ class Scene:
                 squash = 1 + .035*sin(t*13+seed)
             if s.get("ghost"):
                 y += 16*sin(t*2.6)
-        elif kind in ("ship", "patrol_ship"):
+        elif kind in ("ship", "patrol_ship", "trawler", "submarine"):
             turn, y = 1.6*sin(t*1.7+seed), y + 5*sin(t*2.1+seed)
         elif kind == "flag":
             turn = 2.5*sin(t*3+seed)

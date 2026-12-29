@@ -49,9 +49,10 @@ Describe who is there and which words bring them in. Code does the layout. A cue
 - Keep something happening. After about three seconds with nothing new, a scene feels stuck.
 - `crowd`: 2 to 30 of the same figure. It fills the half of the frame its slot is in, or all of it from `centre`.
 - `says`: `[cue, words, optional end cue]`. Up to 20 characters a line, with `\n` for a second line.
-- `ship` has sails. Use `patrol_ship` for the twentieth century on. `grave` is a pig's headstone with a snout on it, so never use it for people. For a death, let the scene go quiet: calm faces, no jokes and no lettering.
+- `ship` has sails. Use `patrol_ship` for warships and coast guards from the twentieth century on, and `trawler` for a fishing boat with its net out. Its net is gone with `"then": {"at": "a phrase", "eaten": true}`. `net` is a full net on its own and `cutter` is the hook that cut them. `grave` is a pig's headstone with a snout on it, so never use it for people. For a death, let the scene go quiet: calm faces, no jokes and no lettering.
 - `hat` for an emu: {hats}. `munch`, `ghost`, `eaten` and `flag` are for the things that need them.
 - `numbers`, `labels`, `paper` and `bang` add lettering. Use at most one of them with speech.
+- On a globe, name a place with `pins`: `[{"text": "ICELAND", "place": [-18.5, 65]}]`, as longitude and latitude. A pin stays on its spot while the globe moves, and a label doesn't. `"ring": 7` draws a limit seven degrees around it, `at` a phrase if you like. Anyone in the cast can take `"geo": [longitude, latitude]` instead of a slot.
 - `labels` are `[text, x, y, size]`, shown all scene, in thousandths of the frame. For your own plan of a coast or river, give the script `"charts": {"name": [outline, …]}`, each outline a list of `[x, y]` points of land over sea, and use `"set": "map", "map": "name"`. The gap between two outlines is a river.
 - `cuts`: `["tiktok"]` limits someone to one cut when the two lines differ.
 

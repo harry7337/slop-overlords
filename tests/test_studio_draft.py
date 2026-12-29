@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from studio import animate, draft, heart, shots, sources
+from studio import animate, draft, heart, shots, sources, toon
 from studio.__main__ import Handler
 from studio.store import Conflict
 from tests.test_studio_animate import voice
@@ -86,6 +86,31 @@ class DraftTests(unittest.TestCase):
             dict(kind="label", text="RIGHT ON HIS FACE", x=500, y=455, enter="none")])
         rows = animate.Scene(scene, [dict(start_ms=0, end_ms=3000, text="Hello there.")], 90)
         self.assertRegex(shots.crowding(rows)[0], "judge and “RIGHT ON HIS FACE” overlap")
+
+    def test_a_crowd_draws_exactly_the_number_asked_for(self):
+        for n in range(2, 31):
+            for slot in ("left", "centre"):
+                stage, items = shots.stage(dict(cast=[dict(who="cannon", crowd=n, slot=slot)]))
+                scene = animate.Scene(dict(stage=stage, items=items), [dict(start_ms=0, end_ms=3000, text="Guns.")], 90)
+                with patch.object(scene, "_body") as body:
+                    scene.draw(2.9)
+                self.assertEqual(body.call_count, n, (n, slot))
+                spots = [call.args[3:5] for call in body.call_args_list]
+                self.assertEqual(len(set(spots)), n)
+                self.assertTrue(all(40 < x < 1040 for x, _ in spots), (n, slot))
+
+    def test_a_pin_stays_on_its_place_as_the_globe_turns(self):
+        place = [-18.5, 65]
+        setting, items = shots.stage(dict(set="globe", place=[-19, 63], pins=[dict(text="ICELAND", place=place, ring=7)]))
+        self.assertEqual((items[0]["kind"], items[0]["geo"], items[0]["ring"]), ("pin", place, 7))
+        scene = animate.Scene(dict(stage=setting, items=items), [dict(start_ms=0, end_ms=3000, text="Iceland.")], 90)
+        for t in (.1, 2.5):
+            x, y, seen = toon.project((*scene.view(t), 830), *place)
+            self.assertTrue(seen)
+            self.assertTrue(any(f"\\pos({x:.1f},{y-46*.8:.1f})" in drawn and "ICELAND" in drawn for drawn in scene.draw(t)), t)
+        for wrong in (dict(set="sea", pins=[dict(text="ICELAND", place=place)]), dict(set="globe", place=place, pins=[["ICELAND", 640, 470]])):
+            with self.assertRaisesRegex(ValueError, "a pin needs text and a place"):
+                shots.stage(wrong)
 
     def test_a_truck_changes_lanes_on_the_road_and_nowhere_else(self):
         scene = dict(set="road", cast=[dict(who="truck", slot="left", lane="near", facing="left", goes=dict(to="left", lane="far", at="now")),
