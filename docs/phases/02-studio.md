@@ -45,9 +45,41 @@ This slice runs with local files and no paid services. It supports Scout’s sil
 - **Try another line** offers the other take in the current tone.
 - The pilot shots have hand-written lines. Every other shot uses a template around its description, so scripts for new topics will repeat until [story drafting](#draft-the-selected-story) is built.
 
+## Spotter
+
+[The spotter](../../studio/spotter.py) turns a story idea and one local episode into the shot list [Crafter](#crafter) works from. The Mac measures cuts, crops, timing and sound. Fresh agents only say which shots matter and what is in them.
+
+```sh
+./spotter "Who left the door open?" --work "Example show" --episode S01E03 --media "/path/to/show" --handoff
+./spotter --finish .studio/spotter-runs/<run>
+```
+
+A run has three steps. Each command names a folder. Give a fresh agent only its `prompt.md` and images, save the reply there as `answer.md`, then run `--finish` again. Use a different agent for the last step, because it checks the one before.
+
+| Step | The agent sees | The agent decides | The Mac decides |
+| --- | --- | --- | --- |
+| `find` | One numbered still per shot, with lengths, dialogue and sudden sounds | 24 to 36 shots the story needs | Where every shot starts and ends |
+| `describe` | Each shot frame by frame under a ruler | What is visible, the part worth using, and the edges of everything it names | The crop, or the full frame when no crop holds everything |
+| `check` | The exact crop and the full picture, without the story idea | Whether each description, crop and sound moment is right | A wrong description is replaced by the checker's correction, or the shot is left out. A crop that loses something becomes the full frame |
+
+The last `--finish` writes `shots.json` and `report.md`, which lists every shot left out or changed and why. Then use the list.
+
+```sh
+./crafter "Who left the door open?" --shots .studio/spotter-runs/<run>/shots.json --media "/path/to/show" --render
+```
+
+- **Cuts.** Two stretches either side of a cut never share a shot. FFmpeg scores every frame change. A cut is a jump that lasts one frame, so cuts between two dark shots count and a fast arm doesn't. A take over 12 seconds is split into numbered pieces.
+- **Dialogue.** A text subtitle track or an `.srt` beside the episode is used if it covers the whole episode. Blu-ray subtitles are pictures and forced tracks hold only foreign lines, so those episodes are transcribed on this Mac. Expect wrong names.
+- **Crops.** `pan` is set only when everything the description names fits the crop at the start, middle and end. Otherwise it is left out, and Crafter uses the full frame.
+- **Original sound.** `original_ms` needs something sudden in the sound, no word cut in half, and enough level to sit beside Heart. `gain_db` is measured. The checker must also see an action that carries the moment.
+- **Speed.** The first idea from a 47 minute episode takes about 80 seconds to set up. The study is kept in `.studio/episodes/`, so the next idea takes about 5.
+- **What leaves the Mac.** Small stills, the episode's dialogue and the idea go to the agent. Paths, episode codes, clock times, video and audio stay here. To run all three steps through Codex, replace `--handoff` with `--frames`, which is your consent to send the stills.
+
+**Known limits.** One episode at a time, named like `S01E03`. A slow dissolve between two shots isn't measured, so the describer and checker are told to look for one. Nobody listens to the sound moments. A damaged or half-downloaded file stops with a message.
+
 ## Crafter
 
-[Crafter](../../studio/crafter.py) is the creative agent between the topic picker and the [QA reviewer](#ai-quality-assurance). It picks the shots and their order, writes the narration, decides when Heart stops for the original sound, and sets framing, subtitles and marks. Each run is a fresh session that sees only its brief.
+[Crafter](../../studio/crafter.py) is the creative agent between the [spotter](#spotter) and the [QA reviewer](#ai-quality-assurance). It picks the shots and their order, writes the narration, decides when Heart stops for the original sound, and sets framing, subtitles and marks. Each run is a fresh session that sees only its brief.
 
 ```sh
 ./crafter "Who left the door open?" --shots .studio/shots.json --media "/path/to/show" --render
@@ -58,7 +90,7 @@ This slice runs with local files and no paid services. It supports Scout’s sil
 The first makes two TV cuts, the second two animated cuts, and the third a written pitch.
 
 - **Direction.** [The initial instructions](../../studio/crafter.md) are plain text. Edit them, or pass another file with `--instructions` to compare directions on the same brief. Each run keeps the instructions it used.
-- **Shot list.** [The example](../../examples/crafter_shots.json) shows the format. Someone has to look at the episode first and record `id`, `episode`, `start`, `available_ms` and a `description` of what is visible. Add `original_ms` (up to 6 seconds, from the same start) and `gain_db` to a shot whose own sound is worth hearing. Crafter can only play sound that is listed here, and it never sees the picture. Mention every cut inside a shot, and check that the crop keeps whatever the description names.
+- **Shot list.** [The spotter](#spotter) writes it. [The example](../../examples/crafter_shots.json) shows the format, for a list made by hand. Record `id`, `episode`, `start`, `available_ms` and a `description` of what is visible. Add `original_ms` (up to 6 seconds, from the same start) and `gain_db` to a shot whose own sound is worth hearing. Crafter can only play sound that is listed here, and it never sees the picture. Mention every cut inside a shot, and check that the crop keeps whatever the description names.
 - **What leaves the Mac.** The brief carries the topic, instructions, shot descriptions, lengths and crops, or an animated story's public sources. Episode codes, clock times, paths, frames and audio stay here.
 - **Checks.** Code rejects an unknown or repeated shot, narration over original sound, a mark outside its shot, a line that outlasts its verified shot, and a cut outside its [length limits](#fully-animated-episodes). It can't tell whether a joke works.
 - **Files.** Runs go to `.studio/crafter-runs/<run>/` with the brief, answer, script and `cuts/`. They carry no approval.
@@ -82,7 +114,7 @@ It refuses a review of a different file, or one with nothing to fix. Allow one c
 
 ## Local episode cuts
 
-[The cutter](../../studio/series.py) takes an ordered shot list from an editor or writing agent. Use [these commands](../../README.md#cut-a-local-tv-episode-two-ways) on one show folder. It searches nested folders for a single MKV or MP4 matching each episode code. It does not decide which shot proves a theory. Check frames and choose the in points on the exact local edition.
+[The cutter](../../studio/series.py) takes an ordered shot list from Crafter or an editor. Use [these commands](../../README.md#cut-a-local-tv-episode-two-ways) on one show folder. It searches nested folders for a single MKV or MP4 matching each episode code. It does not decide which shot proves a theory. Check frames and choose the in points on the exact local edition.
 
 Keep the JSON under `.studio/`. This abbreviated example shows two rows. Add enough lines to reach the [platform lengths](#fully-animated-episodes).
 
@@ -103,7 +135,7 @@ Keep the JSON under `.studio/`. This abbreviated example shows two rows. Add eno
 - **Original sound.** Replace `line` with `original_ms` from 125 to 6000 to hear the show for that beat, such as a fall or a throw. `gain_db` from −18 to 18 evens out its level. Narration and automatic subtitles pause. Only that interval is extracted, as mono, and it is stored apart from the silent clip. In the editor, an empty line plays the sound and a typed line replaces it. At least one shared scene needs narration.
 - Heart measures the lines first. Each excerpt runs the length of the take rounded up to the next frame. FFmpeg strips all other sound, subtitles, chapters and metadata. A missing or ambiguous file, short shot, size limit or invalid duration stops the pair. The source stays in place.
 - The new directory holds a private studio, plus initial MP4 and SRT snapshots for both platforms. Each episode opens directly on a vertical preview. Edits stay within that version. Use the player downloads for revised files. Recheck durations after edits. The creator reviews the script, footage, license and intended use for each version. Final release approval remains separate.
-- Ordinary shortlist drafts still have one timeline. [Crafter](#crafter) can choose from a verified shot list. Finding shots in an episode and the [scheduled handoff](../local-schedule.md) remain proposals.
+- Ordinary shortlist drafts still have one timeline. [Crafter](#crafter) can choose from a verified shot list. The [spotter](#spotter) finds shots in an episode. The [scheduled handoff](../local-schedule.md) remains a proposal.
 
 ## Vertical editor
 

@@ -31,9 +31,20 @@ Give [the local cutter](docs/phases/02-studio.md#local-episode-cuts) a private s
 .venv/bin/python -m studio .studio/pair/report.json --data .studio/pair --open --port 0
 ```
 
+### Find the shots for an idea
+
+[The spotter](docs/phases/02-studio.md#spotter) reads one episode on this Mac and writes a checked shot list. It hands three short briefs to fresh agents: find the shots, describe them, check them.
+
+```sh
+./spotter "Your angle" --work "Show name" --episode S01E03 --media "/path/to/show" --handoff
+./spotter --finish .studio/spotter-runs/<run>
+```
+
+Each brief includes small stills from the episode. The list ends up in the run's folder as `shots.json`.
+
 ### Let Crafter make the edit
 
-[Crafter](docs/phases/02-studio.md#crafter) is the creative agent. Give it a topic and a [shot list](examples/crafter_shots.json) or an animated story's sources. It picks the shots, writes the lines, decides when to let the original sound play and saves both cuts.
+[Crafter](docs/phases/02-studio.md#crafter) is the creative agent. Give it a topic and a [shot list](#find-the-shots-for-an-idea) or an animated story's sources. It picks the shots, writes the lines, decides when to let the original sound play and saves both cuts.
 
 ```sh
 ./crafter "Your angle" --shots .studio/shots.json --media "/path/to/show" --render
