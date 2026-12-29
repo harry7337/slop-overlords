@@ -41,6 +41,16 @@ Give [the local cutter](docs/phases/02-studio.md#local-episode-cuts) a private s
 
 It uses the Codex CLI. Add `--handoff` to give the brief to another agent instead. Change its taste in [its instructions](studio/crafter.md).
 
+### Check a finished cut
+
+[The QA reviewer](docs/phases/02-studio.md#ai-quality-assurance) measures a cut, compares the voice with the subtitles and reads the screen, all on this Mac. A fresh agent then judges the picture and the story.
+
+```sh
+./qa .studio/crafter-runs/<run> --handoff
+```
+
+It prints anything to fix with its time. Add `--frames` to let the hosted reviewer see still frames.
+
 ### Make a fully animated video
 
 Open the studio, choose **Animated stories** and type a topic. Scout collects sources, then gives you a request to paste into a Claude chat, which writes the script. Review each line beside its sources, make both cuts and approve. See [the steps](docs/phases/02-studio.md#from-a-topic-to-an-approved-script).

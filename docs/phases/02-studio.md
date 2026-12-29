@@ -70,6 +70,14 @@ The first makes two TV cuts, the second two animated cuts, and the third a writt
 ./crafter --finish .studio/crafter-runs/<run> --media "/path/to/show" --render
 ```
 
+**After a review.** When the [QA reviewer](#ai-quality-assurance) asks for fixes, send them back. This starts a new run with the same material, the previous answer and the findings. The earlier run stays as it was.
+
+```sh
+./crafter --revise .studio/crafter-runs/<run> --review .studio/qa-runs/<youtube review> --review .studio/qa-runs/<tiktok review>
+```
+
+It refuses a review of a different file, or one with nothing to fix. Allow one correction, then show the creator what is left.
+
 ## Local episode cuts
 
 [The cutter](../../studio/series.py) takes an ordered shot list from an editor or writing agent. Use [these commands](../../README.md#cut-a-local-tv-episode-two-ways) on one show folder. It searches nested folders for a single MKV or MP4 matching each episode code. It does not decide which shot proves a theory. Check frames and choose the in points on the exact local edition.
@@ -276,20 +284,30 @@ Selections belong to the current rating round. Save a draft before starting anot
 
 ### AI quality assurance
 
-**Proposed.** Run a separate QA agent on every finished private cut before final review. Follow the [independent review brief](../visual-qa.md) used for [The Second Look](../../examples/eye_trace/README.md). That sample had a one-off review. The automated job still needs to be built.
+**Working locally.** [The QA reviewer](../../studio/qa.py) checks a finished cut in two steps. First this Mac decodes it, listens to it and reads it. Then a fresh agent that didn't make the cut judges the picture and the story, using [its own instructions](../../studio/reviewer.md).
 
-First decode the entire MP4 and measure the technical checks above. Then have a reviewer independent of the generator watch at phone size, listen and compare the result with the approved lines, shots, cue timings and subtitles. Check the rendered picture and audio even when the source files look correct.
+```sh
+./qa .studio/crafter-runs/<run> --handoff
+./qa --finish .studio/qa-runs/<run>
+```
 
-| Area | What the reviewer looks for |
-| --- | --- |
-| Clips and animation | Does the shot show the promised action? Do arrows track the right object and diagrams reveal details on cue? Flag hidden clues, misleading edits and adult material. |
-| Narration | Listen for skipped words, mispronounced names, clipped endings, unnatural pauses and a mismatch between the words and the shot. |
-| Subtitles | Compare spoken words with visible text. Check timing, line breaks, contrast and whether a caption covers a face, gesture or clue. |
-| Whole cut | Does the opening question get a payoff? Can a viewer distinguish a theory from a factual observation? |
+Point it at one MP4 with its SRT, a folder with both cuts, or a Crafter run. Without `--handoff` it asks Codex for the verdict. With it, give a fresh agent only the `prompt.md` it names, save the reply as `answer.md` and finish the run.
 
-Return [time-coded findings](../CONTRACTS.md#proposed-agent-records) with one suggested fix each. A subtitle covering a reaction at 00:18 should link to that moment and suggest moving the cue. Route corrections to the relevant scene, preserve unrelated edits and follow the approval rules below. Recheck the new export. If the reviewer cannot inspect the sound or picture, show an incomplete check. Only a pass for the current cut advances to final review. Neither agent can approve, publish or change an approved edit.
+| Check | Who | What it catches |
+| --- | --- | --- |
+| `file` | This Mac | Wrong size or length, bad loudness, a blank picture, a picture stuck for over 2.5 seconds |
+| `narration` | This Mac | Subtitled words the voice never says, dead air, original sound that is missing, too quiet or too loud |
+| `subtitles` | This Mac | Subtitles out of step with the voice, unreadable on screen, over a face or under the app's buttons, and speech with no subtitle |
+| `picture` | Reviewer | A shot that doesn't show what the line says, a ring or arrow off its target, a hidden clue |
+| `story` | Reviewer | A weak opening, no payoff, a theory told as fact, a line that claims more than the shot shows |
 
-**Offline test.** Use clean and deliberately flawed synthetic cuts. Include a drifting arrow and early ring like those in the sample, a dropped spoken phrase and subtitles that lag or obscure the action. Simulate a model outage and a result arriving after a recut. Verify the correct time ranges, the hold on incomplete checks and a new pass after correction. Simulated responses test routing. Measure actual detection separately before relying on a model.
+- **Verdict.** `revise` if anything needs fixing. `incomplete` if a check is missing or the file changed during the review. `pass` only when all five checks passed on this exact file. A `note` is taste or a small slip and doesn't block. A pass approves nothing. The creator still makes both approvals.
+- **Privacy.** Speech recognition and text reading use the macOS tools on this Mac. The brief for the reviewer holds lines, shot descriptions, subtitles and times. Add `--frames` to include contact sheets of still frames. Without them the picture check stays missing, so the cut can't pass.
+- **Files.** Each review keeps `report.md` for people and `report.json` for code in `.studio/qa-runs/<run>/`, with the brief and frames. Earlier reviews stay. See [the record](../CONTRACTS.md#qa-report).
+- **Limits.** No one listens by ear. The transcriber mishears names and shouting, which appear as notes. It can't judge tone or whether a word is stressed oddly. The reviewer sees about one frame a second, so a quick flash can slip through. Cuts made before 29 December 2026 have no scene list, so their findings give times but no scene. A cut edited in the studio is exported without one too.
+- **Needs.** macOS 26 or later, Xcode and the English speech model that macOS already uses for transcription. If one is absent, that check is reported as missing.
+
+Tested on synthetic cuts and on a real cut with four planted faults: a muted sentence, a voice track 0.9 seconds late, a covered subtitle and original sound turned down. All four were found at the right time. Running it on ten earlier cuts also found that subtitles ran up to 1.1 seconds out of step after a number such as 986, which earlier reviews had missed. The timer now allows for how long a number takes to say.
 
 ## Fourth milestone · Final review and handoff
 

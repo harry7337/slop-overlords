@@ -9,7 +9,7 @@ Build a private local workflow for **one original movie, TV or comic history vid
 1. **The [AI topic picker](phases/02-studio.md#ai-topic-picker) finds the story.** It works locally on request. It collects viewer questions and creator ideas, then recommends a hook, the exact shot to look for and backup ideas. A daily schedule remains proposed.
 2. **Scout checks the footage.** Keep the most interesting pitch visible even if a shot is missing. Start the narrated draft with the highest-ranked idea that has the required footage. The creator reviews the script, clips and intended uses before production.
 3. **[Crafter](phases/02-studio.md#crafter) makes the cut.** It chooses the shots, writes the lines and decides when the original sound plays. The studio combines the clips, any animation, Heart narration and subtitles into a private export.
-4. **The [AI QA agent](phases/02-studio.md#ai-quality-assurance) watches and listens.** It flags problems with timestamps and suggests fixes. Check the corrected cut again. The creator approves the exact video and posts before scheduling.
+4. **The [QA reviewer](phases/02-studio.md#ai-quality-assurance) checks it.** This Mac measures, listens and reads the subtitles, then a fresh agent judges the picture and story. It flags problems with timestamps and suggests fixes. Check the corrected cut again. The creator approves the exact video and posts before scheduling.
 
 ## Current progress
 
@@ -116,10 +116,6 @@ Open the same project root. Copy the line for the work you want to start. Each p
 **Phase 2 topic picker improvements**
 
 > Read AGENTS.md, docs/CONTRACTS.md and docs/phases/02-studio.md. Read the finished rating round in library/picks/evaluation.json before changing the picker, and ignore an unfinished one. Test changes with examples/topic_picker.json. Keep pairwise comparison, the invented-detail checks and editorial rank separate from Scout coverage. Preserve manual imports. Leave paid services and publishing disconnected.
-
-**Phase 2 QA after rendering**
-
-> Read AGENTS.md, docs/CONTRACTS.md, docs/visual-qa.md and docs/phases/02-studio.md. Test the AI QA agent with private synthetic exports and simulated model responses. Check the actual cut, report time-coded fixes and reject stale or incomplete results. Preserve both creator approvals.
 
 **Phase 3 independent work**
 

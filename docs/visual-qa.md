@@ -1,5 +1,7 @@
 # Independent visual review
 
+**Start with [`./qa`](phases/02-studio.md#ai-quality-assurance).** It makes the technical, voice and subtitle checks on this Mac and writes a brief for the reviewer. This page is the longer procedure for a review by hand.
+
 For each narrated sample, assign a reviewer who did not create the cut. Give them the private export, subtitles and access to the original shots locally. Ask them to watch once at phone size before reading the edit notes. They should report what they noticed first. Then compare the viewing experience to the intended focus of each line.
 
 ## Decide where to guide the eye

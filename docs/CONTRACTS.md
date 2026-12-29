@@ -47,7 +47,7 @@ The [local episode cutter](phases/02-studio.md#local-episode-cuts) creates separ
 
 An `origin=episode` receipt can also carry `sound_sha256` and `gain_db` for up to six seconds of the show’s own audio. The visual then has a `sound_ref` to a private 24 kHz mono PCM file covering the same clip. The sound plays only while the scene’s `narration` is empty, and such a scene has no `claims`. No other receipt may supply sound.
 
-A [Crafter](phases/02-studio.md#crafter) run is a private folder with `run.json` (`mode` of `tv`, `animation` or `pitch`, `prompt_sha256`, `status` of `waiting`, `failed`, `draft` or `rendered`, and `duration_ms` after a TV render), `prompt.md`, `input.json`, `answer.md` and a checked `script.json`. `material.json` keeps the shot list or sources as they were when the brief was written, including the episode positions the brief leaves out.
+A [Crafter](phases/02-studio.md#crafter) run is a private folder with `run.json` (`mode` of `tv`, `animation` or `pitch`, `prompt_sha256`, `status` of `waiting`, `failed`, `draft` or `rendered`, and `duration_ms` after a TV render), `prompt.md`, `input.json`, `answer.md` and a checked `script.json`. `material.json` keeps the shot list or sources as they were when the brief was written, including the episode positions the brief leaves out. A run that answers a review names the earlier run in `revises`.
 
 A prefilled scene uses `kind=theory`, `review_status=creative` and an empty `sources` array. Theories and interpretations accept optional inspiration. Observations and facts require a checked HTTPS source and note for `verified` status. Accepting a generated alternative creates a theory and clears old citations. An untouched blank first revision can be filled once via `prefill`. Existing edits and approvals are preserved.
 
@@ -104,13 +104,19 @@ Editorial rank never changes Scout coverage. `GET /api` returns the matching rec
 
 [The rating round](../studio/evaluate.py) is `evaluation.json` in the same directory, with `days[]` (`picks` and `random` IDs), `items`, a shuffled `order` and `ratings` of `make`, `maybe` or `skip`. `GET /api/evaluation` and `POST /api/rate` never reveal the groups until every idea is rated. A finished round rejects changes.
 
-## Proposed agent records
+## QA report
 
-Keep this record private to the studio. The existing Scout validator accepts only the [brief fields](../examples/pilot.json). Leave that input, the Scout report and the release manifest unchanged.
+**Implemented** in [the QA reviewer](../studio/qa.py). `report.json` in a private run folder has `schema_version`, `run_id`, `episode_id`, `revision`, `render_id`, `render_sha256`, `platform`, `status`, `checks`, `findings[]`, `limitations[]`, `first_notice` and `reviewed_at`. The Scout report and the release manifest are unchanged.
 
-- **[QA report](phases/02-studio.md#ai-quality-assurance).** Save `run_id`, `episode_id`, `revision`, `render_id`, `render_sha256`, `status` (pass, revise or incomplete), `findings[]` and `limitations[]`. For each finding record the affected `scene_id` when applicable, export-relative `start_ms` and `end_ms`, the check, the observed problem and a suggested fix. Use the full interval for a file-wide issue.
+| Field | Meaning |
+| --- | --- |
+| `status` | `pass`, `revise` or `incomplete` |
+| `checks` | `file`, `narration`, `subtitles`, `picture` and `story`, each `pass`, `fix` or `missing` |
+| `findings[]` | `check`, `severity` (`fix` or `note`), export-relative `start_ms` and `end_ms`, `problem`, `fix`, and `scene_id` or null. A file-wide issue covers the full interval. |
 
-Only a complete pass for the current render can advance to final review. A failed check needs revision. A missing check, unavailable model or stale result leaves QA incomplete. Preserve earlier reports for comparison. A pass grants neither creator approval.
+Only a complete pass for the current file can advance to final review. Any `fix` means `revise`. A missing check, an unavailable model or a changed file means `incomplete`. Earlier reports stay for comparison. A pass grants neither creator approval.
+
+`studio.series` and `studio.animate` save a render record beside each cut as `youtube.json` and `tiktok.json`, with `render_id`, `render_sha256`, `episode_id`, `revision`, `title`, `duration_ms` and `scenes[]`. Each scene has `scene_id`, `start_ms`, `end_ms`, `line`, `original`, `shot` and `marks[]`. An animated story has a null `episode_id` and `revision`. A record whose digest doesn't match the file is ignored. A row in a shot list may carry `shot`, a description of what is visible, which goes into this record.
 
 ## Proposed interface · Studio to distribution
 
