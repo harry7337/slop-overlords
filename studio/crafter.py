@@ -19,12 +19,13 @@ Include a title, opening line, and ordered beats with exact voice lines, shots a
 For film or TV, indicate what TikTok adds. An animated story is one cut for both platforms. End with missing evidence or materials. Do not pretend a cut exists."""
 TV = """Return only one JSON object with title, tone (playful, genz or storyteller), and scenes.
 Each scene selects one shot by its exact id. Use {"id":"...", "line":"..."} for voice,
-or {"id":"...", "original":true} for original sound, only where the list gives original_ms. Use each id at most once.
+or {"id":"...", "original":true} for original sound, only where the list gives original_ms. Any other shot needs a line.
+Use each id at most once.
 An entry with "says" is an exchange. It is always original, plays whole for its original_ms, and brings its own
 subtitles and framing, so give it no line, pan or marks.
 Set "extra":true on the scenes added only for TikTok. All others play on both platforms.
-An optional pan is null for full frame, or 0..1 for the horizontal crop. Use the supplied pan
-if suitable. Optional position is top or bottom for subtitles. Optional label is up to 24 characters
+An optional pan is null for full frame, or 0..1 for the horizontal crop. Leave it out to use the supplied one.
+Optional position for the subtitles is top, or bottom if you leave it out. Optional label is up to 24 characters
 at the top of the picture, such as "2004 film", with the subtitles at the bottom. Only with known coordinates, add
 marks like [{"kind":"ring","start_ms":200,"end_ms":900,"x":500,"y":400,"to_x":500,"to_y":400}]
 in local scene time with integer positions 0..1000. Use ring or arrow. No other keys.
@@ -35,8 +36,9 @@ Respect the available shot lengths. Use at most 24 scenes in all, with at least 
 No markdown fences. Never specify an episode path or invent timecodes."""
 SOUND = dict(
     narration="Heart carries this one. Let the show speak for itself once or twice, where its own words land harder than yours.",
-    dialogue="""The original dialogue carries this one. Play two or three exchanges for 60 to 80% of the shared cut, and put
-the strongest line as early as you can. Heart only sets up what a stranger needs to know, links the exchanges and lands the ending.
+    dialogue="""The original dialogue carries this one. Play two or three exchanges for 60 to 80% of the shared cut, with room
+for one or two more on TikTok, and put the strongest line as early as you can. Heart only sets up what a stranger needs to
+know, links the exchanges and lands the ending.
 Keep each of those to one short line, or two at most. Never have Heart repeat or explain what the scene just said.""")
 MOST = 24  # Decisions in one plan. An exchange is one of them, however many shots it has.
 ANIMATION = """Return only a script JSON object per the provided story format.
