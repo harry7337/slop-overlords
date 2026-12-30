@@ -29,7 +29,7 @@ SLUG = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 LONGEST = dict(title=80, work=100, hook=220, angle=420, why_now=300)
 FIELDS = {*LONGEST, "place", "kind", "sound", "sources"}
 CONTRACT = """Return only one JSON object, without markdown fences: {"ideas": [...]}. Each idea has exactly these keys.
-{"place": 1, "title": "The Promise He Breaks in Four Minutes", "work": "Name of the film or show", "kind": "old-and-new",
+{"place": 1, "title": "The Promise He Breaks in Four Minutes", "work": "Name of the film or show, or the subject", "kind": "old-and-new",
  "sound": "dialogue", "hook": "The first line we hear.", "angle": "What we see and hear, and the payoff.",
  "sources": [{"code": "S01E03", "quote": "four or more words spoken there", "moment": "What to look for."}],
  "why_now": "Why this one, this week."}

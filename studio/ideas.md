@@ -23,7 +23,7 @@ Put the short name in `kind`. This is a menu, not a limit. When something else f
 - `on-trial`: the case for or against a character. Exhibits from the footage, then a verdict people will argue with.
 - `top-three`: a countdown with a reason for each place and a winner nobody expects.
 - `book-and-film`: what the film changed, and whether it was right to. Only use a change you are certain of.
-- `animated-story`: an original drawing that needs no footage. Either a true story from history with one absurd turn, or a map, timeline or diagram that settles a question about a film, including a popular one we have no footage of. Its facts must be easy to check in public sources.
+- `animated-story`: an original drawing that needs no footage. Either a true story with one absurd turn, or a map, timeline or diagram that settles a question. The question can be about a film, including a popular one we have no footage of. Its facts must be easy to check in public sources.
 
 ## Sound
 
@@ -36,7 +36,7 @@ In every place that uses footage, at least one of the two ideas is `dialogue`. P
 
 ## Where it comes from
 
-`sources` lists the moments to cut from, in the order we see them. An `animated-story` has none, and its `work` is its subject, named as Wikipedia names the page, because the research starts there.
+`sources` lists the moments to cut from, in the order we see them. For an `animated-story` the list is empty, and `work` is its subject, named as Wikipedia names the page, because the research starts there.
 
 - `code` is the film or episode, exactly as the footage list gives it.
 - `quote` is a line spoken in that moment, at least four words, as exactly as you remember it. The computer searches the dialogue for it. Leave it empty rather than guess.
