@@ -24,6 +24,7 @@ RUNS, GUIDE = library.PRIVATE / "ideas", Path(__file__).with_name("ideas.md")
 RATINGS = Path(__file__).resolve().parents[1] / "library" / "picks"
 ANIMATED, DRAWN = results.ANIMATED, "animated-story"
 AGAIN = timedelta(days=14)  # How long a story counts as recent.
+SHOWN = 150  # The newest of those go in the brief. The rest are only checked against, so four batches a day never repeat one.
 STAMP = "%Y%m%dT%H%M%SZ"
 SLUG = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 LONGEST = dict(title=80, work=100, hook=220, angle=420, why_now=300)
@@ -135,7 +136,7 @@ def recent(at):
                 continue  # A trial without footage or sources never became a video.
             if task.get(key) and (made := _made(path.parent)):
                 found.append((made, (f"{task['work']}: " if task.get("work") else "") + task[key]))
-    return list(dict.fromkeys(clean(text, 170) for when, text in sorted(found, reverse=True) if timedelta(0) <= at - when < AGAIN))[:60]
+    return list(dict.fromkeys(clean(text, 170) for when, text in sorted(found, reverse=True) if timedelta(0) <= at - when < AGAIN))
 
 
 def _made(folder):
@@ -231,7 +232,7 @@ def brief(facts, animated, viewers, past):
         out += ["### Footage we have", "", *([f"- {t}: {library.contents(footage[t])}" for t in wanted] or ["None."]), ""]
     if viewers:
         out += ["### Questions viewers ask", "", *(line for t, rows in viewers.items() for line in (f"{t}:", *(f"- {q}" for q in rows), ""))]
-    return "\n".join([*out, "### Stories we've made lately", "", *([f"- {s}" for s in past] or ["None."])]) + "\n"
+    return "\n".join([*out, "### Stories we've made lately", "", *([f"- {s}" for s in past[:SHOWN]] or ["None."])]) + "\n"
 
 
 # --- Checking the answer --------------------------------------------------------------------
@@ -323,8 +324,9 @@ def check(text, spots, footage, past=(), animated=False):
 
 # --- What happens next ----------------------------------------------------------------------
 
-def steps(idea):
-    """The commands that take an idea to a private cut. Nothing here publishes."""
+def steps(idea, route="--handoff"):
+    """The commands that take an idea to a private cut. Nothing here publishes. The spotter goes the way the ideas came,
+    through Codex with --frames or to fresh agents with --handoff."""
     topic = f"{idea['title']}{'' if idea['title'][-1] in '.?!' else '.'} {idea['angle']}"
     if idea["kind"] == DRAWN:
         plain = unicodedata.normalize("NFKD", idea["work"]).encode("ascii", "ignore").decode().lower()
@@ -334,13 +336,13 @@ def steps(idea):
     media = str(library.where(idea["library"]).relative_to(library.PRIVATE.parent))
     codes = list(dict.fromkeys(s["code"] for s in idea["sources"]))
     near = {code: [part for s in idea["sources"] if s["code"] == code and s["quote"] for part in ("--near", s["quote"])] for code in codes}
-    find = [shlex.join(["./spotter", topic, "--work", idea["work"], "--episode", code, "--media", media, "--sound", idea["sound"], *near[code], "--handoff"])
+    find = [shlex.join(["./spotter", topic, "--work", idea["work"], "--episode", code, "--media", media, "--sound", idea["sound"], *near[code], route])
             for code in codes]
     lists = [part for n in range(len(codes)) for part in ("--shots", "SHOTS" if len(codes) == 1 else f"SHOTS_{n+1}")]
     return find + [shlex.join(["./crafter", topic, *lists, "--media", media, "--kind", idea["kind"], "--sound", idea["sound"], "--render"])]
 
 
-def report(shown, spots, ideas, dropped):
+def report(shown, spots, ideas, dropped, route="--handoff"):
     """What the creator reads. The overview was written with the brief, so its numbers match what the agent saw."""
     out = [shown.rstrip(), "", "## The next five places" if len(spots) == 5 else "## The next places", ""]
     out += [f"{n}. **{p['title']}.** {p['why']}" for n, p in enumerate(spots, 1)] + ["", "## Ideas"]
@@ -354,7 +356,7 @@ def report(shown, spots, ideas, dropped):
         if idea["footage"] == "missing":
             out += ["", "**This needs footage we don't have,** so it can't be made yet."]
             continue
-        out += ["" if idea["sources"] else None, "```bash", *steps(idea), "```"]
+        out += ["" if idea["sources"] else None, "```bash", *steps(idea, route), "```"]
     if dropped:
         out += ["", "## Left out", "", *(f"- {d['title']}: {d['reason']}" for d in dropped)]
     if any(i["sources"] and i["footage"] == "ready" for i in ideas):
@@ -362,7 +364,7 @@ def report(shown, spots, ideas, dropped):
     return "\n".join(line for line in out if line is not None) + "\n"
 
 
-def begin(facts, animated=False, root=None):
+def begin(facts, animated=False, root=None, handoff=True):
     root = root or RUNS
     tidy(facts["at"], root)
     viewers, notes = asked([t for t in dict.fromkeys(p["title"] for p in facts["places"]) if t in facts["footage"]])
@@ -372,7 +374,7 @@ def begin(facts, animated=False, root=None):
     (run/"prompt.md").write_text(brief(facts, animated, viewers, recent(facts["at"])), encoding="utf-8")
     at = facts["at"]
     (run/"overview.md").write_text("\n".join([f"# Ideas for {at.day} {at:%B %Y}", "", *overview(facts)]) + "\n", encoding="utf-8")
-    save(run/"run.json", dict(status="waiting", at=at.isoformat(timespec="seconds"), animated=animated, places=facts["places"]))
+    save(run/"run.json", dict(status="waiting", at=at.isoformat(timespec="seconds"), animated=animated, handoff=handoff, places=facts["places"]))
     return run
 
 
@@ -382,7 +384,8 @@ def finish(run):
     answer, past = (run/"answer.md").read_text(encoding="utf-8"), recent(results.clock(meta["at"]))
     ideas, dropped = check(answer, meta["places"], footage, past, meta["animated"])
     save(run/"ideas.json", dict(at=meta["at"], ideas=ideas, dropped=dropped))
-    (run/"report.md").write_text(report((run/"overview.md").read_text(encoding="utf-8"), meta["places"], ideas, dropped), encoding="utf-8")
+    route = "--handoff" if meta.get("handoff", True) else "--frames"
+    (run/"report.md").write_text(report((run/"overview.md").read_text(encoding="utf-8"), meta["places"], ideas, dropped, route), encoding="utf-8")
     save(run/"run.json", dict(meta, status="done"))
     return run/"report.md"
 
@@ -420,7 +423,7 @@ def main():
                 print("\n".join([*overview(facts, posts=10), "", "## The next five places", "", *spots, "",
                                  "## Short videos people are watching", "", *watched(facts["popular"], facts["footage"])]))
                 return
-            run = begin(facts, args.animated)
+            run = begin(facts, args.animated, handoff=args.handoff)
             if args.handoff:
                 print(f"Give a fresh agent only {run/'prompt.md'}\nSave its reply as {run/'answer.md'}\nThen run ./picker --finish {run}")
                 return

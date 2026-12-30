@@ -93,7 +93,7 @@ The last `--finish` writes `shots.json` and `report.md`, which lists every shot 
   - The checker sees the exact crop and has the last word.
 - **Original sound.** `original_ms` needs something sudden in the sound, no word cut in half, and enough level to sit beside Heart. `gain_db` is measured. The checker must also see an action that carries the moment.
 - **Speed.** The first idea from a 47 minute episode takes 40 to 80 seconds to set up. The study is kept in `.studio/episodes/`, so the next idea takes about 5.
-- **What leaves the Mac.** Small stills, the dialogue and the idea go to the agent, for the whole episode or only the minutes `--near` keeps. Paths, episode codes, clock times, video and audio stay here. To run all three steps through Codex, replace `--handoff` with `--frames`, which is your consent to send the stills.
+- **What leaves the Mac.** Small stills, the dialogue and the idea go to the agent, for the whole episode or only the minutes `--near` keeps. Paths, episode codes, clock times, video and audio stay here. To run all three steps through Codex, replace `--handoff` with `--frames`, which is your consent to send the stills. The daily batches [have it already](../local-schedule.md#instructions-for-one-scheduled-run).
 
 **Known limits.** One episode or film at a time. For a comparison, make a list from each and [give Crafter both](#crafter). A slow dissolve between two shots isn't measured, so the describer and checker are told to look for one. Shots under 0.6 seconds are left out, which can lose a very quick blow. If cuts split the action, add the whole run to a copy of the list as one entry and describe each cut. The *Breaking Bad* generator explosion went from a tenth of a second of fire to two seconds that way. Two runs of the same idea pick different shots, so read the report before using the list. Nobody listens to the sound moments. A damaged or half-downloaded file stops with a message.
 
@@ -316,7 +316,7 @@ The [Google Cloud rates](https://cloud.google.com/text-to-speech/pricing) assume
 ./picker --footage "/path/to/films"      # add a folder of films and shows, once
 ```
 
-Without `--handoff` it asks Codex. `--animated` asks only for ideas that need no footage. An idea in a film's place is then an original drawing about that film.
+Without `--handoff` it asks Codex. The commands in its report go the same way, through Codex with `--frames` or to fresh agents with `--handoff`. `--animated` asks only for ideas that need no footage. An idea in a film's place is then an original drawing about that film.
 
 | Places | Go to |
 | --- | --- |
@@ -328,7 +328,7 @@ So the mix moves a little each time the results do, and always tries something n
 
 - **What's popular.** Wikipedia page views a day for each title, against its usual level over the four weeks before. The brief also lists popular titles we have no footage of, viewer questions, and the most-watched Shorts about each title this week.
 - **Kinds of video.** [The instructions](../../studio/ideas.md) hold a menu, such as one scene played nearly whole, old against new, a hidden detail, a character on trial or a countdown. The agent can invent others. At least half of the film and TV ideas must let the original dialogue lead.
-- **Checks.** Code refuses an idea that repeats a recent story, uses an episode we don't have, or lands in the wrong place. A quote that isn't in the film's subtitles is flagged. An idea that needs missing footage stays in the report without commands.
+- **Checks.** Code refuses an idea that repeats any story from the last 14 days, uses an episode we don't have, or lands in the wrong place. A quote that isn't in the film's subtitles is flagged. An idea that needs missing footage stays in the report without commands.
 - **Unfinished downloads.** A download shows its full size from the start. So the picker looks inside each file at 64 places and leaves out any with gaps. The report says how many were left out. If the footage folder can't be opened at all, it goes by what was there last time.
 - **YouTube's numbers.** Its [developer policy](https://developers.google.com/youtube/terms/developer-policies) doesn't let a tool turn its counts into scores, ratios or totals. So the picker only puts our posts in YouTube's own order, and works out popularity from Wikipedia alone. YouTube's numbers are deleted after 30 days.
 - **What leaves the Mac.** The titles and view counts of our posts, the names of films and episodes here, and public lists. Paths, account details and post IDs stay out.

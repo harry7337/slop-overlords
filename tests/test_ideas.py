@@ -122,6 +122,18 @@ class IdeasTests(unittest.TestCase):
             self.assertNotIn(words, text)
         self.assertIn("Couldn't read viewer questions about The Crew.", (run/"overview.md").read_text())
 
+    def test_no_story_repeats_however_many_the_batches_make(self):
+        for n in range(200):  # Ten days at 20 a day. The oldest is the one to look for.
+            made = NOW - timedelta(hours=1+n)
+            title = f"The Lantern Nobody Lit {n}" if n < 199 else "Nine Umbrellas Crossed Budapest"
+            (self.private/"publisher"/"deliveries"/f"{n}.json").write_text(json.dumps(dict(story=title, state="published", published_at=made.isoformat())))
+        run = ideas.begin(self.facts(), root=self.runs)
+        text = (run/"prompt.md").read_text(encoding="utf-8")
+        self.assertIn("The Lantern Nobody Lit 0", text)
+        self.assertNotIn("Budapest", text)  # The brief stays readable.
+        (run/"answer.md").write_text(json.dumps(dict(ideas=[idea(), drawn(title="Nine Umbrellas Crossed Budapest", angle="Look up.")])))
+        self.assertIn("- Nine Umbrellas Crossed Budapest: It repeats another story.", ideas.finish(run).read_text(encoding="utf-8"))
+
     def test_viewer_questions_leave_out_any_still_waiting_for_a_rating(self):
         self.assertEqual(ideas.asked(["Paper Kites"]), ({"Paper Kites": ["Why did the kite come back?"]}, []))
         with patch.object(ideas, "waiting", side_effect=ValueError("Could not read the saved ratings.")):
@@ -211,14 +223,14 @@ class IdeasTests(unittest.TestCase):
     def test_the_tools_accept_those_commands(self):
         folder, asked = self.root/"made", []
         folder.mkdir()
-        (folder/"run.json").write_text(json.dumps(dict(mode="tv")))
+        (folder/"run.json").write_text(json.dumps(dict(mode="tv", status="done")))
         kept, _ = self.check(idea(1, sources=[dict(code=c, quote=q, moment="Look.") for c, q in (("S00E01", "It was only ever the wind"), ("S00E02", "I never said the wind"))]), drawn())
         with patch.object(spotter, "begin", lambda *a, **k: asked.append(k) or folder), patch.object(spotter, "handed", lambda run: None), \
                 patch.object(crafter, "run", lambda args: asked.append(vars(args)) or folder), patch.object(draft, "new", lambda topic, links: asked.append(topic) or "x"), \
                 patch.object(draft, "ROOT", self.root), redirect_stdout(io.StringIO()):
             (self.root/"x").mkdir()
             (self.root/"x"/"sources.json").write_text(json.dumps(dict(sources=[])))
-            for line in (line for i in kept for line in ideas.steps(i)):
+            for line in (line for route in ("--handoff", "--frames") for i in kept for line in ideas.steps(i, route)):
                 name, *rest = shlex.split(line)
                 with patch("sys.argv", [name, *rest]):
                     draft.main(rest[2:]) if "python" in name else (spotter if "spotter" in name else crafter).main()
@@ -259,6 +271,15 @@ class IdeasTests(unittest.TestCase):
             ideas.main()
         self.assertIn("### 1. The Promise the Father Breaks", out.getvalue())
         self.assertEqual(len(list(self.runs.iterdir())), 1)  # In the test's own folder, never the creator's.
+        self.assertIn(" --frames\n", out.getvalue())  # Ideas that came through Codex are found through Codex.
+        self.assertNotIn("--handoff", out.getvalue())
+        with patch("sys.argv", ["picker", "--handoff"]), patch.object(ideas, "gather", lambda: self.facts(at=NOW+timedelta(hours=1))), redirect_stdout(out):
+            ideas.main()
+        run = max(self.runs.iterdir())
+        (run/"answer.md").write_text(json.dumps(dict(ideas=[idea()])))
+        text = ideas.finish(run).read_text(encoding="utf-8")
+        self.assertIn(" --handoff\n", text)
+        self.assertNotIn("--frames", text)
 
     def test_a_source_that_fails_is_named_and_the_rest_carry_on(self):
         with patch.object(results, "posts", lambda footage: []), patch.object(results, "refresh", lambda rows, at: ["YouTube didn't give today's numbers."]), \
