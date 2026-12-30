@@ -35,6 +35,7 @@ HEART_DB = -19  # The loudest 0.4 s of a usual Heart line, in dBFS. QA likes a b
 TEXT = ("subrip", "ass", "ssa", "mov_text", "webvtt")
 TALK = (1500, 24000)  # The shortest and longest exchange that may play with its own sound, in ms.
 ROOM = 4000  # Sound to hear either side of the shots an exchange was picked from. Its first word may start before them.
+VIEW_MS = 1200  # The shortest time a conversation stays on one person before the crop moves to the other.
 NEAR_MS = 180000  # How far either side of a quote to look when a story is about one scene.
 SOUND = {None: "not decided yet", "narration": "narrated, with an exchange or two where the show says it better",
          "dialogue": "mostly the show's own dialogue. The exchanges matter most here, and the shots only have to cover the opening, the links and the ending"}
@@ -51,8 +52,9 @@ Each entry in shots has exactly these keys.
 shot is the number stamped on the image. id is unique, in lowercase words joined by hyphens. All times are whole
 milliseconds since the shot began, inside the frames shown. at lists [time, left edge, right edge] from the ruler.
 sound_ms is null or 125 to 6000. Leave out a shot that shows nothing useful.
-parts has exactly one entry for every part listed under exchanges in the assignment, and is empty when there are none:
-{"id": "who-took-it-1", "description": "The cat looks up.", "keep": [{"what": "cat", "at": [[0, 40, 60], [1200, 42, 61]]}]}
+parts has an entry for every part listed under exchanges in the assignment, and is empty when there are none:
+{"id": "who-took-it-1", "from_ms": 0, "description": "The cat looks up.", "keep": [{"what": "cat", "at": [[0, 40, 60], [1200, 42, 61]]}]}
+from_ms is 0, except where a long part comes back for another view.
 exchanges has exactly one entry for every exchange, and is empty when there are none: {"id": "who-took-it", "words": "Who took it? Not me."}""",
     check="""Return only one JSON object, without markdown fences, with one entry for every id in the assignment.
 {"shots": [{"id": "...", "description": "right" or "wrong", "crop": "keeps", "loses", "none" or [from_ms, to_ms],
@@ -789,26 +791,44 @@ def beat(path, shot, wanted, index):
     return dict(original_ms=end-start, gain_db=max(-18, gain))
 
 
-def pictured(rows, talk, dar):
-    """Fill in what each part of an exchange shows. The sound runs on underneath, so no part may be missing."""
-    rows = {row["id"]: row for row in rows if isinstance(row["id"], str)}
-    if rows.keys() != {p["id"] for e in talk for p in e["parts"]}:
-        raise ValueError("Describe every part of every exchange once, and no others.")
+def pictured(rows, talk, dar, notes):
+    """Fill in what each part of an exchange shows. The sound runs on underneath, so no part may be missing.
+    A phone crop can't hold two people standing apart, so one long shot may come back as several views, each a part of its own."""
+    views = {}
+    for row in rows:
+        views.setdefault(str(row["id"]), []).append(row)
+    if views.keys() != {p["id"] for e in talk for p in e["parts"]}:
+        raise ValueError("Describe every part of every exchange, and no others.")
+    if not all(series.number(row["from_ms"], 0, TALK[1]) for row in rows):
+        raise ValueError("Give each view of a part the time it starts, in milliseconds.")
     for e in talk:
+        parts = []
         for p in e["parts"]:
-            text = rows[p["id"]]["description"]
-            if not usable(text):
-                raise ValueError(f"The description of {p['id']} is missing, too long or not usable.")
-            pan = pan_for(seen(rows[p["id"]]["keep"], text), 0, p["original_ms"], dar)
-            p.update(description=" ".join(text.split()), **({} if pan is None else dict(pan=pan)))
+            first, *others = sorted(views[p["id"]], key=lambda row: row["from_ms"])
+            shown = [(0, first)]
+            for row in others:
+                frame = round(row["from_ms"]/FRAME)
+                if min(frame-shown[-1][0], p["frames"]-frame)*FRAME >= VIEW_MS:
+                    shown.append((frame, row))
+                else:
+                    notes.append(f"{p['id']}: left out a view that would only flash by.")
+            for (f, row), (g, _) in zip(shown, [*shown[1:], (p["frames"], None)]):
+                text = row["description"]
+                if not usable(text):
+                    raise ValueError(f"The description of {p['id']} is missing, too long or not usable.")
+                pan = pan_for(seen(row["keep"], text), f*FRAME, g*FRAME, dar)
+                parts.append(dict(start=round(p["start"]+f*FRAME/1000, 4), frames=g-f, original_ms=math.ceil((g-f)*FRAME),
+                                  description=" ".join(text.split()), **({} if pan is None else dict(pan=pan))))
+        e["parts"] = [dict(p, id=f"{e['id']}-{n}") for n, p in enumerate(parts, 1)]
+        subtitled(e, e["says"])  # Share the subtitles out again, because a view may have split a line.
     return talk
 
 
 def describe(folder, path, numbered, code, index, talk=()):
     """Keep every usable entry. One bad entry is left out and named, so it doesn't cost the whole answer."""
     made, dropped, notes = [], [], []
-    data = answer(folder, shots={"shot", "id", "from_ms", "to_ms", "description", "keep", "sound_ms"}, parts={"id", "description", "keep"}, exchanges={"id", "words"})
-    rows, talk = data["shots"], pictured(data["parts"], talk, index["dar"])
+    data = answer(folder, shots={"shot", "id", "from_ms", "to_ms", "description", "keep", "sound_ms"}, parts={"id", "from_ms", "description", "keep"}, exchanges={"id", "words"})
+    rows, talk = data["shots"], pictured(data["parts"], talk, index["dar"], notes)
     exact = {row["id"]: row["words"] for row in data["exchanges"] if usable(row["words"])}
     if len(data["exchanges"]) != len(exact) or exact.keys() != {e["id"] for e in talk}:
         raise ValueError("Give the exact words of every exchange once.")
@@ -990,7 +1010,9 @@ def finish(run):
         talk, dropped, silent, notes = spoken(path, talk, index, numbered, run/"describe")
         chosen = {n: numbered[n] for n in sorted({*chosen, *silent})}
         table = [dict(shot=n, length_ms=b-a, sudden_sounds_ms=sudden(index, a, b), words_heard=heard(index, a, b)) for n, (a, b) in chosen.items()]
-        said = [dict(id=e["id"], words=e["says"], heard=" ".join(h["text"] for h in e["heard"]), parts=[dict(id=p["id"], length_ms=p["original_ms"], words=p["words"]) for p in e["parts"]]) for e in talk]
+        said = [dict(id=e["id"], words=e["says"], heard=" ".join(h["text"] for h in e["heard"]),
+                     parts=[dict(id=p["id"], length_ms=p["original_ms"], lines=[[c["start_ms"], " ".join(c["text"].split())] for c in p["captions"]]) for p in e["parts"]])
+                for e in talk]
         images = strips(path, {(f"shot-{n:04}", f"shot {n}"): span for n, span in chosen.items()}
                         | {(p["id"], p["id"]): (round(p["start"]*1000), round(p["start"]*1000)+p["original_ms"]) for e in talk for p in e["parts"]}, run/"describe")
         save(run/"picks.json", dict(shots=list(chosen), exchanges=talk, dropped=dropped, notes=notes))

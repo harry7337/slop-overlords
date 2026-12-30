@@ -266,9 +266,9 @@ class SpotterTests(unittest.TestCase):
                          ["shot-0001-1.jpg", "shot-0003-1.jpg", "who-ate-it-1-1.jpg", "who-ate-it-2-1.jpg", "who-ate-it-3-1.jpg"])
         shots = [described(1, "box-left", "A white box.", [dict(what="white box", at=[[0, 12, 20], [1000, 12, 20], [1900, 12, 20]])], to_ms=1900),
                  described(3, "box-runs", "A white box runs.", [dict(what="white box", at=[[0, 0, 7], [1900, 41, 48], [3800, 83, 90]])], to_ms=3800)]
-        parts = [dict(id=f"who-ate-it-{n}", description="A white box waits.", keep=[dict(what="white box", at=[[0, *at], [800, *at], [1700, *at]])])
+        parts = [dict(id=f"who-ate-it-{n}", from_ms=0, description="A white box waits.", keep=[dict(what="white box", at=[[0, *at], [800, *at], [1700, *at]])])
                  for n, at in ((1, (12, 20)), (2, (71, 78)), (3, (0, 90)))]
-        with self.assertRaisesRegex(ValueError, "every part of every exchange once"):
+        with self.assertRaisesRegex(ValueError, "every part of every exchange, and no others"):
             self.reply(run, dict(shots=shots, parts=parts[:2]))
         with self.assertRaisesRegex(ValueError, "exact words of every exchange once"):
             self.reply(run, dict(shots=shots, parts=parts))
@@ -303,6 +303,29 @@ class SpotterTests(unittest.TestCase):
         choices = crafter.shot_choices(spotter.read_json(run/"shots.json"))
         script = crafter.tv_script(plan, "Test show", choices)
         self.assertEqual([s.get("joined") for s in script["scenes"]], [None, False, True, True, None])
+
+    def test_one_long_shot_can_move_its_crop_from_one_speaker_to_the_other(self):
+        lines = [(0, 1500, "Who ate my pie?"), (2000, 3400, "It was the dog.")]
+        whole = dict(id="who", length_ms=4000, says="Who ate my pie? It was the dog.", heard=said(lines), listed=[],
+                     parts=[dict(id="who-1", start=10.0, frames=96, original_ms=4000, captions=[], words="")])
+
+        def view(start, end, left, name="woman"):
+            return dict(id="who-1", from_ms=start, description=f"A {name} speaks.", keep=[dict(what=name, at=[[t, left, left+12] for t in (start, (start+end)//2, end)])])
+        notes = []
+        one, two = spotter.pictured([view(1900, 4000, 80, "man"), view(0, 1900, 8)], [json.loads(json.dumps(whole))], 2.35, notes)[0]["parts"]
+        self.assertEqual(([one["id"], two["id"]], [one["frames"], two["frames"]], notes), (["who-1", "who-2"], [46, 50], []))
+        self.assertAlmostEqual(two["start"], one["start"]+46/24, places=3)  # The sound underneath has to run straight on.
+        self.assertTrue(one["pan"] < .2 < .8 < two["pan"], (one["pan"], two["pan"]))
+        self.assertEqual([(p["words"], p["description"]) for p in (one, two)], [("Who ate my pie?", "A woman speaks."), ("It was the dog.", "A man speaks.")])
+        self.assertEqual([c["text"] for c in two["captions"]], ["It was the dog."])
+        both = view(0, 4000, 8)
+        both["keep"][0]["at"] = [[t, 8, 92] for t in (0, 2000, 4000)]
+        only, = spotter.pictured([both], [json.loads(json.dumps(whole))], 2.35, notes)[0]["parts"]
+        self.assertNotIn("pan", only)
+        only, = spotter.pictured([view(0, 4000, 8), view(3500, 4000, 80, "man")], [json.loads(json.dumps(whole))], 2.35, notes)[0]["parts"]
+        self.assertEqual((only["frames"], notes), (96, ["who-1: left out a view that would only flash by."]))
+        with self.assertRaisesRegex(ValueError, "time it starts"):
+            spotter.pictured([dict(view(0, 4000, 8), from_ms="now")], [json.loads(json.dumps(whole))], 2.35, notes)
 
     def test_no_still_shows_the_shot_after(self):
         taken = []
