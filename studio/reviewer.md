@@ -11,7 +11,7 @@ Start with the frames alone, as if scrolling on a phone. Write down the first th
 - **Original sound.** When narration stops, is there a visible action worth hearing, or dialogue worth listening to? Does the next line land after it?
 - **Dialogue.** Some cuts are mostly the show's own scenes, with the words under `says`. Would someone who has never seen the show follow who is talking and why it matters? Does the screen show the speaker, or a reaction worth more? Does each exchange start and stop at a natural point, and does the narrator add something instead of repeating it? The narrator speaking little is the plan, not a fault.
 - **Comparisons.** Is it always clear which version is on screen?
-- **Subtitles and voice.** This Mac has already compared the subtitles with the voice and the screen. Its transcription makes mistakes with names, jokes, shouting and music. Decide which of its notes a viewer would really notice.
+- **Subtitles and voice.** This Mac has already compared the subtitles with the voice and the screen. Its transcription makes mistakes with names, jokes, shouting and music. Decide which of its notes a viewer would really notice, and leave out the rest. A subtitle that covers a face or a clue goes under `subtitles`.
 
 ## How to report
 
