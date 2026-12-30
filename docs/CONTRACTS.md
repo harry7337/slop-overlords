@@ -23,7 +23,7 @@ Import an episode from a `ready` topic. Require an eligible `imported` source fo
 
 ## Proposed cloud source lookup
 
-The [B2 pilot](phases/01-media.md#backblaze-pilot) keeps a private transfer record for each verified file. It ties the source path, byte length, SHA-256 and ordered part checksums to the bucket, object name and file version ID. This is separate from shot coverage, usage decisions and the proposed picker lookup.
+The [B2 pilot](phases/01-media.md#backblaze-pilot) keeps a private transfer record for each verified file. It ties the source path, byte length, SHA-256 and ordered part checksums to the bucket, object name and file version ID. The copy-only extension keeps separate receipts under the same private directory. Resume only a matching unfinished version with verified part hashes. A completed copy never authorises local deletion. This is separate from shot coverage, usage decisions and the proposed picker lookup.
 
 After ranking, [on-demand retrieval](phases/01-media.md#on-demand-footage-proposal) would resolve a work, year, edition and episode to a single private catalogue entry. Record the source ID, remote reference, size in bytes, SHA-256 and usage evidence including storage constraints. Keep credentials and remote paths out of model prompts. A catalogue match alone grants no usage decision.
 

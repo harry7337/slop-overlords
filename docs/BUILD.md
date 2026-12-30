@@ -15,6 +15,8 @@ Build a private local workflow for **up to five new stories per batch, four batc
 
 ## Current progress
 
+**Backblaze extension on 30 December 2026.** One additional episode passed beyond the free allowance before the remaining 56 were copied. The private bucket held 62 complete episodes totalling 128.98 GB with zero pending uploads. All 57 new transfers passed local container checks, part checksum comparisons, version and size checks and three sample reads each. All remaining originals stayed in place. All 323 offline tests passed. A full restore and picker integration remain untested. Verify one restore against its saved SHA-256 before changing production.
+
 **Closer crops from widescreen films, on 30 December 2026.** The creator asked for the [spotter](phases/02-studio.md#spotter) to stop dropping usable close crops, after several had to be added by hand for a Harry Potter video. Four things caused it.
 
 | Cause | Now |
