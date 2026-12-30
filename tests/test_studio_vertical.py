@@ -51,6 +51,21 @@ class CueTests(unittest.TestCase):
             with self.subTest(bad), self.assertRaises(ValueError):
                 self.check(**bad)
 
+    def test_a_label_is_short_and_stays_clear_of_the_subtitles(self):
+        self.check(label="2004 film")
+        self.check(label="2004 film", framing="fill")
+        for bad in ("", " ", "x"*25, "two\nlines", 2004):
+            with self.subTest(bad), self.assertRaises(ValueError):
+                self.check(label=bad)
+        with self.assertRaises(ValueError):
+            self.check(label="2004 film", position="top")
+        scene = dict(duration_ms=1000, shot_ms=1000, diagram=None, captions=[])
+        drawn = vertical._overlays(dict(work="Test show", scenes=[dict(vertical=dict(vertical.DEFAULT, **s)) for s in (
+            dict(label="2004 film", framing="fill"), dict(label="2026 series"), {})]),
+            dict(scenes=[dict(scene, start_ms=n*1000, end_ms=(n+1)*1000) for n in range(3)]))
+        self.assertEqual([re.sub(r"\{.*?\}", "", line.split(",,", 1)[1].split(",", 4)[-1]) for line in drawn.splitlines() if ",Title," in line or ",Caption," in line],
+                         ["2004 film", "2026 series", "Test show"])
+
     def test_automatic_phrases_keep_every_word_and_fit_the_editor_limits(self):
         for text in ("A few seconds later, it towers over the crowd.",
                      "Wait. Did it leave the tickets at home? " * 4,

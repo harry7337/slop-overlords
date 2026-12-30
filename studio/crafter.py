@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 from scout.storage import digest
-from . import agent, draft, music, series, story, vertical
+from . import agent, draft, excerpts, music, series, story, vertical
 from .picker import ADULT
 
 INSTRUCTIONS = Path(__file__).with_suffix(".md")
@@ -19,16 +19,26 @@ Include a title, opening line, and ordered beats with exact voice lines, shots a
 For film or TV, indicate what TikTok adds. An animated story is one cut for both platforms. End with missing evidence or materials. Do not pretend a cut exists."""
 TV = """Return only one JSON object with title, tone (playful, genz or storyteller), and scenes.
 Each scene selects one shot by its exact id. Use {"id":"...", "line":"..."} for voice,
-or {"id":"...", "original":true} alone for an available original sound. Use each id at most once.
+or {"id":"...", "original":true} for original sound, only where the list gives original_ms. Use each id at most once.
+An entry with "says" is an exchange. It is always original, plays whole for its original_ms, and brings its own
+subtitles and framing, so give it no line, pan or marks.
 Set "extra":true on the scenes added only for TikTok. All others play on both platforms.
 An optional pan is null for full frame, or 0..1 for the horizontal crop. Use the supplied pan
-if suitable. Optional position is top or bottom for subtitles. Only with known coordinates, add
+if suitable. Optional position is top or bottom for subtitles. Optional label is up to 24 characters
+at the top of the picture, such as "2004 film", with the subtitles at the bottom. Only with known coordinates, add
 marks like [{"kind":"ring","start_ms":200,"end_ms":900,"x":500,"y":400,"to_x":500,"to_y":400}]
 in local scene time with integer positions 0..1000. Use ring or arrow. No other keys.
-Aim for 125–135 shared words plus 60–65 extra words. Playful Heart reads about 3 words/s
-with a pause per line. Respect the available shot lengths. Use at most 24 scenes in all, with at
-least one extra.
+Work out the length before you answer. Heart takes about 0.4 s a word, pauses included, and original sound
+takes its original_ms. The shared scenes must come to 45–56 s, and all scenes together to 67–85 s. That is
+125–135 shared words plus 60–65 extra when everything is narrated, and 25 words fewer for every 10 s of original sound.
+Respect the available shot lengths. Use at most 24 scenes in all, with at least one extra.
 No markdown fences. Never specify an episode path or invent timecodes."""
+SOUND = dict(
+    narration="Heart carries this one. Let the show speak for itself once or twice, where its own words land harder than yours.",
+    dialogue="""The original dialogue carries this one. Play two or three exchanges for 60 to 80% of the shared cut, and put
+the strongest line as early as you can. Heart only sets up what a stranger needs to know, links the exchanges and lands the ending.
+Keep each of those to one short line, or two at most. Never have Heart repeat or explain what the scene just said.""")
+MOST = 24  # Decisions in one plan. An exchange is one of them, however many shots it has.
 ANIMATION = """Return only a script JSON object per the provided story format.
 Choose a tone from """ + ", ".join(story.TONES) + """. Write one "line" per scene, never separate youtube and tiktok lines,
 because one cut goes to both platforms. Use about 195 words.
@@ -53,27 +63,73 @@ def shot_choices(data):
             raise ValueError("Describe the visible action in each shot.")
         if not series.number(shot["available_ms"], 125, 600000):
             raise ValueError("Check the available shot duration.")
+        longest = excerpts.SOUND_MS if "parts" in shot else series.BEAT_MS
         if "original_ms" in shot and (type(shot["original_ms"]) is not int
-                                      or not 125 <= shot["original_ms"] <= min(6000, shot["available_ms"])):
+                                      or not 125 <= shot["original_ms"] <= min(longest, shot["available_ms"])):
             raise ValueError("Provide an original sound interval within the available shot.")
+        if "parts" in shot and (not isinstance(shot["parts"], list) or not shot["parts"] or "original_ms" not in shot
+                                or not isinstance(shot.get("says"), str) or not shot["says"].strip()):
+            raise ValueError("Give each exchange its words, its length and its parts.")
         choices[key] = shot
     return choices
+
+
+def combined(lists):
+    """One set of choices from several shot lists, so a comparison can use two films or episodes."""
+    if len(lists) == 1:
+        return lists[0]
+    works = list(dict.fromkeys(data["work"] for data in lists))
+    return dict(work=" · ".join(works), shots=[dict(shot, id=f"{n}-{shot['id']}", source=data.get("source") or data["work"])
+                                               for n, data in enumerate(lists, 1) for shot in data["shots"]])
+
+
+def shown(shot, choices):
+    """What Crafter may know about one entry, including what else shows the same moment."""
+    entry = {k: shot[k] for k in ("id", "source", "description", "says", "available_ms", "original_ms", "pan") if k in shot}
+    if "parts" in shot:
+        entry["fills_phone"] = f"{sum('pan' in p for p in shot['parts'])} of {len(shot['parts'])} shots"
+        same = [s["id"] for s in choices.values() if s is not shot and s["episode"] == shot["episode"]
+                and min(s["start"]+s["available_ms"]/1000, shot["start"]+shot["available_ms"]/1000) - max(s["start"], shot["start"]) > .3]
+        if same:
+            entry["shows_the_same_moment_as"] = same
+    return entry
+
+
+def expanded(pick, decision):
+    """An exchange becomes one scene for each camera shot, over a single unbroken take of its sound."""
+    if decision.get("original") is not True or decision.keys() & {"line", "pan", "marks"}:
+        raise ValueError(f"{pick['id']} is an exchange. It only plays with its own sound and framing.")
+    return [dict(episode=pick["episode"], start=part["start"], shot=part["description"], pan=part.get("pan"), extra=decision.get("extra", False),
+                 original_ms=part["original_ms"], gain_db=pick.get("gain_db", 0), speech=True, joined=n > 0,
+                 captions=part["captions"], says=part["words"], **{k: decision[k] for k in ("position", "label") if k in decision})
+            for n, part in enumerate(pick["parts"])]
+
+
+def limits(plan, choices):
+    """How long each scene's footage lasts, in the order the scenes were expanded."""
+    return [ms for decision in plan["scenes"] for pick in [choices[decision["id"]]]
+            for ms in ([p["original_ms"] for p in pick["parts"]] if "parts" in pick else [pick["available_ms"]])]
 
 
 def tv_script(plan, work, choices):
     if not isinstance(plan, dict) or set(plan) - {"music"} != {"title", "tone", "scenes"} or not isinstance(plan["scenes"], list):
         raise ValueError("Expected a title, tone, list of scene decisions and an optional music.")
+    if len(plan["scenes"]) > MOST:
+        raise ValueError(f"Use at most {MOST} scenes.")
     rows = []
     for decision in plan["scenes"]:
         if (not isinstance(decision, dict) or type(decision.get("original", False)) is not bool
-                or decision.keys() - {"id", "line", "original", "extra", "pan", "position", "marks"}):
+                or decision.keys() - {"id", "line", "original", "extra", "pan", "position", "marks", "label"}):
             raise ValueError("Unknown shot decision.")
         if not isinstance(decision.get("id"), str) or decision["id"] not in choices:
             raise ValueError("Choose a shot ID from the supplied list.")
         pick = choices[decision["id"]]
+        if "parts" in pick:
+            rows += expanded(pick, decision)
+            continue
         row = dict(episode=pick["episode"], start=pick["start"], shot=pick["description"], pan=decision.get("pan", pick.get("pan")),
                    extra=decision.get("extra", False))
-        row.update({k: decision[k] for k in ("position", "marks") if k in decision})
+        row.update({k: decision[k] for k in ("position", "marks", "label") if k in decision})
         if decision.get("original") is True:
             if "line" in decision or "original_ms" not in pick or pick["original_ms"] > pick["available_ms"]:
                 raise ValueError("Original audio must use an available sound without a voice line.")
@@ -81,10 +137,10 @@ def tv_script(plan, work, choices):
         else:
             row["line"] = decision.get("line")
         bound = row.get("original_ms", pick["available_ms"])
-        vertical.validate(dict(vertical.DEFAULT, position=row.get("position", "bottom"),
+        vertical.validate(dict(vertical.DEFAULT, position=row.get("position", "bottom"), label=row.get("label"),
                                marks=row.get("marks", [])), bound, bound)
         rows.append(row)
-    if len({s["id"] for s in plan["scenes"]}) != len(rows):
+    if len({s["id"] for s in plan["scenes"]}) != len(plan["scenes"]):
         raise ValueError("A shot was repeated.")
     script = dict(title=plan["title"], work=work, tone=plan["tone"], scenes=rows)
     if plan.get("music") is not None:
@@ -99,8 +155,11 @@ def save(path, data):
 
 def prepare(args, root=RUNS):
     mode = "tv" if args.shots else "animation" if args.sources else "pitch"
-    material = read_json(args.shots or args.sources) if mode != "pitch" else None
-    return brief(mode, args.topic, args.instructions.read_text(encoding="utf-8"), material, root)
+    lists = args.shots if isinstance(args.shots, (list, tuple)) else [args.shots]
+    material = combined([read_json(path) for path in lists]) if mode == "tv" else read_json(args.sources) if mode == "animation" else None
+    # What kind of video this is stays with the run, so results can be compared by kind later.
+    chosen = {k: v for k, v in dict(kind=getattr(args, "kind", None), sound=getattr(args, "sound", None)).items() if v}
+    return brief(mode, args.topic, args.instructions.read_text(encoding="utf-8"), material, root, **chosen)
 
 
 def brief(mode, topic, instructions, material, root, history="", **origin):
@@ -108,16 +167,23 @@ def brief(mode, topic, instructions, material, root, history="", **origin):
     instructions = instructions.strip()
     if not instructions or not (topic or "").strip() or ADULT.search(topic):
         raise ValueError("Provide instructions and a non-adult topic.")
-    task = dict(topic=topic)
+    kind = origin.get("kind")
+    if kind is not None and (not isinstance(kind, str) or not 0 < len(kind.strip()) <= 60 or ADULT.search(kind)):
+        raise ValueError("Describe the kind of video in up to 60 characters.")
+    if origin.get("sound") not in (None, *SOUND) or (origin.get("sound") and mode != "tv"):
+        raise ValueError("Choose dialogue or narration, for a film or TV cut.")
+    task = dict(topic=topic, **({"kind_of_video": kind} if kind else {}))
     if mode == "tv":
         choices = shot_choices(material)
-        task.update(work=material["work"], shots=[{k: s[k] for k in
-                    ("id", "description", "available_ms", "original_ms", "pan") if k in s}
-                    for s in choices.values()])
+        if origin.get("sound") == "dialogue" and not any("parts" in s for s in choices.values()):
+            raise ValueError("The shot list has no exchange to play. Run ./spotter with --sound dialogue first.")
+        task.update({k: material[k] for k in ("work", "source") if material.get(k)}, shots=[shown(s, choices) for s in choices.values()])
     if mode == "animation":
         guide = draft.brief(material)
         task["story_format_and_evidence"] = guide[guide.index("## The facts"):]
     contract = dict(tv=TV, animation=ANIMATION, pitch=PITCH)[mode]
+    if origin.get("sound"):
+        contract += "\n" + SOUND[origin["sound"]]
     if mode != "pitch":  # A revision answers its own earlier cut, so it may keep that tune.
         contract += "\n" + music.menu(None if history else music.latest())
     prompt = instructions + "\n\n## Output\n" + contract + "\n\n## Assignment\n" + json.dumps(task, ensure_ascii=False) + history
@@ -157,12 +223,13 @@ def revise(folder, reviews, root=RUNS, shots=None):
                "Leave alone what already works. Return the whole answer again, not just the changes.\n"
                + json.dumps(notes, ensure_ascii=False))
     material = read_json(folder/"material.json")
-    if shots and read_json(shots) != material:
-        material = read_json(shots)
+    corrected = combined([read_json(path) for path in (shots if isinstance(shots, (list, tuple)) else [shots])]) if shots else material
+    if corrected != material:
+        material = corrected
         history += ("\n\nThe shot list in this assignment was corrected after your previous answer. Some ids, lengths, crops "
                     "and descriptions changed, so read it again and use only what it says now.")
     return brief(meta["mode"], read_json(folder/"input.json")["topic"], (folder/"instructions.md").read_text(encoding="utf-8"),
-                 material, root, history, revises=folder.name)
+                 material, root, history, revises=folder.name, **{k: meta[k] for k in ("kind", "sound") if k in meta})
 
 
 def check(mode, media, render):
@@ -191,8 +258,7 @@ def finish(folder, media=None, render=False):
                 script = tv_script(plan, material["work"], choices)
                 save(folder/"script.json", script)
                 if render:
-                    limits = [choices[s["id"]]["available_ms"] for s in plan["scenes"]]
-                    meta["duration_ms"] = series.build(script, media, folder/"cuts", limits=limits)
+                    meta["duration_ms"] = series.build(script, media, folder/"cuts", limits=limits(plan, choices))
             else:
                 draft.compose(plan, material)
                 save(folder/"script.json", plan)
@@ -232,9 +298,11 @@ def main():
     parser.add_argument("topic", nargs="?", help="Topic or instruction from the picker or creator")
     parser.add_argument("--instructions", type=Path, default=INSTRUCTIONS, help="Alternate initial instructions")
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--shots", type=Path, help="Verified shot list for a TV draft")
+    mode.add_argument("--shots", type=Path, action="append", help="Verified shot list for a TV draft. Repeat to compare two films or episodes")
     mode.add_argument("--sources", type=Path, help="Animated story sources.json")
-    parser.add_argument("--media", type=Path, help="Local show folder for TV renders")
+    parser.add_argument("--media", type=Path, action="append", help="Local show folder or media list for TV renders. Repeat if the shots come from several")
+    parser.add_argument("--kind", help="The kind of video, such as a comparison or a scene worth hearing")
+    parser.add_argument("--sound", choices=SOUND, help="Whether Heart narrates or the original dialogue carries the cut")
     parser.add_argument("--render", action="store_true", help="Build the private previews after validation")
     step = parser.add_mutually_exclusive_group()
     step.add_argument("--handoff", action="store_true", help="Only write the brief, for a fresh agent to answer")
@@ -246,12 +314,12 @@ def main():
         if bool(args.revise) != bool(args.review):
             raise ValueError("Use --revise with at least one --review.")
         if args.revise:
-            if args.topic or args.sources or args.media or args.render:
+            if args.topic or args.sources or args.media or args.render or args.kind or args.sound:
                 raise ValueError("--revise uses the topic saved with the run. Only --shots can replace its shot list.")
             handed(revise(args.revise, args.review, shots=args.shots))
             return
         if args.finish:
-            if args.topic or args.shots or args.sources:
+            if args.topic or args.shots or args.sources or args.kind or args.sound:
                 raise ValueError("--finish uses the topic and material saved with the run.")
             folder = finish(args.finish, args.media, args.render)
         elif args.handoff:

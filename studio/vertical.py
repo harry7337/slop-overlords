@@ -13,10 +13,10 @@ from uuid import uuid4
 from . import diagram, heart, importer, music, roughcut, story
 
 FPS = roughcut.FPS
-VERSION = "portrait-v7"
+VERSION = "portrait-v8"
 # Encoding lifts a sudden sound by up to 1.4 dB, so an explosion needs headroom that loudnorm alone does not leave.
 LOUD = "loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,alimiter=limit=0.75:level=false:latency=true"
-DEFAULT = dict(framing="fit", pan_x=500, pan_y=500, position="bottom", captions=None, marks=[], diagram=None)
+DEFAULT = dict(framing="fit", pan_x=500, pan_y=500, position="bottom", captions=None, marks=[], diagram=None, label=None)
 INK = "0x10191e"
 HOLD_MS = 200  # Hold the last frame over a gap this short. Longer gaps get a commentary card.
 WEAK = {"a", "an", "and", "but", "for", "he", "i", "in", "is", "it", "of", "or", "she", "that", "the", "they",
@@ -64,6 +64,10 @@ def validate(settings, duration_ms, shot_ms):
                   or not all(_point(cue[k]) for k in ("x", "y", "to_x", "to_y"))):
                 raise ValueError("Use a ring or arrow with positions inside the canvas.")
     diagram.validate(settings["diagram"], duration_ms, shot_ms)
+    label = settings["label"]
+    if label is not None and (not isinstance(label, str) or not 0 < len(label.strip()) <= 24 or not label.isprintable()
+                              or settings["position"] != "bottom"):
+        raise ValueError("Use a label of up to 24 characters, with the subtitles at the bottom.")
 
 
 def _digest(value):
@@ -109,7 +113,7 @@ def _phrases(text):
     # Keep natural clauses together. Balance each caption around its middle word.
     # Pasted scripts can hide zero-width characters that the caption editor rejects.
     text = "".join(c for c in " ".join(text.split()) if c.isprintable())
-    for sentence in re.split(r"(?<=[.!?]) +", text):
+    for sentence in re.split(r"(?<=[.!?])(?<!\bMr\.)(?<!\bMrs\.)(?<!\bMs\.)(?<!\bDr\.)(?<!\bSt\.) +", text):
         parts = textwrap.wrap(sentence, width=42, break_on_hyphens=False)
         if len(parts) > 1 and len(parts[-1]) < 16:
             pair = " ".join(parts[-2:])
@@ -217,8 +221,8 @@ def _clock(ms, ass=False):
 
 def plan(root, episode, folder):
     scenes = episode["scenes"]
-    if not 1 <= len(scenes) <= 24:
-        raise ValueError("A review cut needs between 1 and 24 scenes.")
+    if not 1 <= len(scenes) <= roughcut.MOST:
+        raise ValueError(f"A review cut needs between 1 and {roughcut.MOST} scenes.")
     paths, characters = _speech(root, scenes, folder, story.pace(episode))
     frames, rows, srt = 0, [], []
     for scene, pcm in zip(scenes, paths):
@@ -239,11 +243,15 @@ def plan(root, episode, folder):
         auto = [] if roughcut.original(scene) else _auto(scene["narration"], pcm, duration)
         cues = auto if settings["captions"] is None else settings["captions"]
         for cue in cues:
-            a, b = _clock(start+cue["start_ms"]), _clock(start+cue["end_ms"])
-            srt.append(f"{len(srt)+1}\n{a} --> {b}\n{cue['text']}\n\n")
+            a, b = start+cue["start_ms"], start+cue["end_ms"]
+            if srt and roughcut.original(scene) and srt[-1][2] == cue["text"] and a-srt[-1][1] <= 2:
+                srt[-1][1] = b  # One line of dialogue often runs on over a cut. It is still one subtitle.
+            else:
+                srt.append([a, b, cue["text"]])
         rows.append(dict(scene_id=scene["scene_id"], start_ms=start, end_ms=end, duration_ms=duration, frames=count,
                          shot_ms=shot, auto_captions=auto, captions=cues, diagram=settings["diagram"]))
-    return dict(duration_ms=end, scenes=rows, srt="".join(srt)), paths, characters
+    text = "".join(f"{n}\n{_clock(a)} --> {_clock(b)}\n{line}\n\n" for n, (a, b, line) in enumerate(srt, 1))
+    return dict(duration_ms=end, scenes=rows, srt=text), paths, characters
 
 
 # ASS uses BGR colours. Shapes use the same canvas coordinates as the editor.
@@ -311,8 +319,11 @@ def _overlays(episode, timeline):
         settings = settings_for(scene)
         t, end = row["start_ms"], row["end_ms"]
         bottom = settings["position"] == "bottom"
-        if settings["framing"] == "fit" and bottom:
-            add(0, "Title", t, end, rf"{{\pos(540,208)\fs{_size(work,52)}}}" + _literal(work))
+        if settings["label"] and settings["framing"] == "fill":  # On the picture itself, so it needs the subtitles' outline.
+            add(1, "Caption", t, end, rf"{{\pos(540,208)\fs{_size(settings['label'],64)}}}" + _literal(settings["label"]))
+        elif settings["framing"] == "fit" and bottom:
+            title = settings["label"] or work
+            add(0, "Title", t, end, rf"{{\pos(540,208)\fs{_size(title,52)}}}" + _literal(title))
             add(0, "Mark", t, end, r"{\pos(492,278)\bord0\shad0\p1}m 0 0 l 96 0 96 6 0 6")
         # If the line outlasts the shot, visibly separate commentary from evidence.
         tail = t + row["shot_ms"]

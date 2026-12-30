@@ -12,6 +12,7 @@ FPS = 24
 RATE = heart.RATE
 SAMPLES_PER_FRAME = RATE // FPS
 MAX_SECONDS = heart.MAX_SECONDS
+MOST = 60  # Scenes in one cut. A conversation uses one for each of its shots.
 
 
 def _run(args, error, *, cwd=None, timeout=60):
@@ -55,7 +56,9 @@ def sound_trim(root, scene, folder):
     output = folder / f"{Path(ref).stem}-{start}-{end}.pcm"
     if output.is_symlink():
         raise ValueError("Unsafe original audio cache.")
-    samples = (root/ref).read_bytes()[2*(start*RATE//1000):2*(end*RATE//1000)]
+    # Take the whole of the last frame. A few missing samples would click between two shots of one conversation.
+    first = start*RATE//1000
+    samples = (root/ref).read_bytes()[2*first:2*(first + ((end-start)*FPS+999)//1000*SAMPLES_PER_FRAME)]
     if not samples:
         raise ValueError("Original audio trim is empty.")
     with tempfile.TemporaryDirectory(dir=folder) as temp:
@@ -126,8 +129,8 @@ def _compose(root, scenes, folder, target, speed):
 def build(root: Path, episode: dict, output: Path) -> None:
     """Render all saved trims and lines privately, replacing output only on success."""
     scenes = episode["scenes"]
-    if not 1 <= len(scenes) <= 24:
-        raise ValueError("A narrated draft needs between 1 and 24 scenes.")
+    if not 1 <= len(scenes) <= MOST:
+        raise ValueError(f"A narrated draft needs between 1 and {MOST} scenes.")
     try:
         with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
             folder = Path(tmp)

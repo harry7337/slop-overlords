@@ -1,8 +1,10 @@
 """Turn a story idea and one local episode into a checked shot list for Crafter."""
 import argparse
 from array import array
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from difflib import SequenceMatcher
 import json
 import math
 from operator import mul, sub
@@ -31,15 +33,27 @@ CLOSE, CLOSE_MS = "-close", 1000  # The ending of a tight version's id, and the 
 LITTLE = {"a", "an", "the", "of", "and", "his", "her", "their"}
 HEART_DB = -19  # The loudest 0.4 s of a usual Heart line, in dBFS. QA likes a beat about 3 dB under it.
 TEXT = ("subrip", "ass", "ssa", "mov_text", "webvtt")
+TALK = (1500, 24000)  # The shortest and longest exchange that may play with its own sound, in ms.
+ROOM = 4000  # Sound to hear either side of the shots an exchange was picked from. Its first word may start before them.
+NEAR_MS = 180000  # How far either side of a quote to look when a story is about one scene.
+SOUND = {None: "not decided yet", "narration": "narrated, with an exchange or two where the show says it better",
+         "dialogue": "mostly the show's own dialogue. The exchanges matter most here, and the shots only have to cover the opening, the links and the ending"}
 CONTRACTS = dict(
-    find="""Return only one JSON object, without markdown fences: {"picks": [{"shot": 12, "why": "..."}]}.
-shot is a number from the table, used once. why is one short sentence. No other keys.""",
-    describe="""Return only one JSON object, without markdown fences: {"shots": [...]}. Each entry has exactly these keys.
+    find="""Return only one JSON object, without markdown fences.
+{"picks": [{"shot": 12, "why": "..."}],
+ "exchanges": [{"id": "who-took-it", "from_shot": 40, "to_shot": 46, "words": "Who took it? Not me.", "why": "..."}]}
+shot, from_shot and to_shot are numbers from the table. Use each shot once in picks. why is one short sentence.
+id is unique, in lowercase words joined by hyphens. words is every word of the exchange, in order. No other keys.""",
+    describe="""Return only one JSON object, without markdown fences: {"shots": [...], "parts": [...], "exchanges": [...]}.
+Each entry in shots has exactly these keys.
 {"shot": 12, "id": "cat-on-table", "from_ms": 0, "to_ms": 3400, "description": "The cat steps onto the table.",
  "keep": [{"what": "cat", "at": [[0, 22, 35], [1700, 30, 44], [3400, 41, 55]]}], "sound_ms": null}
 shot is the number stamped on the image. id is unique, in lowercase words joined by hyphens. All times are whole
 milliseconds since the shot began, inside the frames shown. at lists [time, left edge, right edge] from the ruler.
-sound_ms is null or 125 to 6000. Leave out a shot that shows nothing useful.""",
+sound_ms is null or 125 to 6000. Leave out a shot that shows nothing useful.
+parts has exactly one entry for every part listed under exchanges in the assignment, and is empty when there are none:
+{"id": "who-took-it-1", "description": "The cat looks up.", "keep": [{"what": "cat", "at": [[0, 40, 60], [1200, 42, 61]]}]}
+exchanges has exactly one entry for every exchange, and is empty when there are none: {"id": "who-took-it", "words": "Who took it? Not me."}""",
     check="""Return only one JSON object, without markdown fences, with one entry for every id in the assignment.
 {"shots": [{"id": "...", "description": "right" or "wrong", "crop": "keeps", "loses", "none" or [from_ms, to_ms],
  "sound": "fits", "no" or "none", "problem": "", "correction": ""}]}. No other keys.""")
@@ -133,6 +147,26 @@ def cuts(frames):
     return found
 
 
+def _aloud(text):
+    """Only what is spoken. Subtitles also carry tags, sounds in brackets and songs."""
+    return "" if "♪" in text or "♫" in text else " ".join(re.sub(r"<[^>]*>|\{[^}]*\}|\[[^\]]*\]|\([^)]*\)", "", text).split())
+
+
+def _plain(words):
+    """The words of an exchange as its subtitles show them. A dash only marks a new speaker, and each line gets its own subtitle."""
+    return re.sub(r"(?<!\S)[-–—](?=[^\W_]|[\"'“‘])", "", _aloud(words))
+
+
+def _lines(srt):
+    lines = []
+    for *clock, text in re.findall(r"(\d+):(\d\d):(\d\d),(\d{3}) --> (\d+):(\d\d):(\d\d),(\d{3})[^\n]*\n(.*?)(?=\n\s*\n|\Z)", srt, re.S):
+        a, b = ([int(v) for v in clock[i:i+4]] for i in (0, 4))
+        text = _aloud(text)
+        if re.search(r"\w", text):
+            lines.append(dict(text=text, start_ms=((a[0]*60+a[1])*60+a[2])*1000+a[3], end_ms=((b[0]*60+b[1])*60+b[2])*1000+b[3]))
+    return lines
+
+
 def _subtitles(path, info, folder):
     """Use a full text track or an .srt beside the episode. Picture subtitles and forced tracks don't help."""
     sources = [(side, "0:s:0") for side in (path.with_suffix(".srt"), path.with_suffix(".en.srt")) if side.is_file() and not side.is_symlink()]
@@ -144,13 +178,7 @@ def _subtitles(path, info, folder):
                           "Couldn't read the subtitles.", cwd=folder, timeout=240)
         except ValueError:
             continue
-        lines = []
-        for *clock, text in re.findall(r"(\d+):(\d\d):(\d\d),(\d{3}) --> (\d+):(\d\d):(\d\d),(\d{3})[^\n]*\n(.*?)(?=\n\s*\n|\Z)",
-                                       (folder/"subtitles.srt").read_text(encoding="utf-8", errors="replace"), re.S):
-            a, b = ([int(v) for v in clock[i:i+4]] for i in (0, 4))
-            text = " ".join(re.sub(r"<[^>]*>|\{[^}]*\}", "", text).split())
-            if text:
-                lines.append(dict(text=text, start_ms=((a[0]*60+a[1])*60+a[2])*1000+a[3], end_ms=((b[0]*60+b[1])*60+b[2])*1000+b[3]))
+        lines = _lines((folder/"subtitles.srt").read_text(encoding="utf-8", errors="replace"))
         if sum(len(line["text"].split()) for line in lines) >= 10*info["duration_ms"]/60000:
             return lines
     return None
@@ -222,6 +250,265 @@ def shots(index):
     return {n: (a, b) for n, (a, b) in enumerate(pieces, 1) if b-a >= SHORTEST}
 
 
+# --- Conversations that play with their own sound ------------------------------------------
+
+def read_srt(path):
+    """A subtitle file kept with the film. People wrote it, so its words beat any transcript."""
+    raw = path.read_bytes()
+    try:
+        text = raw.decode("utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig")
+    except UnicodeDecodeError:
+        text = raw.decode("cp1252", errors="replace")
+    return _lines(text.replace("\r\n", "\n"))
+
+
+def script_for(path, heard):
+    """The film's own subtitles, moved onto this file's clock. Nothing when they belong to another edition."""
+    lines = read_srt(path)
+    got = [(w, h["start_ms"]) for h in heard for w in qa.words(h["text"])]
+    where, late = {}, []
+    for n in range(len(got)-4):
+        where.setdefault(tuple(w for w, _ in got[n:n+5]), []).append(got[n][1])
+    for line in lines:
+        found = where.get(tuple(qa.words(line["text"])[:5]), [])
+        if len(found) == 1:  # A phrase said twice could match the wrong place.
+            late.append(found[0]-line["start_ms"])
+    late.sort()
+    if len(late) < 8 or late[len(late)*3//4]-late[len(late)//4] > 1500:
+        return None
+    shift = late[len(late)//2]
+    return [dict(line, start_ms=line["start_ms"]+shift, end_ms=line["end_ms"]+shift) for line in lines]
+
+
+def around(index, numbered, quotes):
+    """Only the shots within a few minutes of each quote. A story about one scene doesn't need the whole film."""
+    said = [(w, line["start_ms"]) for line in index.get("script") or index["lines"] for w in qa.words(line["text"])]
+    windows = []
+    for quote in quotes:
+        want = qa.words(quote)
+        size, need = len(want), Counter(want)
+        best = max(((sum((need & Counter(w for w, _ in said[n:n+size])).values()), -n) for n in range(max(0, len(said)-size)+1)), default=(0, 0))
+        if size < 3 or best[0] < .6*size:
+            raise ValueError(f"Couldn't find “{quote}” in the dialogue. Quote at least three words of it.")
+        at = said[-best[1]][1]
+        windows.append((at-NEAR_MS, at+NEAR_MS))
+    return {n: (a, b) for n, (a, b) in numbered.items() if any(low <= a <= high for low, high in windows)}
+
+
+def timed(text, heard, listed=()):
+    """When each agreed word is spoken. The words may correct what this Mac misheard, but not add a line nobody says
+    or skip one in the middle. listed holds rougher times from the subtitles. They place a word this Mac missed, and a
+    first or last one found in neither is left off. Also gives the end of the word before and the start of the word after."""
+    shown = text.split()
+    want = [(w, i) for i, word in enumerate(shown) for w in qa.words(word)]
+    got = [(w, h) for h in heard for w in qa.words(h["text"])]
+    rough = [(w, h) for h in listed for w in qa.words(h["text"])]
+    due = {a+k: rough[b+k][1] for a, b, size in SequenceMatcher(None, [w for w, _ in want], [w for w, _ in rough], autojunk=False).get_matching_blocks()
+           for k in range(size)}
+    runs = [(a, b, c, d) for op, a, b, c, d in SequenceMatcher(None, [w for w, _ in want], [w for w, _ in got], autojunk=False).get_opcodes()
+            if op == "equal" or (op == "replace" and qa.alike([w for w, _ in want[a:b]], [w for w, _ in got[c:d]]) >= .5)]
+
+    def far(n, m):
+        return n in due and abs(due[n]["start_ms"]-got[m][1]["start_ms"]) > 2500
+
+    def stray(end, beside):
+        """A common word can match one from another line. That passes over more of what is heard than it matches,
+        or lands far from where the subtitles have it."""
+        first, second = sorted((end, beside))
+        return end[1]-end[0] < 3 and ((second[2]-first[3]) - (second[0]-first[1]) > end[1]-end[0] or far(end[0], end[2]))
+    while len(runs) > 1 and stray(runs[0], runs[1]):
+        runs.pop(0)
+    while len(runs) > 1 and stray(runs[-1], runs[-2]):
+        runs.pop()
+    if len(want) < 3 or sum(b-a for a, b, _, _ in runs) < .7*len(want):
+        raise ValueError("Its words don't match what is heard there.")
+    # People shorten lines when they write subtitles, so a few missing words are fine. A whole line is not.
+    extra = [max(0, (c-d)-(a-b)) for (_, b, _, d), (a, _, c, _) in zip(runs, runs[1:])]
+    if max(extra, default=0) > 5 or sum(extra) > .4*len(want):
+        raise ValueError("Its words leave out some of what is heard.")
+    at = {}
+    for a, b, c, d in runs:
+        for n in range(a, b):
+            at.setdefault(want[n][1], []).append(got[min(d-1, c+(n-a)*(d-c)//(b-a))][1])
+    first, last = runs[0][2], runs[-1][3]-1
+
+    def instead(n, m, gap):
+        """A misheard word follows straight on. After a pause it has to sound alike, or it is someone else's line."""
+        return not far(n, m) and (gap <= 200 or (len(want[n][0]) > 4 and qa.alike([want[n][0]], [got[m][0]]) >= .7))
+    n = runs[0][0]
+    while n and first and instead(n-1, first-1, got[first][1]["start_ms"]-got[first-1][1]["end_ms"]):
+        n, first = n-1, first-1
+        at.setdefault(want[n][1], []).append(got[first][1])
+    n = runs[-1][1]-1
+    while n+1 < len(want) and last+1 < len(got) and instead(n+1, last+1, got[last+1][1]["start_ms"]-got[last][1]["end_ms"]):
+        n, last = n+1, last+1
+        at.setdefault(want[n][1], []).append(got[last][1])
+    sure = {i: (min(h["start_ms"] for h in hs), max(h["end_ms"] for h in hs)) for i, hs in at.items()}
+    for n, h in due.items():
+        i = want[n][1]
+        if i not in sure and all(h["start_ms"] >= sure[k][1]-100 if k < i else h["end_ms"] <= sure[k][0]+100 for k in sure):
+            at.setdefault(i, []).append(h)
+    known = [(i, min(h["start_ms"] for h in at[i]), max(h["end_ms"] for h in at[i])) for i in sorted(at)]
+    words = []
+    for (i, a, b), (j, c, _) in zip(known, [*known[1:], (known[-1][0]+1, known[-1][2], None)]):
+        edge = i in (known[0][0], known[-1][0])  # Those two are measured against the sound itself, in exchange().
+        words.append(dict(text=shown[i], start_ms=a if edge else max(a, b-900), end_ms=b))  # A long pause can be counted into a word.
+        step = max(0, c-b) / max(1, j-i-1)
+        words += [dict(text=shown[k], start_ms=round(b+(k-i-1)*step), end_ms=round(b+(k-i)*step)) for k in range(i+1, j)]
+    words[0]["text"] = words[0]["text"][:1].upper() + words[0]["text"][1:]
+    before = max((h["end_ms"] for _, h in got[:first] if h["end_ms"] <= words[0]["start_ms"]+100), default=None)
+    after = min((h["start_ms"] for _, h in got[last+1:] if h["start_ms"] >= words[-1]["end_ms"]-100), default=None)
+    return words, before, after
+
+
+def voiced(samples, a, b):
+    """A word that seems to last most of a second usually has a pause counted into it. Find the part with the voice in it."""
+    size = qa.RATE*30//1000
+    spans = [(t, samples[t*qa.RATE//1000:t*qa.RATE//1000+size]) for t in range(max(0, a), max(a, b-30)+1, 30)]
+    loud = [(t, 10*math.log10(max(1, sum(map(mul, p, p))/size))) for t, p in spans if len(p) == size]
+    if b-a <= 700 or not loud:
+        return a, b
+    top = sorted(level for _, level in loud)[len(loud)*9//10]
+    heard = [t for t, level in loud if level >= top-18]
+    return heard[0], heard[-1]+30
+
+
+def quietest(samples, low, high, near):
+    """The quietest moment between two times, leaning towards near. This is where a cut is least heard."""
+    size, best = qa.RATE*30//1000, None
+    for t in range(max(0, round(low)), max(0, round(high))+1, 10):
+        part = samples[t*qa.RATE//1000:t*qa.RATE//1000+size]
+        if len(part) == size:
+            level = 10*math.log10(max(1, sum(map(mul, part, part))/size)) + abs(t-near)*.02
+            best = min(best or (level, t), (level, t))
+    return best[1]+15 if best else round(near)
+
+
+def lay_out(begin, end, cuts):
+    """The shots under an exchange as (first frame, end frame), counted on the cutter's clock from begin.
+    Each starts on the first frame that belongs to it. Anything under four frames would only flash."""
+    total = int((end-begin)/FRAME)
+    edges = [0]
+    for frame in (math.ceil((t-begin)/FRAME - 1e-6) for t in cuts if begin < t < end):
+        if frame-edges[-1] >= 4 and total-frame >= 4:
+            edges.append(frame)
+    return list(zip(edges, [*edges[1:], total]))
+
+
+def written(words, begin, total):
+    """Subtitles for an exchange, in ms from begin. A pause or the end of a sentence starts a new one."""
+    runs = [[words[0]]]
+    for before, word in zip(words, words[1:]):
+        if word["start_ms"]-before["end_ms"] > 600:
+            runs.append([])
+        runs[-1].append(word)
+    cues = []
+    for run in runs:
+        n = 0
+        for phrase in vertical._phrases(" ".join(w["text"] for w in run)):
+            part = run[n:n+len(phrase.split())]
+            n += len(part)
+            cues.append(dict(start_ms=max(0, part[0]["start_ms"]-begin-40), end_ms=part[-1]["end_ms"]-begin+250, text=phrase))
+    kept = []
+    for cue in cues:  # A word on screen for under half a second can't be read. Show it with the words that follow.
+        both = [t for t in (f"{kept[-1]['text']}\n{cue['text']}", f"{kept[-1]['text']} {cue['text']}")
+                if t.count("\n") < 2 and max(map(len, t.split("\n"))) <= 30] if kept else []
+        if both and cue["start_ms"]-kept[-1]["start_ms"] < 500:
+            kept[-1].update(text=both[0], end_ms=cue["end_ms"])
+        else:
+            kept.append(cue)
+    cues = kept
+    for cue, after in zip(cues, [*cues[1:], dict(start_ms=total)]):
+        # Hold it until the next one when that is close, so the words don't blink.
+        cue["end_ms"] = after["start_ms"] if after["start_ms"]-cue["end_ms"] < 500 else cue["end_ms"]
+    return [dict(c, end_ms=min(total, c["end_ms"])) for c in cues if min(total, c["end_ms"])-c["start_ms"] >= 80]
+
+
+def shared(cues, start, length):
+    """The subtitles that belong to one shot, on its own clock. A line that runs on over the cut is in both shots."""
+    out = []
+    for c in cues:
+        a, b = max(c["start_ms"], start), min(c["end_ms"], start+length)
+        whole = c["end_ms"]-c["start_ms"]
+        if b-a >= min(200, whole*.5) and b-a >= 50:
+            out.append(dict(start_ms=a-start, end_ms=b-start, text=c["text"]))
+    return out
+
+
+def subtitled(made, text):
+    """Time these words against the sound of an exchange and share them out among its shots."""
+    words, *_ = timed(text, made["heard"], made["listed"])
+    cues, f = written(words, 0, made["length_ms"]), 0
+    for p in made["parts"]:
+        a, b = f*FRAME, (f+p["frames"])*FRAME
+        p.update(captions=shared(cues, round(a), int(p["frames"]*FRAME)), words=" ".join(w["text"] for w in words if a <= (w["start_ms"]+w["end_ms"])/2 < b))
+        f += p["frames"]
+    made["says"] = " ".join(w["text"] for w in words)
+    return cues
+
+
+def exchange(path, row, index, numbered, folder):
+    """Find an agreed conversation in the sound, then cut it between words and split it at the camera's cuts."""
+    first, last = numbered[row["from_shot"]][0], numbered[row["to_shot"]][1]
+    if not 0 < last-first <= 120000:
+        raise ValueError("It should run forwards, over two minutes at most.")
+    origin, wav = max(0, first-ROOM), folder/f"{row['id']}.wav"
+    roughcut._run(["-protocol_whitelist", "file", "-ss", f"{origin/1000:.3f}", "-t", f"{(last+ROOM-origin)/1000:.3f}", "-i", str(path),
+                   "-map", "0:a:0", "-af", f"{series.SPEECH},aresample={qa.RATE}:first_pts=0", "-ac", "1", "-c:a", "pcm_s16le", "-y", str(wav)],
+                  "Couldn't read the sound there.")
+    samples = array("h", wav.read_bytes()[-(wav.stat().st_size-44)//2*2:])
+    if sys.byteorder != "little":
+        samples.byteswap()
+    listed = _spread_words(index.get("script") or index["lines"], origin, last+ROOM)
+    heard = qa.hear(wav) or listed
+    wav.unlink()
+    text = _plain(row["words"])
+    words, before, after = timed(text, heard, listed)
+    for n in {0, len(words)-1}:
+        words[n].update(zip(("start_ms", "end_ms"), voiced(samples, words[n]["start_ms"], words[n]["end_ms"])))
+    a, b = words[0]["start_ms"], words[-1]["end_ms"]
+    before, after = -500 if before is None else before, b+1500 if after is None else after
+    start = quietest(samples, max(before-20, a-350), a+20, a-60)
+    end = quietest(samples, b-20, max(b, min(after+20, b+500)), b+150)
+    inside = [t-origin for t in index["cuts"]]
+    # A sliver of another shot at either end looks like a mistake, so begin on the cut or a little before it.
+    for t in inside:
+        if 0 < t-start < 400:
+            start = t if a >= t-40 else max(before-20, t-400, 0)
+        elif 0 < end-t < 400:
+            end = t if b <= t+60 else min(after+20, t+500)
+    if not TALK[0] <= end-start <= TALK[1]:
+        raise ValueError(f"It lasts {(end-start)/1000:.1f} s. Keep an exchange between {TALK[0]/1000:g} and {TALK[1]/1000:g} s.")
+    laid = lay_out(start, end, inside)
+    total = round(laid[-1][1]*FRAME)
+    made = dict(id=row["id"], length_ms=total, parts=[
+        dict(id=f"{row['id']}-{n}", start=round((origin+start+f*FRAME)/1000, 4), frames=g-f, original_ms=math.ceil((g-f)*FRAME)) for n, (f, g) in enumerate(laid, 1)])
+    for key, found in (("heard", heard), ("listed", listed)):
+        made[key] = [dict(text=h["text"], start_ms=max(0, round(h["start_ms"]-start)), end_ms=min(total, round(h["end_ms"]-start)))
+                     for h in found if h["end_ms"] > start+50 and h["start_ms"] < start+total-50]
+    cues = subtitled(made, " ".join(w["text"] for w in words))
+    # Match the usual line to Heart, but don't let one shout tower over the rest.
+    levels = sorted(qa.level(samples, start+c["start_ms"], start+c["end_ms"])-90.3 for c in cues)
+    gain = round(min(HEART_DB-levels[len(levels)//2], HEART_DB+4-(qa.level(samples, round(start), round(end))-90.3)))
+    if gain > 18:
+        raise ValueError("It is too quiet to follow on a phone.")
+    lost = len(text.split())-len(words)
+    return dict(made, gain_db=max(-18, gain),
+                note=f"{row['id']}: {lost} word{'s'*(lost > 1)} at the start or end couldn't be heard, so it plays only “{made['says']}”" if lost else "")
+
+
+def _spread_words(lines, start, end):
+    """Without a transcript of this stretch, share each subtitle's time among its words."""
+    out = []
+    for line in lines:
+        said = line["text"].split()
+        if said and start <= line["start_ms"] and line["end_ms"] <= end:
+            step = (line["end_ms"]-line["start_ms"])/len(said)
+            out += [dict(text=w, start_ms=round(line["start_ms"]-start+n*step), end_ms=round(line["start_ms"]-start+(n+1)*step))
+                    for n, w in enumerate(said)]
+    return out
+
+
 # --- Pictures for the agents ----------------------------------------------------------------
 
 def _label(text, n, size):
@@ -281,24 +568,24 @@ def overview(home, index, numbered, folder):
     return names
 
 
-def strips(path, numbered, folder):
-    """Every picked shot, frame by frame, under a ruler that gives positions across the picture."""
+def strips(path, stretches, folder):
+    """Every picked shot and part of an exchange, frame by frame, under a ruler that gives positions across the picture."""
     ruler = "scale=480:-2,pad=iw:ih+20:0:20:black," + ",".join(
         f"drawbox=x=iw*{k}/10:y=20:w=1:h=ih:color=white@0.22:t=fill,"
         f"drawtext=fontfile={qa.FONT}:text='{k*10}':x=w*{k}/10-tw/2:y=3:fontsize=15:fontcolor=white" for k in range(1, 10))
 
     def one(item):
-        n, (a, b) = item
+        (file, name), (a, b) = item
         length, made = b-a, []
-        times = _spread(length, max(2, min(9 if length <= 8000 else 18, length//125)))
+        times = _spread(length-FRAME, max(2, min(9 if length <= 8000 else 18, length//125)))  # The frame after the last is the next shot.
         with tempfile.TemporaryDirectory(dir=folder) as tmp:
             (frames,), at = _frames(path, a, times, [ruler], Path(tmp), "f")
             for page, i in enumerate(range(0, len(frames), 9), 1):
-                made.append(folder/f"shot-{n:04}-{page}.jpg")
-                _sheet(frames[i:i+9], [f"shot {n}  {t/1000:.1f}s" for t in at[i:i+9]], 3, "null", made[-1])
+                made.append(folder/f"{file}-{page}.jpg")
+                _sheet(frames[i:i+9], [f"{name}  {t/1000:.1f}s" for t in at[i:i+9]], 3, "null", made[-1])
         return made
     with ThreadPoolExecutor(3) as pool:
-        return [image for made in pool.map(one, numbered.items()) for image in made]
+        return [image for made in pool.map(one, stretches.items()) for image in made]
 
 
 def proofs(path, entries, folder):
@@ -325,20 +612,52 @@ def proofs(path, entries, folder):
 
 # --- What the agents decide, and what the code decides --------------------------------------
 
-def answer(folder, key, fields):
+def answer(folder, **lists):
+    """The lists an agent returned, each with the exact keys its entries need. Only the first list has to be there."""
     data = json.loads(agent.plain((folder/"answer.md").read_text(encoding="utf-8")))
-    if (not isinstance(data, dict) or data.keys() != {key} or not isinstance(data[key], list)
-            or not all(isinstance(row, dict) and row.keys() == fields for row in data[key])):
-        raise ValueError(f"Expected one object with a list called {key}, whose entries have only {', '.join(sorted(fields))}.")
-    return data[key]
+    if not isinstance(data, dict) or data.keys() - lists.keys() or next(iter(lists)) not in data:
+        raise ValueError(f"Expected one object with only these lists: {', '.join(lists)}.")
+    for key, fields in lists.items():
+        rows = data.setdefault(key, [])
+        if not isinstance(rows, list) or not all(isinstance(row, dict) and row.keys() == fields for row in rows):
+            raise ValueError(f"Expected a list called {key}, whose entries have only {', '.join(sorted(fields))}.")
+    return data
 
 
 def picks(folder, numbered):
-    chosen = [row["shot"] for row in answer(folder, "picks", {"shot", "why"})]
-    unknown = [n for n in chosen if type(n) is not int or n not in numbered]
-    if unknown or len(set(chosen)) != len(chosen) or not 2 <= len(chosen) <= 40:
-        raise ValueError(f"Pick 2 to 40 different shots from the table{', not ' + ', '.join(map(str, unknown)) if unknown else ''}.")
-    return sorted(chosen)
+    """The chosen shots and exchanges, before any exchange is checked against the sound."""
+    data = answer(folder, picks={"shot", "why"}, exchanges={"id", "from_shot", "to_shot", "words", "why"})
+    chosen, talk = [row["shot"] for row in data["picks"]], data["exchanges"]
+    unknown = [n for n in [*chosen, *(row[k] for row in talk for k in ("from_shot", "to_shot"))] if type(n) is not int or n not in numbered]
+    if unknown or len(set(chosen)) != len(chosen) or not 2 <= len(chosen) <= 40 or len(talk) > 8:
+        raise ValueError(f"Pick 2 to 40 different shots and up to 8 exchanges from the table{', not ' + ', '.join(map(str, unknown)) if unknown else ''}.")
+    for n, row in enumerate(talk):
+        fresh(row["id"], {r["id"] for r in talk[:n]}, 36)
+        if not usable(row["words"]):
+            raise ValueError(f"The words of {row['id']} are missing, too long or not usable.")
+    return sorted(chosen), talk
+
+
+def fresh(name, taken, longest=40):
+    if not isinstance(name, str) or not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", name) or len(name) > longest or name in taken:
+        raise ValueError(f"Give each entry its own id in lowercase words joined by hyphens, not {name!r}.")
+
+
+def spoken(path, talk, index, numbered, folder):
+    """Every exchange this Mac can match to the sound. A bad one is left out and named, unless they all are.
+    Its shots can still play silently, so they come back too."""
+    made, dropped, silent = [], [], set()
+    for row in talk:
+        try:
+            made.append(exchange(path, row, index, numbered, folder))
+        except ValueError as exc:
+            dropped.append(dict(id=row["id"], reason=str(exc)))
+            silent.update([n for n in numbered if row["from_shot"] <= n <= row["to_shot"]][:12])
+    if talk and not made:
+        raise ValueError("None of the exchanges can be used: " + "; ".join(f"{d['id']}, {d['reason']}" for d in dropped))
+    heard = [(p["start"]*1000, p["start"]*1000+p["original_ms"]) for e in made for p in e["parts"]]
+    silent = {n for n in silent if not any(a < sum(numbered[n])/2 < b for a, b in heard)}
+    return made, dropped, silent, [note for note in (e.pop("note") for e in made) if note]
 
 
 def named(what, text):
@@ -410,6 +729,15 @@ def usable(text):
     return isinstance(text, str) and 0 < len(text.strip()) <= 600 and text.isprintable() and not ADULT.search(text)
 
 
+def seen(keep, text):
+    """Positions of the things the description names. Positions for anything else can't help the crop."""
+    if (not isinstance(keep, list) or not keep or not all(isinstance(k, dict) and k.keys() == {"what", "at"} and isinstance(k["what"], str)
+            and isinstance(k["at"], list) and k["at"] and all(isinstance(p, list) and len(p) == 3 and all(series.number(v, 0, 86400000) for v in p)
+                                                 and p[1] < p[2] <= 100 for p in k["at"]) for k in keep)):
+        raise ValueError("Its positions are missing or unreadable.")
+    return [k for k in keep if named(k["what"], text)]
+
+
 def entry(row, numbered, code, index, spare=False):
     """Turn one description into a shot Crafter can use. Times come from the cuts, never from the agent.
     A spare entry is the tight version of a shot whose full version is listed too."""
@@ -424,12 +752,7 @@ def entry(row, numbered, code, index, spare=False):
         raise ValueError("It is too short to use.")
     if not usable(text):
         raise ValueError("Its description is missing, too long or not usable.")
-    keep = row["keep"]
-    if (not isinstance(keep, list) or not keep or not all(isinstance(k, dict) and k.keys() == {"what", "at"} and isinstance(k["what"], str)
-            and isinstance(k["at"], list) and k["at"] and all(isinstance(p, list) and len(p) == 3 and all(series.number(v, 0, 86400000) for v in p)
-                                                 and p[1] < p[2] <= 100 for p in k["at"]) for k in keep)):
-        raise ValueError("Its positions are missing or unreadable.")
-    keep = [k for k in keep if named(k["what"], text)]  # Positions for anything else can't help the crop.
+    keep = seen(row["keep"], text)
     pan, end = tighten(keep, begin, end, index["dar"]) if spare else (pan_for(keep, begin, end, index["dar"]), end)
     if spare and pan is None:
         raise ValueError("No phone crop holds it, and its full version is already listed.")
@@ -442,7 +765,7 @@ def entry(row, numbered, code, index, spare=False):
 def beat(path, shot, wanted, index):
     """Allow the show's own sound only over something sudden, with no word cut in half and a level Heart can sit beside."""
     start = round(shot["start"]*1000)
-    if type(wanted) is not int or not 125 <= wanted <= 6000:
+    if type(wanted) is not int or not 125 <= wanted <= series.BEAT_MS:
         raise ValueError("The length is outside 0.125 to 6 seconds.")
     end = start + min(wanted, shot["available_ms"])
     if not any(start-50 <= t < end-100 for t in index["hits"]):
@@ -451,7 +774,7 @@ def beat(path, shot, wanted, index):
         if line["start_ms"] < start-100 and line["end_ms"] > start+100:
             raise ValueError("It starts in the middle of a line.")
         if line["start_ms"] < end-100 and line["end_ms"] > end:
-            end = min(line["end_ms"]+50, start+min(6000, shot["available_ms"], wanted+800))
+            end = min(line["end_ms"]+50, start+min(series.BEAT_MS, shot["available_ms"], wanted+800))
             if line["end_ms"] > end+150:  # A shout may run right up to the cut.
                 raise ValueError("It stops in the middle of a line.")
     with tempfile.TemporaryDirectory() as tmp:
@@ -466,15 +789,39 @@ def beat(path, shot, wanted, index):
     return dict(original_ms=end-start, gain_db=max(-18, gain))
 
 
-def describe(folder, path, numbered, code, index):
+def pictured(rows, talk, dar):
+    """Fill in what each part of an exchange shows. The sound runs on underneath, so no part may be missing."""
+    rows = {row["id"]: row for row in rows if isinstance(row["id"], str)}
+    if rows.keys() != {p["id"] for e in talk for p in e["parts"]}:
+        raise ValueError("Describe every part of every exchange once, and no others.")
+    for e in talk:
+        for p in e["parts"]:
+            text = rows[p["id"]]["description"]
+            if not usable(text):
+                raise ValueError(f"The description of {p['id']} is missing, too long or not usable.")
+            pan = pan_for(seen(rows[p["id"]]["keep"], text), 0, p["original_ms"], dar)
+            p.update(description=" ".join(text.split()), **({} if pan is None else dict(pan=pan)))
+    return talk
+
+
+def describe(folder, path, numbered, code, index, talk=()):
     """Keep every usable entry. One bad entry is left out and named, so it doesn't cost the whole answer."""
     made, dropped, notes = [], [], []
-    rows = answer(folder, "shots", {"shot", "id", "from_ms", "to_ms", "description", "keep", "sound_ms"})
+    data = answer(folder, shots={"shot", "id", "from_ms", "to_ms", "description", "keep", "sound_ms"}, parts={"id", "description", "keep"}, exchanges={"id", "words"})
+    rows, talk = data["shots"], pictured(data["parts"], talk, index["dar"])
+    exact = {row["id"]: row["words"] for row in data["exchanges"] if usable(row["words"])}
+    if len(data["exchanges"]) != len(exact) or exact.keys() != {e["id"] for e in talk}:
+        raise ValueError("Give the exact words of every exchange once.")
+    for e in talk:
+        try:
+            subtitled(e, _plain(exact[e["id"]]))
+        except ValueError as exc:
+            notes.append(f"{e['id']}: kept the first version of its words. {exc}")
+    taken = {name for e in talk for name in (e["id"], *(p["id"] for p in e["parts"]))}
     full = [row["shot"] for row in rows if not str(row["id"]).endswith(CLOSE)]
     for row in rows:
         name = row["id"]
-        if not isinstance(name, str) or not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", name) or len(name) > 40 or name in {s["id"] for s in made}:
-            raise ValueError(f"Give each entry its own id in lowercase words joined by hyphens, not {name!r}.")
+        fresh(name, taken | {s["id"] for s in made})
         try:
             shot = entry(row, numbered, code, index, name.endswith(CLOSE) and row["shot"] in full)
         except ValueError as exc:
@@ -488,7 +835,7 @@ def describe(folder, path, numbered, code, index):
         made.append(shot)
     if len(made) < 2:
         raise ValueError("Fewer than two entries can be used: " + "; ".join(f"{d['id']}, {d['reason']}" for d in dropped))
-    return sorted(made, key=lambda s: s["start"]), dropped, notes
+    return sorted(made, key=lambda s: s["start"]), talk, dropped, notes
 
 
 def part(shot, verdict, taken):
@@ -502,14 +849,28 @@ def part(shot, verdict, taken):
                 description=" ".join(verdict["correction"].split()), pan=shot["pan"])
 
 
-def judge(folder, entries):
+def judge(folder, entries, talk=()):
     """Apply the second pair of eyes. A wrong description is replaced or left out, and a bad crop becomes the full frame.
-    A crop that holds for part of the shot is kept for that part."""
-    verdicts = {row["id"]: row for row in answer(folder, "shots", {"id", "description", "crop", "sound", "problem", "correction"})
+    A crop that holds for part of the shot is kept for that part. Nothing is cut out of the middle of an exchange."""
+    verdicts = {row["id"]: row for row in answer(folder, shots={"id", "description", "crop", "sound", "problem", "correction"})["shots"]
                 if isinstance(row["id"], str)}
-    if verdicts.keys() != {s["id"] for s in entries}:
+    parts = {p["id"]: p for e in talk for p in e["parts"]}
+    if verdicts.keys() != {s["id"] for s in entries} | parts.keys():
         raise ValueError("Check every id in the assignment once, and no others.")
     kept, dropped, notes = [], [], []
+    for name, piece in parts.items():
+        v = verdicts[name]
+        if (v["description"] not in ("right", "wrong") or not isinstance(v["problem"], str)
+                or not (v["crop"] in ("keeps", "loses") or isinstance(v["crop"], list) if "pan" in piece else v["crop"] == "none")):
+            raise ValueError(f"The answer for {name} doesn't match what was asked.")
+        if v["description"] == "wrong":
+            if not usable(v["correction"]):
+                raise ValueError(f"Give a corrected description for {name}. An exchange can't lose a shot from its middle.")
+            piece["description"] = " ".join(v["correction"].split())
+            notes.append(f"{name}: description corrected. {v['problem']}")
+        if v["crop"] not in ("keeps", "none"):
+            del piece["pan"]
+            notes.append(f"{name}: full frame only. {v['problem']}")
     for shot in entries:
         v, shot = verdicts[shot["id"]], dict(shot)
         some = "pan" in shot and isinstance(v["crop"], list) and len(v["crop"]) == 2 and all(type(t) is int for t in v["crop"]) and 0 <= v["crop"][0] < v["crop"][1]
@@ -554,30 +915,62 @@ def brief(run, step, task, images):
     save(run/"run.json", dict(meta, status=step, images=[i.name for i in images]))
 
 
-def heard(index, a, b):
-    return " ".join(line["text"] for line in index["lines"] if a <= (line["start_ms"]+line["end_ms"])/2 <= b)
+def heard(index, a, b, waits=False):
+    """The words whose middle falls in this stretch. waits adds how long nobody speaks before a line, such as (3 s)."""
+    out, quiet = [], None
+    for line in index.get("script") or index["lines"]:
+        if a <= (line["start_ms"]+line["end_ms"])/2 <= b:
+            wait = 0 if quiet is None else line["start_ms"]-quiet
+            out += [f"({wait/1000:.0f} s)"] * (waits and wait >= 1500) + [line["text"]]
+        quiet = line["end_ms"]
+    return " ".join(out)
 
 
 def sudden(index, a, b):
     return [t-a for t in index["hits"] if a <= t < b]
 
 
-def begin(idea, work, code, media, root=RUNS, episodes=EPISODES):
+def opened(run, meta):
+    """What was measured for this run's episode, and the shots its agents may choose from."""
+    index = read_json(Path(meta["study"])/"index.json")
+    if (run/"script.json").is_file():
+        index.update(script=read_json(run/"script.json"), note="The words come from the film's own subtitles.")
+    numbered = shots(index)
+    return index, around(index, numbered, meta["near"]) if meta.get("near") else numbered
+
+
+def begin(idea, work, code, media, root=RUNS, episodes=EPISODES, near=(), sound=None):
     idea, work = (idea or "").strip(), (work or "").strip()
     if not idea or not work or ADULT.search(idea) or not re.fullmatch(r"S\d{2}E\d{2}", code or ""):
         raise ValueError("Give a non-adult idea, the name of the show and an episode such as S01E03.")
     path, checksum = series.locate(media, {code})[code]
     home, index = study(path, checksum, episodes)
-    numbered = shots(index)
+    known, script = series.listed(media), None
+    if index["note"] and code in known.get("subtitles", {}):  # A transcript has mistakes, so prefer what people wrote.
+        script = script_for(Path(known["subtitles"][code]), index["lines"])
     run = root / (datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ-") + uuid4().hex[:8])
+    meta = dict(idea=idea, work=work, episode=code, media=str(media.resolve()), episode_sha256=checksum, study=str(home), status="find",
+                near=list(near), sound=sound, source=known.get("names", {}).get(code))
+    if near:
+        around(dict(index, script=script), {}, near)  # A misquote should fail before anything is written.
     for step in STEPS:
         (run/step).mkdir(mode=0o700, parents=True)
-    save(run/"run.json", dict(idea=idea, work=work, episode=code, media=str(media.resolve()), episode_sha256=checksum, study=str(home), status="find"))
-    table = "\n".join(f"{n} | {(b-a)/1000:.1f} | {', '.join(f'{t/1000:.1f}' for t in sudden(index, a, b)[:6])} | {heard(index, a, b)}"
+    save(run/"run.json", meta)
+    if script:
+        save(run/"script.json", script)
+    index, numbered = opened(run, meta)
+    table = "\n".join(f"{n} | {(b-a)/1000:.1f} | {', '.join(f'{t/1000:.1f}' for t in sudden(index, a, b)[:6])} | {heard(index, a, b, waits=True)}"
                       for n, (a, b) in numbered.items())
-    brief(run, "find", f"Show: {work}\nStory idea: {idea}\n{index['note']}\n\nShot | seconds | sudden sounds, in seconds from its start | words heard\n{table}\n",
-          overview(home, index, numbered, run/"find"))
+    brief(run, "find", f"Show: {work}\nStory idea: {idea}\nKind of video: {SOUND[sound]}\n{index['note']}\n\n"
+          f"Shot | seconds | sudden sounds, in seconds from its start | words heard\n{table}\n", overview(home, index, numbered, run/"find"))
     return run
+
+
+def listing(talk, meta):
+    """Each exchange as one entry in the shot list. It plays whole, with every part in its place."""
+    return [dict(id=e["id"], episode=meta["episode"], start=e["parts"][0]["start"], available_ms=e["length_ms"], original_ms=e["length_ms"],
+                 gain_db=e["gain_db"], says=e["says"], parts=[{k: v for k, v in p.items() if k not in ("id", "frames")} for p in e["parts"]],
+                 description=" ".join(f"{n}. {p['description']}" for n, p in enumerate(e["parts"], 1))) for e in talk]
 
 
 def finish(run):
@@ -591,38 +984,50 @@ def finish(run):
     path, checksum = series.locate(Path(meta["media"]), {meta["episode"]})[meta["episode"]]
     if checksum != meta["episode_sha256"]:
         raise ValueError("The episode file changed after this run started. Start again.")
-    index = read_json(Path(meta["study"])/"index.json")
-    numbered = shots(index)
+    index, numbered = opened(run, meta)
     if step == "find":
-        chosen = {n: numbered[n] for n in picks(run/"find", numbered)}
+        chosen, talk = picks(run/"find", numbered)
+        talk, dropped, silent, notes = spoken(path, talk, index, numbered, run/"describe")
+        chosen = {n: numbered[n] for n in sorted({*chosen, *silent})}
         table = [dict(shot=n, length_ms=b-a, sudden_sounds_ms=sudden(index, a, b), words_heard=heard(index, a, b)) for n, (a, b) in chosen.items()]
-        images = strips(path, chosen, run/"describe")
-        save(run/"picks.json", list(chosen))
-        brief(run, "describe", json.dumps(dict(show=meta["work"], story_idea=meta["idea"], phone_width=round(crop_width(index["dar"])), shots=table),
-                                       ensure_ascii=False), images)
+        said = [dict(id=e["id"], words=e["says"], heard=" ".join(h["text"] for h in e["heard"]), parts=[dict(id=p["id"], length_ms=p["original_ms"], words=p["words"]) for p in e["parts"]]) for e in talk]
+        images = strips(path, {(f"shot-{n:04}", f"shot {n}"): span for n, span in chosen.items()}
+                        | {(p["id"], p["id"]): (round(p["start"]*1000), round(p["start"]*1000)+p["original_ms"]) for e in talk for p in e["parts"]}, run/"describe")
+        save(run/"picks.json", dict(shots=list(chosen), exchanges=talk, dropped=dropped, notes=notes))
+        brief(run, "describe", json.dumps(dict(show=meta["work"], story_idea=meta["idea"], phone_width=round(crop_width(index["dar"])), shots=table,
+                                               exchanges=said), ensure_ascii=False), images)
     elif step == "describe":
-        chosen = {n: numbered[n] for n in read_json(run/"picks.json")}
-        entries, dropped, notes = describe(run/"describe", path, chosen, meta["episode"], index)
-        images = proofs(path, entries, run/"check")
-        save(run/"described.json", dict(shots=entries, dropped=dropped, notes=notes))
-        brief(run, "check", json.dumps(dict(show=meta["work"], shots=[dict(id=s["id"], length_ms=s["available_ms"], description=s["description"],
-                                                                           sound_ms=s.get("original_ms")) for s in entries]), ensure_ascii=False), images)
+        chosen = read_json(run/"picks.json")
+        entries, talk, dropped, notes = describe(run/"describe", path, {n: numbered[n] for n in chosen["shots"]}, meta["episode"], index, chosen["exchanges"])
+        parts = [dict(p, available_ms=p["original_ms"]) for e in talk for p in e["parts"]]
+        images = proofs(path, entries+parts, run/"check")
+        save(run/"described.json", dict(shots=entries, exchanges=talk, dropped=chosen["dropped"]+dropped, notes=chosen["notes"]+notes))
+        brief(run, "check", json.dumps(dict(show=meta["work"], shots=[
+            *(dict(id=s["id"], length_ms=s["available_ms"], description=s["description"], sound_ms=s.get("original_ms")) for s in entries),
+            *(dict(id=p["id"], length_ms=p["original_ms"], description=p["description"], sound_ms=None, part_of_an_exchange=True) for p in parts)]),
+            ensure_ascii=False), images)
     else:
         earlier = read_json(run/"described.json")
-        kept, dropped, notes = judge(run/"check", earlier["shots"])
-        result = dict(work=meta["work"], shots=kept)
+        kept, dropped, notes = judge(run/"check", earlier["shots"], earlier["exchanges"])
+        talk = listing(earlier["exchanges"], meta)
+        result = dict(work=meta["work"], shots=sorted(kept+talk, key=lambda s: s["start"]))
+        if meta["source"]:
+            result["source"] = meta["source"]
         crafter.shot_choices(result)
         save(run/"shots.json", result)
-        report(run, kept, earlier["dropped"]+dropped, earlier["notes"]+notes, index["note"])
+        report(run, kept, talk, earlier["dropped"]+dropped, earlier["notes"]+notes, index["note"])
         save(run/"run.json", dict(meta, status="done"))
     return run
 
 
-def report(run, kept, dropped, notes, note):
-    seconds = sum(min(6000, s["available_ms"]) for s in kept)/1000
-    lines = [f"# {len(kept)} checked shots", "",
+def report(run, kept, talk, dropped, notes, note):
+    seconds = sum(min(6000, s["available_ms"]) for s in kept)/1000 + sum(e["original_ms"] for e in talk)/1000
+    lines = [f"# {len(kept)} checked shots" + (f" and {len(talk)} exchange{'s'*(len(talk) > 1)}" if talk else ""), "",
              f"{sum('pan' in s for s in kept)} fit a phone crop, the rest need the full frame. {sum('original_ms' in s for s in kept)} can play the show's own sound.", ""]
-    if len(kept) < 16 or seconds < 85:
+    if talk:
+        lines += ["**Exchanges that play with their own sound**", "",
+                  *(f"- {e['id']}: {e['original_ms']/1000:.1f} s, {sum('pan' in p for p in e['parts'])} of {len(e['parts'])} shots fill a phone. “{e['says']}”" for e in talk), ""]
+    if len(kept)+sum(len(e["parts"]) for e in talk) < 16 or seconds < 85:
         lines += ["This may be too little for a 70 second cut. Start another run with a wider idea if Crafter runs short.", ""]
     if dropped:
         lines += ["**Left out**", "", *(f"- {d['id']}: {d['reason']}" for d in dropped), ""]
@@ -648,7 +1053,9 @@ def main():
     parser.add_argument("idea", nargs="?", help="Story idea from the picker or creator")
     parser.add_argument("--work", help="Name of the show")
     parser.add_argument("--episode", help="Episode code, such as S01E03")
-    parser.add_argument("--media", type=Path, help="Local show folder")
+    parser.add_argument("--media", type=Path, help="Local show folder, or a media list from the picker")
+    parser.add_argument("--near", action="append", default=[], metavar="QUOTE", help="Only look within a few minutes of this line. Repeat for more scenes")
+    parser.add_argument("--sound", choices=[s for s in SOUND if s], help="Whether the video is narrated or mostly the show's own dialogue")
     parser.add_argument("--frames", action="store_true", help="Let the hosted agent see small stills and the dialogue")
     step = parser.add_mutually_exclusive_group()
     step.add_argument("--handoff", action="store_true", help="Write the first brief for a fresh agent to answer")
@@ -656,14 +1063,14 @@ def main():
     args = parser.parse_args()
     try:
         if args.finish:
-            if args.idea or args.work or args.episode or args.media or args.frames:
+            if args.idea or args.work or args.episode or args.media or args.frames or args.near or args.sound:
                 raise ValueError("--finish uses the idea and episode saved with the run.")
             run = args.finish.parent if args.finish.name in STEPS else args.finish
             handed(finish(run))
             return
         if not args.media or args.handoff == args.frames:
             raise ValueError("Give --media, and either --handoff or --frames.")
-        run = begin(args.idea, args.work, args.episode, args.media)
+        run = begin(args.idea, args.work, args.episode, args.media, near=args.near, sound=args.sound)
         while not args.handoff and read_json(run/"run.json")["status"] in STEPS:
             meta = read_json(run/"run.json")
             folder = run/meta["status"]

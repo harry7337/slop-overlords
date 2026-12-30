@@ -120,6 +120,62 @@ class CrafterTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     crafter.tv_script(self.plan, self.catalog["work"], choices)
 
+    def talk(self, **changes):
+        def part(n, start, ms, **more):
+            return dict(start=start, original_ms=ms, description=f"Speaker {n}.", words=f"Line {n}.", captions=[dict(start_ms=0, end_ms=500, text=f"Line {n}.")], **more)
+        return dict(dict(id="row", episode="S02E03", start=90, available_ms=9000, original_ms=9000, gain_db=6, description="1. Speaker 1. 2. Speaker 2.",
+                         says="Line 1. Line 2.", parts=[part(1, 90, 4000, pan=.2), part(2, 94, 5000)]), **changes)
+
+    def test_an_exchange_is_one_decision_and_a_scene_for_every_shot(self):
+        self.catalog["shots"].append(self.talk())
+        self.catalog["shots"][1]["start"] = 91  # The door slams during the row.
+        crafter.save(self.shots, self.catalog)
+        self.plan["scenes"].insert(1, dict(id="row", original=True, label="2004 film"))
+        self.answer = json.dumps(self.plan)
+        with patch.object(series, "build", return_value={}) as build:
+            folder = self.trial(shots=[self.shots], media=[self.root], render=True, sound="dialogue", kind="A scene worth hearing")
+        task = crafter.read_json(folder / "input.json")
+        self.assertEqual(task["kind_of_video"], "A scene worth hearing")
+        self.assertEqual({k: v for k, v in task["shots"][-1].items() if k != "description"},
+                         dict(id="row", says="Line 1. Line 2.", available_ms=9000, original_ms=9000, fills_phone="1 of 2 shots", shows_the_same_moment_as=["b"]))
+        prompt = self.cli.call_args.kwargs["input"]
+        self.assertIn("The original dialogue carries this one.", prompt)
+        for private in ("captions", "S02E03", "gain_db"):
+            self.assertNotIn(private, prompt)
+        one, two = crafter.read_json(folder / "script.json")["scenes"][1:3]
+        self.assertEqual((one["start"], one["pan"], one["joined"], two["start"], two["pan"], two["joined"]), (90, .2, False, 94, None, True))
+        for row, line in ((one, "Line 1."), (two, "Line 2.")):
+            self.assertEqual((row["speech"], row["gain_db"], row["label"], row["says"], row["captions"][0]["text"]), (True, 6, "2004 film", line, line))
+        self.assertEqual(build.call_args.kwargs["limits"], [4000, 4000, 5000, 3000, 2000])
+        meta = crafter.read_json(folder / "run.json")
+        self.assertEqual((meta["kind"], meta["sound"]), ("A scene worth hearing", "dialogue"))
+
+    def test_an_exchange_cannot_be_spoken_over_or_reframed(self):
+        choices = crafter.shot_choices(dict(shots=[*self.catalog["shots"], self.talk()]))
+        for change in (dict(line="Heart talks."), dict(pan=.5), dict(marks=[ring()]), dict(original=False)):
+            plan = dict(self.plan, scenes=[*self.plan["scenes"], dict(dict(id="row", original=True), **change)])
+            with self.subTest(change), self.assertRaisesRegex(ValueError, "row is an exchange"):
+                crafter.tv_script(plan, "Fixture", choices)
+        for change in (dict(original_ms=25001, available_ms=25001), dict(says=" "), dict(parts=[])):
+            with self.subTest(change), self.assertRaises(ValueError):
+                crafter.shot_choices(dict(shots=[*self.catalog["shots"], self.talk(**change)]))
+        with self.assertRaisesRegex(ValueError, "at most 24"):
+            crafter.tv_script(dict(self.plan, scenes=self.plan["scenes"]*9), "Fixture", choices)
+        with self.assertRaisesRegex(ValueError, "no exchange to play"):
+            self.trial(shots=self.shots, sound="dialogue")
+        for change in (dict(sound="opera"), dict(kind=" "), dict(kind="x"*61), dict(shots=None, sound="narration")):
+            with self.subTest(change), self.assertRaises(ValueError):
+                self.trial(**dict(dict(shots=self.shots), **change))
+        self.cli.assert_not_called()
+
+    def test_a_comparison_takes_two_shot_lists_and_names_each_side(self):
+        other = self.root / "new.json"
+        crafter.save(other, dict(self.catalog, work="Remake", source="Fixture (2026)"))
+        folder = crafter.prepare(SimpleNamespace(topic="Old or new?", instructions=self.instructions, shots=[self.shots, other], sources=None), self.runs)
+        task = crafter.read_json(folder / "input.json")
+        self.assertEqual(task["work"], "Fixture · Remake")
+        self.assertEqual([(s["id"], s["source"]) for s in task["shots"]], [(f"{n}-{i}", w) for n, w in ((1, "Fixture"), (2, "Fixture (2026)")) for i in "abc"])
+
     def test_the_script_may_name_its_music(self):
         choices = crafter.shot_choices(self.catalog)
         self.assertNotIn("music", crafter.tv_script(self.plan, "Fixture", choices))
@@ -178,7 +234,7 @@ class CrafterTests(unittest.TestCase):
             (output / "youtube.mp4").write_bytes(b"cut")
             return {}
         with patch.object(series, "build", side_effect=build):
-            first = self.trial(shots=self.shots, media=self.root, render=True)
+            first = self.trial(shots=self.shots, media=self.root, render=True, kind="One odd door", sound="narration")
         review = self.root / "review"
         review.mkdir()
         fault = dict(check="picture", severity="fix", start_ms=1200, end_ms=1900, scene_id="s1", problem="The door is cropped out.", fix="Show the full frame.")
@@ -192,7 +248,8 @@ class CrafterTests(unittest.TestCase):
             self.assertIn(text, prompt)
         self.assertNotIn("42.125", prompt)
         meta = crafter.read_json(second / "run.json")
-        self.assertEqual((meta["status"], meta["revises"]), ("waiting", first.name))
+        self.assertEqual((meta["status"], meta["revises"], meta["kind"], meta["sound"]), ("waiting", first.name, "One odd door", "narration"))
+        self.assertIn("Heart carries this one.", prompt)
         self.assertEqual(crafter.read_json(second / "material.json"), self.catalog)
         self.assertEqual({p.name: p.read_bytes() for p in first.iterdir() if p.is_file()}, before)
         self.assertNotIn("was corrected", prompt)

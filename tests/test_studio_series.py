@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from scout.model import DiscoveryError
 from scout.storage import digest, ffmpeg
-from studio import editor, excerpts, importer, music, series, vertical
+from studio import editor, excerpts, importer, music, series, spotter, vertical
 from studio.store import Store
 from tests.test_studio_music import hum
 from tests.test_studio_vertical import fake_voice, ring
@@ -136,6 +136,66 @@ class SeriesTests(unittest.TestCase):
                 series.validate(self.spec)
         with patch.dict(self.rows[0], gain_db=1), self.assertRaises(ValueError):
             series.validate(self.spec)
+
+    def test_dialogue_may_run_longer_but_only_over_shots_that_follow_on(self):
+        def part(start, ms, **changes):
+            return dict(dict(episode="S01E01", start=start, original_ms=ms, gain_db=3, speech=True), **changes)
+        talk = [part(1, 7084), part(1+170/24, 1000, joined=True)]
+        series.validate(dict(self.spec, scenes=self.rows+talk))
+        for bad in ([part(1, 7084, speech=False)], [part(1, 25001)], [part(1, 1000, joined=True)], [talk[0], dict(talk[1], start=9)],
+                    [talk[0], dict(talk[1], gain_db=0)], [talk[0], dict(talk[1], episode="S01E02")], [talk[0], dict(talk[1], extra=True)],
+                    [dict(self.rows[0], speech=True)]):
+            with self.subTest(bad), self.assertRaises(ValueError):
+                series.validate(dict(self.spec, scenes=self.rows+bad))
+
+    def test_a_media_list_gives_films_a_code_and_lists_can_be_combined(self):
+        film, other = self.media/"A film.mkv", self.media/"Another film.mp4"
+        film.write_bytes(b"film")
+        other.write_bytes(b"other")
+        lists = [self.root/f"{n}.json" for n in range(3)]
+        for path, files in zip(lists, (dict(S00E01=film, S00E02=self.media/"gone.mkv"), dict(S01E01=other), dict(S01E01=film))):
+            path.write_text(json.dumps(dict(title="Films", files={k: str(v) for k, v in files.items()})))
+        self.assertEqual(series.locate(lists[0], {"S00E01"})["S00E01"], (film.resolve(), digest(film)))
+        self.assertEqual({k: v[0] for k, v in series.locate(lists[:2], {"S00E01", "S01E01"}).items()}, dict(S00E01=film.resolve(), S01E01=other.resolve()))
+        with self.assertRaisesRegex(ValueError, "S00E02, found 0"):
+            series.locate(lists[0], {"S00E02"})
+        with self.assertRaisesRegex(ValueError, "S01E01, found 2"):
+            series.locate(lists, {"S01E01"})
+
+    @patch("studio.heart.synthesize", side_effect=fake_voice)
+    @patch.object(series, "TARGETS", {"youtube": (3000, 6000), "tiktok": (3000, 7000)})
+    def test_a_conversation_is_one_take_of_sound_over_several_shots(self, speak):
+        # A film runs at 23.976 frames a second, so its cuts never line up with the cutter's frames.
+        colours = dict(red=1.3, green=1.7, blue=3)
+        graph = "".join(f"color={c}:size=320x180:r=24000/1001:d={d}[{c}];" for c, d in colours.items())
+        graph += "".join(f"[{c}]" for c in colours) + "concat=n=3[v]"
+        subprocess.run([ffmpeg(), "-loglevel", "error", "-f", "lavfi", "-i", "aevalsrc='0.1*sin(2*PI*500*t)|0.1*sin(2*PI*500*t)':d=6:s=48000",
+                        "-filter_complex", graph, "-map", "[v]", "-map", "0:a", "-c:v", "libx264", "-g", "48", "-c:a", "aac", str(self.file)],
+                       check=True, timeout=30)
+        index = dict(cuts=[1335, 3045])  # Where the green and the blue begin, in ms.
+        laid = spotter.lay_out(620, 4010, index["cuts"])
+        cues = [dict(start_ms=100, end_ms=1500, text="Did you see it?"), dict(start_ms=1500, end_ms=3300, text="See what?")]
+        parts = [dict(episode="S01E01", start=round(.62+a/24, 4), original_ms=-(-(b-a)*1000//24), gain_db=-2, speech=True, joined=a > 0, pan=None,
+                      says=words, captions=spotter.shared(cues, round(a*1000/24), (b-a)*1000//24)) for (a, b), words in zip(laid, ("Did you", "see it? See", "what?"))]
+        self.rows[1:1] = parts
+        series.build(self.spec, self.media, self.output, limits=[2000, *(p["original_ms"] for p in parts), 2000])
+        srt = (self.output/"youtube.srt").read_text()
+        self.assertEqual((srt.count("Did you see it?"), srt.count("See what?"), srt.count("-->")), (1, 1, 3))
+        record = json.loads((self.output/"youtube.json").read_text())["scenes"]
+        self.assertEqual([(s["original"], s["joined"], s["says"]) for s in record],
+                         [(False, False, ""), (True, False, "Did you"), (True, True, "see it? See"), (True, True, "what?")])
+        # Every frame shows its own shot, up to the cut and straight after it.
+        small = subprocess.run([ffmpeg(), "-v", "error", "-i", str(self.output/"youtube.mp4"), "-vf", "crop=100:100:490:760,scale=1:1", "-f", "rawvideo",
+                                "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
+        seen = ["red green blue".split()[max(range(3), key=lambda c: small[i+c])] for i in range(0, len(small), 3)][24:]
+        self.assertEqual(seen, ["red"]*(laid[0][1]) + ["green"]*(laid[1][1]-laid[1][0]) + ["blue"]*(laid[2][1]-laid[2][0]))
+        # The tone neither dips nor clicks where the shots meet.
+        pcm = subprocess.run([ffmpeg(), "-v", "error", "-ss", "1.1", "-i", str(self.output/"youtube.mp4"), "-t", "3.1", "-ac", "1", "-ar", "24000",
+                              "-f", "s16le", "-"], capture_output=True, check=True).stdout
+        samples = memoryview(pcm).cast("h")
+        peaks = [max(samples[i:i+480]) for i in range(0, len(samples)-480, 480)]
+        self.assertGreater(min(peaks), .8*max(peaks))
+        self.assertLess(max(abs(b-a) for a, b in zip(samples, samples[1:])), 1.25*max(peaks)*2*3.1416*500/24000)
 
     @patch.object(series, "TARGETS", {})
     @patch.object(series.vertical, "takes", return_value=([], 0))

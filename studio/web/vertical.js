@@ -204,7 +204,7 @@ function openVertical(ep, selected, tab, done) {
     const s = ep.scenes[i];
     timing = timeline.scenes[i];
     // The timeline returns the diagram already stretched to this scene's current length.
-    fields = structuredClone({framing:"fit",pan_x:500,pan_y:500,position:"bottom",captions:null,marks:[],
+    fields = structuredClone({framing:"fit",pan_x:500,pan_y:500,position:"bottom",captions:null,marks:[],label:null,
       ...s.vertical, diagram:timing.diagram});
     captions = structuredClone(timing.captions);
     scrub.max = duration();
@@ -251,7 +251,7 @@ function openVertical(ep, selected, tab, done) {
     ctx.fillStyle = "#fff8ef";
     if (fields.framing === "fit" && fields.position === "bottom") {
       ctx.font = "italic 24px Georgia, serif";
-      ctx.fillText(ep.work.split(" · ")[0].slice(0,55),w/2,112,w*.8);
+      ctx.fillText(fields.label || ep.work.split(" · ")[0].slice(0,55),w/2,112,w*.8);
       ctx.fillStyle = "#ffcd38";
       ctx.fillRect(w/2-24,139,48,3);
       ctx.fillStyle = "#fff8ef";
@@ -271,6 +271,14 @@ function openVertical(ep, selected, tab, done) {
       const y = fill ? (h-sh*scale)*fields.pan_y/1000 : 405-sh*scale/2;
       ctx.drawImage(source,x,y,sw*scale,sh*scale);
     } else ctx.fillText("Loading clip…",w/2,h*.42);
+    if (fields.label && fields.framing === "fill") {
+      ctx.font = "bold 28px Arial, sans-serif";
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = "#101413";
+      ctx.fillStyle = "#fff8ef";
+      ctx.strokeText(fields.label,w/2,112,w*.8);
+      ctx.fillText(fields.label,w/2,112,w*.8);
+    }
     const active = c => c && c.start_ms <= current && current < c.end_ms;
     const mark = fields.marks.find(active);
     if (mark) drawMark(mark);

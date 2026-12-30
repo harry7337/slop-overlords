@@ -19,11 +19,13 @@ BOX = "drawbox=x='{x}':y=70:w=20:h=20:color=white:t=fill"
 SCENES = [(3, "gray", BOX.format(x="60+20*t")), (2, "0x080808", "drawbox=x=0:y=0:w=80:h=180:color=0x181818:t=fill"),
           (3, "0x080808", "drawbox=x=240:y=0:w=80:h=180:color=0x181818:t=fill"),
           (3, "0x305030", BOX.format(x="228")), (3, "0x503030", BOX.format(x="90*t"))]
+# A conversation over three shots. Its middle line runs on over the first cut.
+TALK = [(500, 1400, "Who ate my pie?"), (1700, 3300, "It was the dog. I saw him."), (4400, 5600, "We don't have a dog.")]
 SRT = "1\n00:00:00,400 --> 00:00:01,900\n<i>Where did it\ngo?</i>\n\n2\n00:00:11,500 --> 00:00:13,000\nOver there, on the ladder.\n"
 
 
 def setUpModule():
-    global SHARED, EPISODE
+    global SHARED, EPISODE, CHAT
     try:
         binary = ffmpeg()
     except DiscoveryError as exc:
@@ -39,6 +41,19 @@ def setUpModule():
                     "-filter_complex", graph, "-map", "[v]", "-map", "0:a", "-c:v", "libx264", "-g", "48", "-c:a", "aac", str(EPISODE)],
                    check=True, timeout=30)
     EPISODE.with_suffix(".srt").write_text(SRT)
+    CHAT = EPISODE.with_name("Test show - S01E03.mkv")
+    graph = "".join(f"color={c}:size=320x180:r=24:d={d},{BOX.format(x=x)}[v{i}];" for i, (c, d, x) in enumerate((("0x305030", 2, 40), ("0x503030", 2, 228), ("0x303050", 4, "70*t"))))
+    speaking = "+".join(f"between(t,{a/1000},{b/1000})" for a, b, _ in TALK)
+    subprocess.run([binary, "-loglevel", "error", "-f", "lavfi", "-i", f"aevalsrc='(0.0005+0.08*({speaking}))*sin(2000*t)':d=8:s=48000",
+                    "-filter_complex", graph + "[v0][v1][v2]concat=n=3[v]", "-map", "[v]", "-map", "0:a", "-c:v", "libx264", "-g", "48", "-c:a", "aac", str(CHAT)],
+                   check=True, timeout=30)
+    CHAT.with_suffix(".srt").write_text("".join(f"{n}\n00:00:0{a//1000},{a%1000:03} --> 00:00:0{b//1000},{b%1000:03}\n{text}\n\n" for n, (a, b, text) in enumerate(TALK, 1)))
+
+
+def said(cues):
+    """Words as this Mac reports them, evenly spread over each line."""
+    return [dict(text=w, start_ms=a+(b-a)*n//len(text.split()), end_ms=a+(b-a)*(n+1)//len(text.split()), confidence=1)
+            for a, b, text in cues for n, w in enumerate(text.split())]
 
 
 def described(shot, name, text, keep, **changes):
@@ -62,9 +77,9 @@ class SpotterTests(unittest.TestCase):
         (self.root/name).mkdir()
         return self.root/name
 
-    def begin(self):
+    def begin(self, code="S01E02", media=None, **changes):
         # Every test shares one reading of the episode.
-        return spotter.begin("Who saw the box?", "Test show", "S01E02", EPISODE.parent, self.root/"runs", Path(SHARED.name)/"episodes")
+        return spotter.begin("Who saw the box?", "Test show", code, media or EPISODE.parent, self.root/"runs", Path(SHARED.name)/"episodes", **changes)
 
     def reply(self, run, data):
         step = spotter.read_json(run/"run.json")["status"]
@@ -237,6 +252,166 @@ class SpotterTests(unittest.TestCase):
             "box-still": (8, 2900, True, "A white box sits still."), "box-still-close": (8.4, 2500, True, "A white box, whole."),
             "box-crosses": (11, 2900, False, "A white box crosses the room.")})
         self.assertIn("box-drifts-close: phone crop for 1.8 s of the shot. It drifts out.", (run/"report.md").read_text())
+
+    @patch.object(qa, "hear", return_value=None)
+    def test_an_exchange_becomes_one_entry_split_at_the_cameras_cuts(self, hear):
+        run = self.begin("S01E03", sound="dialogue")
+        self.assertIn("mostly the show's own dialogue", (run/"find"/"prompt.md").read_text())
+        talk = dict(id="who-ate-it", from_shot=1, to_shot=3, words=" ".join(t for *_, t in TALK), why="It is funny.")
+        invented = dict(talk, id="made-up", words="I baked it for the king of France and all of his horses.")
+        with self.assertRaisesRegex(ValueError, "None of the exchanges can be used: made-up, Its words don't match"):
+            self.reply(run, dict(picks=[dict(shot=1, why=""), dict(shot=3, why="")], exchanges=[invented]))
+        self.reply(run, dict(picks=[dict(shot=1, why=""), dict(shot=3, why="")], exchanges=[talk, invented]))
+        self.assertEqual([p.name for p in sorted((run/"describe").glob("*.jpg"))],
+                         ["shot-0001-1.jpg", "shot-0003-1.jpg", "who-ate-it-1-1.jpg", "who-ate-it-2-1.jpg", "who-ate-it-3-1.jpg"])
+        shots = [described(1, "box-left", "A white box.", [dict(what="white box", at=[[0, 12, 20], [1000, 12, 20], [1900, 12, 20]])], to_ms=1900),
+                 described(3, "box-runs", "A white box runs.", [dict(what="white box", at=[[0, 0, 7], [1900, 41, 48], [3800, 83, 90]])], to_ms=3800)]
+        parts = [dict(id=f"who-ate-it-{n}", description="A white box waits.", keep=[dict(what="white box", at=[[0, *at], [800, *at], [1700, *at]])])
+                 for n, at in ((1, (12, 20)), (2, (71, 78)), (3, (0, 90)))]
+        with self.assertRaisesRegex(ValueError, "every part of every exchange once"):
+            self.reply(run, dict(shots=shots, parts=parts[:2]))
+        with self.assertRaisesRegex(ValueError, "exact words of every exchange once"):
+            self.reply(run, dict(shots=shots, parts=parts))
+        words = [dict(id="who-ate-it", words=talk["words"])]
+        with self.assertRaisesRegex(ValueError, "own id"):
+            self.reply(run, dict(shots=[*shots, dict(shots[0], id="who-ate-it-2")], parts=parts, exchanges=words))
+        self.reply(run, dict(shots=shots, parts=parts, exchanges=words))
+        middle = spotter.read_json(run/"described.json")["exchanges"][0]["parts"]
+        self.assertEqual(["pan" in p for p in middle], [True, True, False])  # The last box is wider than a phone crop.
+        verdicts = [verdict("box-left", crop="keeps"), verdict("box-runs"), verdict("who-ate-it-1", crop="keeps"), verdict("who-ate-it-3")]
+        with self.assertRaisesRegex(ValueError, "corrected description for who-ate-it-2"):  # It can't be dropped, so it needs true words.
+            self.reply(run, dict(shots=[*verdicts, verdict("who-ate-it-2", crop="keeps", description="wrong", problem="It is a dog.")]))
+        self.reply(run, dict(shots=[*verdicts, verdict("who-ate-it-2", crop="loses", description="wrong", problem="It moves.", correction="A box  moves.")]))
+        made = spotter.read_json(run/"shots.json")["shots"]
+        whole, = [s for s in made if "parts" in s]
+        self.assertEqual((whole["id"], whole["says"]), ("who-ate-it", talk["words"]))
+        self.assertEqual([("pan" in p, p["description"]) for p in whole["parts"]], [(True, "A white box waits."), (False, "A box moves."), (False, "A white box waits.")])
+        self.assertTrue(.2 < whole["start"] < .5 and 5600 < whole["start"]*1000+whole["original_ms"] < 6200, whole["start"])
+        for p, cut in zip(whole["parts"][1:], (2, 4)):  # Each part starts on its own first frame, never on the shot before.
+            self.assertTrue(0 <= p["start"]-cut < 2/24, (p["start"], cut))
+        self.assertEqual([[c["text"] for c in p["captions"]] for p in whole["parts"]],
+                         [["Who ate my pie?", "It was the dog."], ["It was the dog.", "I saw him."], ["We don't have a dog."]])
+        self.assertEqual(" ".join(p["words"] for p in whole["parts"]), talk["words"])
+        report = (run/"report.md").read_text()
+        for text in ("2 checked shots and 1 exchange", "who-ate-it: ", "1 of 3 shots fill a phone", "made-up: Its words don't match", "who-ate-it-2: full frame only."):
+            self.assertIn(text, report)
+        for step in spotter.STEPS:
+            for private in ("S01E03", str(EPISODE.parent), ".mkv", "gain_db"):
+                self.assertNotIn(private, (run/step/"prompt.md").read_text())
+        plan = dict(title="The pie", tone="playful", scenes=[dict(id="box-left", line="Someone ate a pie."), dict(id="who-ate-it", original=True),
+                                                             dict(id="box-runs", line="There it goes.", extra=True)])
+        choices = crafter.shot_choices(spotter.read_json(run/"shots.json"))
+        script = crafter.tv_script(plan, "Test show", choices)
+        self.assertEqual([s.get("joined") for s in script["scenes"]], [None, False, True, True, None])
+
+    def test_no_still_shows_the_shot_after(self):
+        taken = []
+        with patch.object(spotter, "_sheet", side_effect=lambda images, *a, **k: taken.extend(map(self.pixels, images))):
+            spotter.strips(CHAT, {("part", "part"): (0, 2000)}, self.folder("stills"))
+        self.assertEqual(len(taken), 9)
+        self.assertTrue(all(still[140*480+75] > 200 for still in taken))  # The box jumps away at the cut, on the frame at 2 seconds.
+
+    def test_the_words_may_fix_a_mishearing_but_not_change_what_is_said(self):
+        heard = said([(0, 600, "Good morning."), (900, 2000, "Expecto petronum he cried."), (2400, 3000, "Then it fled.")])
+        words, before, after = spotter.timed("“Expecto Patronum!” he cried.", heard)
+        self.assertEqual([w["text"] for w in words], ["“Expecto", "Patronum!”", "he", "cried."])
+        self.assertEqual((words[0]["start_ms"], words[-1]["end_ms"], before, after), (900, 2000, 600, 2400))
+        # “it” also ends the line before. The nearer one counts, so the exchange doesn't begin with someone else's words.
+        heard = said([(0, 900, "I will never eat it"), (1500, 2400, "again and again and again"), (3000, 3900, "Is it raining outside today?")])
+        self.assertEqual(spotter.timed("It raining outside today?", heard)[0][0]["start_ms"], heard[-4]["start_ms"])
+        heard = said([(0, 1000, "Don't worry about it."), (1800, 2400, "Yeah, forget him.")])  # So does this “him”.
+        words, _, after = spotter.timed("Don't worry about him.", heard)
+        self.assertEqual((words[-1]["text"], words[-1]["end_ms"], after), ("him.", 1000, 1800))
+        for bad, reason in (("Good morning to you. Then it fled.", "leave out"), ("Good evening everyone in the hall tonight.", "don't match"), ("Fled.", "don't match")):
+            with self.assertRaisesRegex(ValueError, reason):
+                spotter.timed(bad, said([(0, 600, "Good morning to you."), (900, 2000, "Expecto patronum he cried out loud."), (2400, 3000, "Then it fled.")]))
+
+    def test_words_the_mac_missed_come_from_the_subtitles_or_are_left_off(self):
+        heard = said([(0, 500, "No."), (3000, 5000, "Point it at the wardrobe"), (6000, 7000, "Well done, everyone.")])
+        lines = [dict(text="No.", start_ms=0, end_ms=500), dict(text="Point it at the wardrobe...", start_ms=2900, end_ms=5000),
+                 dict(text="Ha! Riddikulus!", start_ms=7600, end_ms=9000), dict(text="Well done, everyone.", start_ms=11000, end_ms=12000)]
+        said_so = "Point it at the wardrobe... Ha! Riddikulus!"
+        self.assertEqual(" ".join(w["text"] for w in spotter.timed(said_so, heard)[0]), "Point it at the wardrobe...")
+        words, _, after = spotter.timed(said_so, heard[:-3], spotter._spread_words(lines, 0, 12000))
+        self.assertEqual(([w["text"] for w in words[-2:]], words[-1]["start_ms"], words[-1]["end_ms"], after), (["Ha!", "Riddikulus!"], 8300, 9000, None))
+        # Sounding alike counts over a pause. A different word there belongs to someone else.
+        for other, kept in (("Ridiculous!", 7), ("Wonderful!", 6)):
+            self.assertEqual(len(spotter.timed(said_so, [*heard[:-3], *said([(8000, 8300, "Ha!"), (9000, 9600, other)])])[0]), kept)
+
+    def test_a_shortened_subtitle_can_be_put_right_from_what_was_heard(self):
+        heard = said([(0, 2400, "And I believe you live with your grandmother?"), (2600, 5000, "Yes, but I don't want that boggart to turn into her.")])
+        made = dict(id="x", length_ms=5200, heard=heard, listed=[], parts=[dict(id="x-1", start=10.0, frames=60, original_ms=2500), dict(id="x-2", start=12.5, frames=65, original_ms=2709)])
+        spotter.subtitled(made, spotter._plain("-You live with your grandmother? -I don't want it to turn into her."))
+        self.assertEqual(made["says"], "You live with your grandmother? I don't want it to turn into her.")
+        full = "And I believe you live with your grandmother? Yes, but I don't want that boggart to turn into her."
+        spotter.subtitled(made, full)
+        self.assertEqual([made["says"], " ".join(p["words"] for p in made["parts"])], [full]*2)
+        self.assertEqual(made["parts"][0]["captions"][0], dict(start_ms=0, end_ms=made["parts"][0]["captions"][0]["end_ms"], text="And I believe you live"))
+
+    def test_subtitles_follow_the_words_and_run_on_over_a_cut(self):
+        words = said([(1000, 2000, "Turn to page"), (3500, 4200, "394."), (4300, 5600, "You heard me, all of you.")])
+        cues = spotter.written(words, 900, 5000)
+        self.assertEqual([c["text"] for c in cues], ["Turn to page", "394.", "You heard me,\nall of you."])
+        self.assertLess(cues[0]["end_ms"], cues[1]["start_ms"]-1000)  # A long pause clears the screen.
+        self.assertEqual(cues[1]["end_ms"], cues[2]["start_ms"])      # A short one doesn't blink.
+        self.assertEqual(cues[2]["end_ms"], 5000)                     # Neither does the last one, just before the end.
+        quick = spotter.written(said([(0, 200, "Oh."), (300, 1900, "I was at home."), (4000, 4200, "No.")]), 0, 5000)
+        self.assertEqual([c["text"] for c in quick], ["Oh.\nI was at home.", "No."])  # A flash of a word joins the next line.
+        both = [spotter.shared(cues, a, b) for a, b in ((0, 4000), (4000, 1000))]
+        self.assertEqual([both[0][-1]["text"], both[1][0]["text"]], [cues[2]["text"]]*2)
+        self.assertEqual((both[0][-1]["end_ms"], both[1][0]["start_ms"]), (4000, 0))
+        self.assertEqual(spotter.lay_out(0, 4000, [80, 1000, 1100, 3900]), [(0, 24), (24, 96)])  # A shot of a few frames would only flash.
+
+    @patch.object(qa, "hear")
+    def test_a_films_own_subtitles_replace_the_transcript_on_its_own_clock(self, hear):
+        lines = ["What have you done with the last of my pies?", "Nobody in this house has seen a single pie.", "Then why is there gravy on your chin again?",
+                 "That is a very old and private wound, sir.", "I will ask the dog what he knows about it.", "The dog has always been a terrible liar, sir.",
+                 "Then I shall count the pies myself tonight.", "You will find that there are none to count.", "How could you know that if nobody has looked?"]
+        heard = said([(3000*n+2500, 3000*n+4500, t.replace("gravy", "navy")) for n, t in enumerate(lines)])
+        path = self.root/"film.srt"
+
+        def subtitles(late, encoding="utf-16"):
+            path.write_bytes("".join(f"{n}\r\n00:00:{(3000*n+late)//1000:02},{(3000*n+late)%1000:03} --> 00:00:{(3000*n+late+2000)//1000:02},000\r\n"
+                                     f"{'[THUNDER] ' if n == 2 else ''}<i>{t}</i>\r\n\r\n" for n, t in enumerate([*lines, "♪ La la la ♪"])).encode(encoding))
+        subtitles(500)
+        script = spotter.script_for(path, heard)
+        self.assertEqual([s["text"] for s in script], lines)
+        self.assertEqual(script[2]["start_ms"], 8500)  # Moved two seconds, onto the film's clock.
+        self.assertIsNone(spotter.script_for(path, said([(0, 9000, "Another film entirely, with its own words and no pies at all.")])))
+        # Only the few minutes around a quoted line go to the agent.
+        index = dict(lines=heard, script=script)
+        with patch.object(spotter, "NEAR_MS", 4000):
+            self.assertEqual(list(spotter.around(index, {1: (0, 2000), 2: (9000, 11000), 3: (14000, 20000), 4: (24000, 26000)}, ["there gravy on your chin"])), [2])
+        for quote in ("a line nobody ever says here", "the pies"):
+            with self.assertRaisesRegex(ValueError, "Couldn't find"):
+                spotter.around(index, {}, [quote])
+
+    @patch.object(qa, "hear", return_value=None)
+    def test_a_quote_narrows_the_whole_run(self, hear):
+        with patch.object(spotter, "NEAR_MS", 2000):
+            run = self.begin(near=["there, on the ladder"])
+            self.assertEqual(spotter.read_json(run/"run.json")["near"], ["there, on the ladder"])
+            self.assertNotIn("Where did it go?", (run/"find"/"prompt.md").read_text())
+            with self.assertRaisesRegex(ValueError, "not 1"):
+                self.reply(run, dict(picks=[dict(shot=1, why=""), dict(shot=5, why="")]))
+            before = len(list((self.root/"runs").iterdir()))
+            with self.assertRaisesRegex(ValueError, "Couldn't find"):
+                self.begin(near=["to be or not to be"])
+            self.assertEqual(len(list((self.root/"runs").iterdir())), before)
+
+    def test_a_film_in_a_media_list_brings_its_subtitles_and_name(self):
+        listed = self.root/"films.json"
+        listed.write_text(json.dumps(dict(title="Test films", files=dict(S00E01=str(EPISODE)), subtitles=dict(S00E01=str(EPISODE.with_suffix(".srt"))),
+                                          names=dict(S00E01="The box (1999)"))))
+        study = spotter.study(EPISODE, "listed", Path(SHARED.name)/"episodes")
+        heard = dict(study[1], note="The dialogue was transcribed by this Mac and has mistakes.")
+        with patch.object(spotter, "study", return_value=(study[0], heard)), patch.object(spotter, "script_for", return_value=[dict(text="Hello?", start_ms=0, end_ms=900)]) as script:
+            run = self.begin("S00E01", listed)
+        script.assert_called_once()
+        self.assertEqual(spotter.read_json(run/"run.json")["source"], "The box (1999)")
+        text = (run/"find"/"prompt.md").read_text()
+        self.assertIn("Hello?", text)
+        self.assertIn("the film's own subtitles", text)
 
     def test_a_stretch_too_short_to_use_leaves_the_full_frame(self):
         shot = dict(id="box", episode="S01E02", start=8, available_ms=2900, description="A box.", pan=.5)

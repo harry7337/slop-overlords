@@ -13,6 +13,7 @@ from scout.storage import digest, now, prepare_preview
 from .picker import ADULT
 
 MAX_BYTES = 40_000_000
+SOUND_MS = 25000  # The most original sound one scene may play.
 MAX_REQUEST = 4 * ((MAX_BYTES + 2) // 3) + 128_000
 TARGET = {"topic_id", "need_index", "shot_key"}
 FIELDS = {"title", "page_url", "basis", "credit", "constraints"}
@@ -67,7 +68,7 @@ def visual(receipt):
                 default_in_ms=0, default_out_ms=r["duration_ms"], duration_ms=r["duration_ms"])
     if "sound_sha256" in r:
         if (not local or not re.fullmatch("[0-9a-f]{64}", r["sound_sha256"])
-                or not 1 <= r["duration_ms"] <= 6000):
+                or not 1 <= r["duration_ms"] <= SOUND_MS):
             raise ValueError("Invalid local sound receipt.")
         clip["sound_ref"] = "assets/" + r["sound_sha256"] + ".sound.pcm"
     return clip

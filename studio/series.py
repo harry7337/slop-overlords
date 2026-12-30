@@ -1,5 +1,6 @@
 """Cut two private, editable drafts from an episode folder and a local shot list."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import math
 import os
@@ -15,11 +16,27 @@ from .picker import ADULT
 from .store import Store, now, uid
 
 LABELS = {"youtube": "YouTube Shorts", "tiktok": "TikTok"}
+BEAT_MS = 6000  # The longest sound that may play without words. Dialogue has subtitles to hold it, so it may run longer.
 PHONE_LEVEL = .17  # Average brightness, from 0 to 1, that a dark shot is lifted towards.
+# Dialogue sits in the centre of a surround mix, and a plain mono mix buries it under the score. A film also whispers
+# and shouts further apart than a phone speaker can follow, so bring those closer together.
+SPEECH = "pan=mono|c0<FC+0.4*FL+0.4*FR,acompressor=threshold=-30dB:ratio=3:attack=10:release=250:knee=6:makeup=2"
 
 
 def number(value, low, high):
     return type(value) in (float, int) and low <= value <= high
+
+
+def beat_frames(row):
+    """Whole frames only, because rounding up could run past the shot."""
+    return row["original_ms"] * vertical.FPS // 1000
+
+
+def _carries_on(before, row):
+    """A conversation is one unbroken take of sound over several shots, so each has to start where the last one stopped."""
+    return ("original_ms" in before and "original_ms" in row
+            and all(before.get(k) == row.get(k) for k in ("episode", "extra", "gain_db", "speech"))
+            and abs(before["start"] + beat_frames(before)/vertical.FPS - row["start"]) <= .002)
 
 
 def validate(spec):
@@ -28,21 +45,24 @@ def validate(spec):
         raise ValueError("Choose a narration tone.")
     music.check(spec.get("music"))
     rows = spec.get("scenes")
-    if not isinstance(rows, list) or not 2 <= len(rows) <= 24:
-        raise ValueError("Use 2 to 24 scenes.")
-    for row in rows:
+    if not isinstance(rows, list) or not 2 <= len(rows) <= roughcut.MOST:
+        raise ValueError(f"Use 2 to {roughcut.MOST} scenes.")
+    for i, row in enumerate(rows):
         if (not isinstance(row, dict) or not isinstance(row.get("episode"), str)
                 or not re.fullmatch(r"S\d{2}E\d{2}", row["episode"])
                 or not number(row.get("start"), 0, 86400)
                 or (row.get("pan") is not None and not number(row["pan"], 0, 1))
-                or type(row.get("extra", False)) is not bool):
+                or any(type(row.get(k, False)) is not bool for k in ("extra", "joined", "speech"))):
             raise ValueError("Check the episode code, start time, crop and extra flag.")
         if "original_ms" in row:
-            if (type(row["original_ms"]) is not int or not 125 <= row["original_ms"] <= 6000
+            longest = excerpts.SOUND_MS if row.get("speech") else BEAT_MS
+            if (type(row["original_ms"]) is not int or not 125 <= row["original_ms"] <= longest
                     or "line" in row or not number(row.get("gain_db", 0), -18, 18)):
-                raise ValueError("Use 125–6000 ms of original sound without a line, gain from −18 to +18 dB.")
-        elif "gain_db" in row:
-            raise ValueError("Only original audio can set gain.")
+                raise ValueError(f"Use 125–{longest} ms of original sound without a line, gain from −18 to +18 dB.")
+        elif row.keys() & {"gain_db", "joined", "speech"}:
+            raise ValueError("Only original audio can set gain or join another shot.")
+        if row.get("joined") and (not i or not _carries_on(rows[i-1], row)):
+            raise ValueError("A joined shot has to carry straight on from the one before.")
     if len({row.get("extra", False) for row in rows}) != 2:
         raise ValueError("Include shared scenes and at least one extra TikTok scene.")
     if not any(not s.get("extra") and "line" in s for s in rows):
@@ -53,14 +73,25 @@ def validate(spec):
             raise ValueError("Provide a non-adult title, work and narration for each scene.")
 
 
-def locate(folder, codes):
-    """Accept only regular, unambiguous local episodes within this show's folder."""
-    matches = {code: [] for code in codes}
-    for path in folder.rglob("*"):
+def listed(media):
+    """The private media list the library writes, or nothing for a plain folder. It gives films a code too."""
+    return json.loads(media.read_text(encoding="utf-8")) if media.suffix == ".json" else {}
+
+
+def locate(media, codes):
+    """Accept only regular, unambiguous local videos, from a show's folder or a media list. A comparison may need several."""
+    matches, found = {code: [] for code in codes}, []
+    for source in media if isinstance(media, (list, tuple)) else [media]:
+        if source.suffix == ".json":
+            found += [(Path(path), {code}) for code, path in listed(source)["files"].items()]
+        else:
+            found += [(path, set(re.findall(r"(?<![A-Z0-9])S\d{2}E\d{2}(?!\d)", path.stem.upper(), re.ASCII)))
+                      for path in source.rglob("*") if source.resolve() in path.resolve().parents]
+    for path, coded in found:
         if path.suffix.lower() not in (".mkv", ".mp4") or path.is_symlink() or not path.is_file():
             continue
-        for code in set(re.findall(r"(?<![A-Z0-9])S\d{2}E\d{2}(?!\d)", path.stem.upper(), re.ASCII)):
-            if code in matches and folder.resolve() in path.resolve().parents:
+        for code in coded:
+            if code in matches:
                 matches[code].append(path.resolve())
     for code, paths in matches.items():
         if len(paths) != 1:
@@ -72,8 +103,8 @@ def timing(spec, folder):
     rows = spec["scenes"]
     audio, chars = vertical.takes([s["line"] for s in rows if "line" in s], folder, story.pace(spec))
     spoken = iter(audio)
-    frames = [s["original_ms"] * vertical.FPS // 1000 if "original_ms" in s else  # Rounding up could run past the shot.
-              math.ceil(next(spoken).stat().st_size / (2 * roughcut.SAMPLES_PER_FRAME)) for s in rows]
+    frames = [beat_frames(s) if "original_ms" in s else math.ceil(next(spoken).stat().st_size / (2 * roughcut.SAMPLES_PER_FRAME))
+              for s in rows]
     for platform, (low, high) in TARGETS.items():
         duration = sum(f for f, s in zip(frames, rows)
                        if platform == "tiktok" or not s.get("extra")) * 1000 / vertical.FPS
@@ -97,17 +128,41 @@ def settings(row, frames):
             raise ValueError("The drawing doesn't fit this line.")
     v = dict(vertical.DEFAULT, framing="fit" if pan is None else "fill",
              pan_x=500 if pan is None else round(1000*pan), diagram=drawing,
-             position=row.get("position", "bottom"), captions=row.get("captions"),
+             position=row.get("position", "bottom"), captions=row.get("captions"), label=row.get("label"),
              marks=[row["mark"]] if "mark" in row else row.get("marks", []))
     vertical.validate(v, ms, ms)
     return v
 
 
-def _sound(path, demux, start, frames, gain, target):
+def _demux(path):
+    return "matroska" if path.suffix.lower() == ".mkv" else "mov"
+
+
+def sounds(rows, frames, files, folder):
+    """The show's own sound for each scene that plays it. A conversation is taken once and shared out by the frame,
+    so it runs on unbroken while the picture cuts between its shots."""
+    out, i = [None]*len(rows), 0
+    while i < len(rows):
+        j = i+1
+        while j < len(rows) and rows[j].get("joined"):
+            j += 1
+        if "original_ms" in rows[i]:
+            row, path = rows[i], files[rows[i]["episode"]][0]
+            _sound(path, _demux(path), round(row["start"]*1000), sum(frames[i:j]), row.get("gain_db", 0), folder/"take.pcm",
+                   SPEECH + "," if row.get("speech") else "")
+            take = memoryview((folder/"take.pcm").read_bytes())
+            for k in range(i, j):
+                size = 2*frames[k]*roughcut.SAMPLES_PER_FRAME
+                out[k], take = bytes(take[:size]), take[size:]
+        i = j
+    return out
+
+
+def _sound(path, demux, start, frames, gain, target, mix=""):
     """Extract only the requested beat. Never retain a whole episode audio track."""
     samples = frames * roughcut.SAMPLES_PER_FRAME
     duration = samples / heart.RATE
-    filters = (f"aresample={heart.RATE}:first_pts=0,atrim=end_sample={samples},asetpts=N/SR/TB,"
+    filters = (f"{mix}aresample={heart.RATE}:first_pts=0,atrim=end_sample={samples},asetpts=N/SR/TB,"
                f"volume={gain}dB,afade=t=in:d=0.015,afade=t=out:st={duration-.08:.6f}:d=0.08,"
                "alimiter=limit=0.82:level=false:latency=true")
     roughcut._run(["-protocol_whitelist", "file", "-f", demux, "-ss", f"{start/1000:.3f}",
@@ -136,11 +191,11 @@ def lift(path, demux, start, frames):
                    f",eq=saturation={1 + (gamma-1)/2:.3f}")
 
 
-def select(root, media, row, frames, work):
+def select(root, media, row, frames, work, heard=None):
     path, checksum = media
     start = round(row["start"] * 1000)
     code = row["episode"]
-    demux = "matroska" if path.suffix.lower() == ".mkv" else "mov"
+    demux = _demux(path)
     assets = root / "assets"
     assets.mkdir(mode=0o700, exist_ok=True)
     gamma, brighten = lift(path, demux, start, frames)
@@ -148,7 +203,9 @@ def select(root, media, row, frames, work):
         raw, proxy = Path(tmp)/"shot.mp4", Path(tmp)/"proxy.mp4"
         roughcut._run(["-protocol_whitelist", "file", "-f", demux, "-ss", f"{start/1000:.3f}",
                        "-threads", "3", "-i", str(path), "-map", "0:v:0", "-an", "-sn", "-dn",
-                       "-map_metadata", "-1", "-map_chapters", "-1", "-vf", f"fps={vertical.FPS},format=yuv420p{brighten}",
+                       # Round up, so no frame is shown before its time. That could flash the next shot at the end of this one.
+                       "-map_metadata", "-1", "-map_chapters", "-1",
+                       "-vf", f"fps={vertical.FPS}:start_time=0:round=up,format=yuv420p{brighten}",
                        "-frames:v", str(frames), "-c:v", "libx264", "-crf", "16", "-preset", "veryfast",
                        "-threads", "3", "-fs", str(excerpts.MAX_BYTES), str(raw)],
                       f"Unable to extract the requested shot from {code}.")
@@ -163,9 +220,9 @@ def select(root, media, row, frames, work):
                        shot_key=key, asset_id=uid(), destinations=[], expires_at=None, cost_usd=None,
                        imported_at=now(), extension=ext, size_bytes=raw.stat().st_size, duration_ms=round(duration*1000),
                        sha256=digest(raw), preview_sha256=digest(proxy))
-        if "original_ms" in row:
+        if heard is not None:
             sound = Path(tmp)/"sound.pcm"
-            _sound(path, demux, start, frames, row.get("gain_db", 0), sound)
+            sound.write_bytes(heard)
             receipt.update(sound_sha256=digest(sound), gain_db=row.get("gain_db", 0))
         clip = excerpts.visual(receipt)
         if "sound_ref" in clip:
@@ -199,6 +256,13 @@ def episode_for(spec, platform, clips):
                 revision=1, state="draft", created_at=now(), tone=spec["tone"], music=spec["music"], destinations=[platform], scenes=scenes)
 
 
+def _says(row):
+    """The show's own words in this scene. A subtitle that runs on over a cut is in both scenes, but its words are in one."""
+    if "original_ms" not in row:
+        return ""
+    return row.get("says", " ".join(" ".join(c["text"].split()) for c in row.get("captions") or []))
+
+
 def build(spec, media, output, *, limits=None):
     """Use a new private studio. Publish the pair locally only when both drafts decode."""
     validate(spec)
@@ -220,8 +284,10 @@ def build(spec, media, output, *, limits=None):
         rows = spec["scenes"]
         edits = [settings(row, n) for row, n in zip(rows, frames)]
         files = locate(media, {s["episode"] for s in rows})
-        clips = [(select(root, files[s["episode"]], s, n, spec["work"]), v, n)
-                 for s, n, v in zip(rows, frames, edits)]
+        heard = sounds(rows, frames, files, Path(tmp))
+        with ThreadPoolExecutor(3) as pool:  # A conversation can need forty shots, and each is a separate trip to the file.
+            made = pool.map(lambda job: select(root, files[job[0]["episode"]], job[0], job[1], spec["work"], job[2]), zip(rows, frames, heard))
+            clips = list(zip(made, edits, frames))
         report = root/"report.json"
         report.write_text(json.dumps(dict(generated_at=now(), offline=True, downloaded_bytes=0,
                                           destinations=list(LABELS.values()), topics=[])))
@@ -239,7 +305,7 @@ def build(spec, media, output, *, limits=None):
             shown = [s for s in rows if platform == "tiktok" or not s.get("extra")]
             vertical.record(root/f"{platform}.mp4", episode["title"], [
                 dict(scene_id=r["scene_id"], start_ms=r["start_ms"], end_ms=r["end_ms"], line=s.get("line", ""),
-                     original="original_ms" in s, shot=s.get("shot", ""),
+                     original="original_ms" in s, joined=s.get("joined", False), says=_says(s), label=s.get("label"), shot=s.get("shot", ""),
                      marks=[dict(kind=m["kind"], start_ms=r["start_ms"]+m["start_ms"], end_ms=r["start_ms"]+m["end_ms"])
                             for m in vertical.settings_for(e)["marks"]])
                 for s, e, r in zip(shown, episode["scenes"], plan["scenes"])], episode["episode_id"], episode["revision"],
