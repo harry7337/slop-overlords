@@ -251,9 +251,9 @@ function openVertical(ep, selected, tab, done) {
     ctx.fillStyle = "#fff8ef";
     if (fields.framing === "fit" && fields.position === "bottom") {
       ctx.font = "italic 24px Georgia, serif";
-      ctx.fillText(fields.label || ep.work.split(" · ")[0].slice(0,55),w/2,112,w*.8);
+      ctx.fillText(fields.label || ep.work.split(" · ")[0].slice(0,55),w/2,144,w*.8);
       ctx.fillStyle = "#ffcd38";
-      ctx.fillRect(w/2-24,139,48,3);
+      ctx.fillRect(w/2-24,171,48,3);
       ctx.fillStyle = "#fff8ef";
     }
     ctx.font = "italic 27px Georgia, serif";
@@ -276,8 +276,8 @@ function openVertical(ep, selected, tab, done) {
       ctx.lineWidth = 5;
       ctx.strokeStyle = "#101413";
       ctx.fillStyle = "#fff8ef";
-      ctx.strokeText(fields.label,w/2,112,w*.8);
-      ctx.fillText(fields.label,w/2,112,w*.8);
+      ctx.strokeText(fields.label,w/2,144,w*.8);
+      ctx.fillText(fields.label,w/2,144,w*.8);
     }
     const active = c => c && c.start_ms <= current && current < c.end_ms;
     const mark = fields.marks.find(active);
@@ -293,7 +293,7 @@ function openVertical(ep, selected, tab, done) {
       ctx.fillStyle = "#fff8ef";
       ctx.textAlign = "center";
       lines.forEach((t,i) => {
-        const y = (fields.position === "top" ? 95 : 745) + size*.3 + (i-(lines.length-1)/2)*size;
+        const y = (fields.position !== "top" ? 745 : active(fields.diagram) ? 95 : 161) + size*.3 + (i-(lines.length-1)/2)*size;
         ctx.strokeText(t,264,y);
         ctx.fillText(t,264,y);
       });

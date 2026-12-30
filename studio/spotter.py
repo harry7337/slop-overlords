@@ -38,7 +38,7 @@ TALK = (1500, 24000)  # The shortest and longest exchange that may play with its
 ROOM = 4000  # Sound to hear either side of the shots an exchange was picked from. Its first word may start before them.
 SLIVER = 500  # Less of another shot than this, at either end of an exchange, looks like a mistake.
 VIEW_MS = 1200  # The shortest time a conversation stays on one person before the crop moves to the other.
-LOW, HIGH = (730, 825), (50, 150)  # Where two lines of subtitles sit at the bottom or the top, in thousandths of the height.
+LOW, HIGH = (730, 825), (125, 210)  # Where two lines of subtitles sit at the bottom or the top, in thousandths of the height.
 NEAR_MS = 180000  # How far either side of a quote to look when a story is about one scene.
 SOUND = {None: "not decided yet", "narration": "narrated, with an exchange or two where the show says it better",
          "dialogue": "mostly the show's own dialogue. The exchanges matter most here, and the shots only have to cover the opening, the links and the ending"}
@@ -1071,7 +1071,7 @@ def _under(face, band, top=0, low=1):
 
 
 def raised(path, talk):
-    """Where a phone crop would put the subtitles over a mouth, that shot gets them at the top, if no face is there."""
+    """Where a phone crop would put the subtitles over a mouth, that shot gets them at the top, if that hides no more than a forehead."""
     shots = [p for e in talk for p in e["parts"] if "pan" in p and p["captions"]]
     with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(3) as pool:
         def one(n, p):
@@ -1081,7 +1081,7 @@ def raised(path, talk):
         seen = iter(qa.faces([still for some in stills for still in some]) or [])
     for p, some in zip(shots, stills):
         faces = [face for _ in some for face in next(seen, [])]
-        if any(face["h"] > 80 and _under(face, LOW, .7, .95) for face in faces) and not any(_under(face, HIGH) for face in faces):
+        if any(face["h"] > 80 and _under(face, LOW, .7, .95) for face in faces) and not any(_under(face, HIGH, .15) for face in faces):
             p["position"] = "top"
 
 

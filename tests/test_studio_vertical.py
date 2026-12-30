@@ -66,6 +66,18 @@ class CueTests(unittest.TestCase):
         self.assertEqual([re.sub(r"\{.*?\}", "", line.split(",,", 1)[1].split(",", 4)[-1]) for line in drawn.splitlines() if ",Title," in line or ",Caption," in line],
                          ["2004 film", "2026 series", "Test show"])
 
+    def test_nothing_sits_behind_the_apps_own_tabs(self):
+        cue = dict(start_ms=0, end_ms=1000, text="Two lines\nup here")
+        scene = dict(start_ms=0, end_ms=1000, duration_ms=1000, shot_ms=1000, captions=[cue])
+        def heights(diagram=None, **changes):
+            drawn = vertical._overlays(dict(work="Test show", scenes=[dict(vertical=dict(vertical.DEFAULT, **changes))]), dict(scenes=[dict(scene, diagram=diagram)]))
+            return [(int(y), int(size)) for y, size in re.findall(r"\\pos\(\d+,(\d+)\)\\fs(\d+)", drawn)]
+        for changes, lines in ((dict(position="top", framing="fill"), 2), (dict(label="2004 film", framing="fill"), 1), ({}, 1)):
+            y, size = heights(**changes)[0]
+            self.assertGreaterEqual(y - lines*size/2, vertical.TABS-1, changes)
+        with patch.object(vertical.diagram, "events", return_value=[]):  # A diagram needs the room, so its subtitles stay above it.
+            self.assertEqual(heights(diagram=dict(kind="map"), position="top", framing="fill")[0][0], 190)
+
     def test_automatic_phrases_keep_every_word_and_fit_the_editor_limits(self):
         for text in ("A few seconds later, it towers over the crowd.",
                      "Wait. Did it leave the tickets at home? " * 4,
@@ -198,11 +210,11 @@ class VerticalTests(unittest.TestCase):
         self.assertIn("bt709", info)
         frames, large = self.frames(path), self.frames(path, 270, 480)
         self.assertEqual(len(frames), sum(r["frames"] for r in timeline["scenes"]))
-        # The ring sits above the picture, so only it is yellow here. It moves right, then leaves.
-        early, late = self.amber(large[3], 76, 116, 270), self.amber(large[9], 76, 116, 270)
+        # The ring sits between the header and the picture, so only it is yellow here. It moves right, then leaves.
+        early, late = self.amber(large[3], 90, 116, 270), self.amber(large[9], 90, 116, 270)
         self.assertTrue(early and late)
         self.assertLess(max(early), min(late))
-        self.assertFalse(self.amber(large[14], 76, 116, 270))
+        self.assertFalse(self.amber(large[14], 90, 116, 270))
         # The second shot starts with its square on the opposite side.
         cut = timeline["scenes"][0]["frames"]
         self.assertLess(max(self.amber(frames[2], 30, 60)), 15)

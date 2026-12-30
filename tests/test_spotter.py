@@ -25,6 +25,10 @@ TALK = [(500, 1400, "Who ate my pie?"), (1700, 3300, "It was the dog. I saw him.
 SRT = "1\n00:00:00,400 --> 00:00:01,900\n<i>Where did it\ngo?</i>\n\n2\n00:00:11,500 --> 00:00:13,000\nOver there, on the ladder.\n"
 
 
+def tearDownModule():
+    pass  # Python 3.9 forgets the cleanups below without this.
+
+
 def setUpModule():
     global SHARED, EPISODE, CHAT
     try:
@@ -335,13 +339,13 @@ class SpotterTests(unittest.TestCase):
         lines = [dict(start_ms=100, end_ms=800, text="Who?"), dict(start_ms=900, end_ms=1600, text="Me?")]
         part = lambda **changes: dict(dict(start=.2, original_ms=1700, pan=.2, captions=lines), **changes)
         usual, low = dict(x=200, y=200, w=500, h=350), dict(x=50, y=430, w=780, h=440)
-        above, aside = dict(x=300, y=40, w=200, h=150), dict(low, x=720, w=200)
-        parts = [part(), part(), part(captions=[]), part(), part(), part()]
+        above, aside, tall = dict(x=300, y=140, w=200, h=150), dict(low, x=720, w=200), dict(x=100, y=180, w=700, h=700)
+        parts = [part(), part(), part(captions=[]), part(captions=lines[:1]), part(), part(), part()]
         del parts[-1]["pan"]  # On a full frame they sit below the picture.
-        with patch.object(qa, "faces", return_value=[[], [low], [usual], [usual], [low], [above], [aside], []]) as faces:
+        with patch.object(qa, "faces", return_value=[[], [low], [usual], [usual], [tall], [low], [above], [aside], []]) as faces:
             spotter.raised(CHAT, [dict(parts=parts[:3]), dict(parts=parts[3:])])
-        self.assertEqual([p.get("position") for p in parts], ["top", None, None, None, None, None])
-        self.assertEqual(len(faces.call_args.args[0]), 8)  # One still in the middle of each line.
+        self.assertEqual([p.get("position") for p in parts], ["top", None, None, "top", None, None, None])  # A forehead may be crossed.
+        self.assertEqual(len(faces.call_args.args[0]), 9)  # One still in the middle of each line.
         alone = part()
         spotter.raised(CHAT, [dict(parts=[alone])])  # Without Apple's tools they stay where they are.
         self.assertNotIn("position", alone)

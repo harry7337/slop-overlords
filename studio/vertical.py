@@ -14,7 +14,8 @@ from . import diagram, heart, importer, music, roughcut, story
 
 FPS = roughcut.FPS
 TIMED = f"fps={FPS}:start_time=0:round=up"  # Never shows a frame before its time, or a shot could end on a flash of the next.
-VERSION = "portrait-v8"
+VERSION = "portrait-v9"
+TABS = 240  # The apps draw their own tabs over the top of a video. Guides for TikTok ads keep this much clear, so lettering starts below it.
 # Encoding lifts a sudden sound by up to 1.4 dB, so an explosion needs headroom that loudnorm alone does not leave.
 LOUD = "loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,alimiter=limit=0.75:level=false:latency=true"
 DEFAULT = dict(framing="fit", pan_x=500, pan_y=500, position="bottom", captions=None, marks=[], diagram=None, label=None)
@@ -321,11 +322,11 @@ def _overlays(episode, timeline):
         t, end = row["start_ms"], row["end_ms"]
         bottom = settings["position"] == "bottom"
         if settings["label"] and settings["framing"] == "fill":  # On the picture itself, so it needs the subtitles' outline.
-            add(1, "Caption", t, end, rf"{{\pos(540,208)\fs{_size(settings['label'],64)}}}" + _literal(settings["label"]))
+            add(1, "Caption", t, end, rf"{{\pos(540,{TABS+32})\fs{_size(settings['label'],64)}}}" + _literal(settings["label"]))
         elif settings["framing"] == "fit" and bottom:
             title = settings["label"] or work
-            add(0, "Title", t, end, rf"{{\pos(540,208)\fs{_size(title,52)}}}" + _literal(title))
-            add(0, "Mark", t, end, r"{\pos(492,278)\bord0\shad0\p1}m 0 0 l 96 0 96 6 0 6")
+            add(0, "Title", t, end, rf"{{\pos(540,{TABS+32})\fs{_size(title,52)}}}" + _literal(title))
+            add(0, "Mark", t, end, rf"{{\pos(492,{TABS+102})\bord0\shad0\p1}}m 0 0 l 96 0 96 6 0 6")
         # If the line outlasts the shot, visibly separate commentary from evidence.
         tail = t + row["shot_ms"]
         if row["duration_ms"]-row["shot_ms"] > HOLD_MS:
@@ -339,7 +340,7 @@ def _overlays(episode, timeline):
                 add(*event)
         for cue in row["captions"]:
             text = cue["text"]
-            pos = 1490 if bottom else 190
+            pos = 1490 if bottom else 190 if row["diagram"] else TABS+82  # A diagram fills the picture below its subtitles.
             add(9, "Caption", t+cue["start_ms"], t+cue["end_ms"],
                 rf"{{\pos(528,{pos})\fs{_size(text,82)}}}" + _literal(text))
     return "".join(lines)
