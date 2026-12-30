@@ -15,6 +15,23 @@ Build a private local workflow for **up to five new stories per batch, four batc
 
 ## Current progress
 
+**The 10:00 batch on 30 December 2026, finished by hand.** The creator asked in a Claude chat for that day's missed videos to be made and published. The 10:00 slot was still open, so the work ran inside it with fresh Claude agents through the handoff route. The picker ranked eight film and TV ideas with no footage ready, so all five stories were original animation.
+
+| Story | QA | TikTok | YouTube |
+| --- | --- | --- | --- |
+| The marathon that took 54 years | Passed in full, version three | [Live](https://tiktok.com/@cloudxbye5e/video/7725070505815870759) | Held by the daily cap |
+| The trains too wide for France | Passed in full, version four | [Live](https://tiktok.com/@cloudxbye5e/video/7725073536439749921) | Held by the daily cap |
+| Third pair | Passed in full, version seven | Failed. The connection to Buffer dropped during the upload and nothing was posted | Held by the daily cap |
+| Fourth pair | Held. YouTube passed, TikTok has a picture fix after version five. The kit draws every person with one skin colour | Not sent | Not sent |
+| Fifth pair | Held. The drawing kit can't show its subject clearly | Not sent | Not sent |
+
+- **The batch stopped there.** By the rules a failed delivery ends the slot, so no other post was attempted. Nothing was retried and no record was edited. `./publisher status` confirmed the two live posts. The third failed while the file was uploading, which is before Scout asks Buffer to make a post.
+- **What the reviewers caught.** Nearly every fix was in the picture, not the words. Examples are a wrong flag, a label that didn't match its figure and cards that seemed to show two different dates. Drawing stills from the script before rendering caught others early.
+- **Voice checks.** The Mac noted that it heard "1,300" as "thirteen" and, once, "50 million" as "five hundred thousand". Transcribing those lines on their own gave the right numbers, and the opening audio matched an earlier cut.
+- **Same script, same file.** Rendering an unchanged YouTube cut again gave an identical file.
+- **Unverified.** Nobody has watched or listened to these cuts in full, and no native speaker has read the translations.
+- **Next.** The creator decides whether to send the third pair's TikTok cut again. Its YouTube cut waits in the held queue. The fourth pair needs skin and hair colours in `studio/toon.py`, and the fifth needs new props.
+
 **Batch diagnosis on 30 December 2026.** Two early attempts reached the guard outside the 45-minute window while the Mac was cycling through sleep. The first active run resumed on request. In the restricted environment the local model returned ten empty replies and both live feeds failed. With access to the model and feeds the picker produced eight ranked ideas and no ready footage. Two original animated pairs were held after one correction each. No uploads. Private evidence and reviews remain in the batch workspace.
 
 The picker now reports aggregate reasons and feed outages. Animation research can use supplied pages during a Wikipedia outage. The writing guide explains label scale. Next, check the next awake run for model replies and timely startup. The guard, permissions and publishing rules are unchanged.
