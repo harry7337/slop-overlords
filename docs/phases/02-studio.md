@@ -63,8 +63,8 @@ A run has three steps. Each command names a folder. Give a fresh agent only its 
 | Step | The agent sees | The agent decides | The Mac decides |
 | --- | --- | --- | --- |
 | `find` | One numbered still per shot, with lengths, dialogue and sudden sounds | 28 to 40 shots the story needs | Where every shot starts and ends |
-| `describe` | Each shot frame by frame under a ruler | What is visible, the part worth using, and the edges of everything it names | The crop, or the full frame when no crop holds everything |
-| `check` | The exact crop and the full picture, without the story idea | Whether each description, crop and sound moment is right | A wrong description is replaced by the checker's correction, or the shot is left out. A crop that loses something becomes the full frame |
+| `describe` | Each shot frame by frame under a ruler | What is visible, the part worth using, and the edges of everything it names. A shot carried by one face or thing also gets a tight version, whose id ends in `-close` | The crop, or the full frame when no crop holds everything |
+| `check` | The exact crop and the full picture, without the story idea | Whether each description, crop and sound moment is right | A wrong description is replaced by the checker's correction, or the shot is left out. A crop that holds for only part of the shot is kept for that part, and one that never holds becomes the full frame |
 
 The last `--finish` writes `shots.json` and `report.md`, which lists every shot left out or changed and why. Then use the list.
 
@@ -74,7 +74,10 @@ The last `--finish` writes `shots.json` and `report.md`, which lists every shot 
 
 - **Cuts.** Two stretches either side of a cut never share a shot. FFmpeg scores every frame change, and a cut is a jump that lasts one frame, so cuts between two dark shots count and a fast arm doesn't. Fast action and flashing lights hide cuts from that score, so the Mac also compares thumbnails of neighbouring frames. When unsure it splits the shot. A take over 12 seconds is split into numbered pieces.
 - **Dialogue.** A text subtitle track or an `.srt` beside the episode is used if it covers the whole episode. Blu-ray subtitles are pictures and forced tracks hold only foreign lines, so those episodes are transcribed on this Mac. Expect wrong names.
-- **Crops.** `pan` is set only when everything the description names fits the crop at the start, middle and end. Otherwise it is left out, and Crafter uses the full frame.
+- **Crops.** A full frame is only a strip across a phone: about a third of the screen for TV, and under a quarter for a widescreen film. So the spotter looks for a close crop as well.
+  - `pan` is set when everything the description names fits the crop at the start, middle and end. The describer is told how wide a crop is for this picture.
+  - A `-close` version may let go of lesser things, then of its last moments, because the full version is listed too. With no crop that holds for a second, it is left out as a duplicate.
+  - The checker sees the exact crop and has the last word.
 - **Original sound.** `original_ms` needs something sudden in the sound, no word cut in half, and enough level to sit beside Heart. `gain_db` is measured. The checker must also see an action that carries the moment.
 - **Speed.** The first idea from a 47 minute episode takes 40 to 80 seconds to set up. The study is kept in `.studio/episodes/`, so the next idea takes about 5.
 - **What leaves the Mac.** Small stills, the episode's dialogue and the idea go to the agent. Paths, episode codes, clock times, video and audio stay here. To run all three steps through Codex, replace `--handoff` with `--frames`, which is your consent to send the stills.
@@ -112,7 +115,7 @@ The first makes two TV cuts, the second one animated cut for both platforms, and
 ./crafter --revise .studio/crafter-runs/<run> --review .studio/qa-runs/<youtube review> --review .studio/qa-runs/<tiktok review>
 ```
 
-Some faults start in the shot list, such as a wrong description, a cut hidden inside a shot or a crop that loses the action. Correct a copy of the list and add `--shots corrected.json`. Crafter is told that the list changed. With a widescreen film, look for a phone crop the spotter left out, because the full frame fills under a quarter of the screen. Check the crop at the start, middle and end before adding it.
+Some faults start in the shot list, such as a wrong description, a cut hidden inside a shot or a crop that loses the action. Correct a copy of the list and add `--shots corrected.json`. Crafter is told that the list changed. To add a crop the spotter missed, check it at the start, middle and end first.
 
 It refuses a review of a different file, or one with nothing to fix. Allow one correction, then show the creator what is left.
 

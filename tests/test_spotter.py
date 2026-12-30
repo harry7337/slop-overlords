@@ -147,13 +147,14 @@ class SpotterTests(unittest.TestCase):
             described(3, "a-guess", "A man hides in the dark.", [dict(what="man", at=STILL)]),
             described(3, "no-name", "It is dark.", [dict(what="cat", at=STILL)])]))
         middle = spotter.read_json(run/"described.json")
-        self.assertEqual([d["id"] for d in middle["dropped"]], ["no-name"])
+        self.assertEqual(middle["dropped"], [])  # Positions for something unnamed cost the crop, not the shot.
         self.assertEqual(middle["notes"], ["box-drifts: no original sound. Nothing sudden is heard there."])
         self.assertEqual({s["id"]: "pan" in s for s in middle["shots"]},
-                         {"box-drifts": True, "a-guess": True, "box-still": True, "box-bangs": True, "box-crosses": False})
+                         {"box-drifts": True, "a-guess": True, "box-still": True, "box-bangs": True, "box-crosses": False, "no-name": False})
         self.reply(run, dict(shots=[verdict("box-bangs", crop="keeps", sound="fits"), verdict("box-still", crop="loses", problem="Too near the edge."),
                                     verdict("box-drifts", crop="keeps", description="wrong", problem="It is grey.", correction="A pale box  drifts."), verdict("box-crosses"),
-                                    verdict("a-guess", description="wrong", crop="loses", problem="There is no man.")]))
+                                    verdict("a-guess", description="wrong", crop="loses", problem="There is no man."),
+                                    verdict("no-name", description="wrong", problem="Nothing can be seen.")]))
         made = spotter.read_json(run/"shots.json")
         self.assertEqual([(s["id"], round(s["start"], 1), s["available_ms"], "pan" in s) for s in made["shots"]],
                          [("box-drifts", 0, 2900, True), ("box-still", 8, 2900, False), ("box-bangs", 8.4, 2500, True), ("box-crosses", 11, 2900, False)])
@@ -191,6 +192,59 @@ class SpotterTests(unittest.TestCase):
             (files,), _ = spotter._frames(EPISODE, 8000, [0, 1500, 2900], [f"{spotter._crop(where)},scale=36:64,format=gray"], self.root, f"t{found}")
             for file in files:
                 self.assertEqual(sum(v > 200 for v in self.pixels(file)) > 40, found, (where, file.name))
+
+    def test_a_widescreen_film_keeps_its_close_crops(self):
+        film = 2.4
+        self.assertEqual(round(spotter.crop_width(film)), 23)
+        for what, text, found in (("Snape's face", "Snape's pale face above his wand.", True), ("the wolf's head and chest", "The wolf's head and hairy chest.", True),
+                                  ("Snape’s face", "Snape's face.", True), ("cat", "It is dark, so concatenate.", False), ("Ron", "Hermione stares.", False)):
+            self.assertEqual(spotter.named(what, text), found, what)
+        teacher, girl, boy = (dict(what=w, at=[[0, *a], [340, *b], [688, *c]]) for w, a, b, c in (
+            ("teacher", (69, 76), (67, 73), (67, 73)), ("girl", (54, 63), (54, 62), (50, 60)), ("boy", (64, 69), (64, 69), (61, 66))))
+        self.assertIsNone(spotter.pan_for([teacher, boy, girl], 0, 688, film))
+        pan, end = spotter.tighten([teacher, boy, girl], 0, 688, film)  # The girl at the edge is let go. The teacher and boy fill the phone.
+        self.assertEqual(end, 688)
+        self.assertTrue(pan*(100-23.4) <= 61 and pan*(100-23.4)+23.4 >= 76, pan)
+        drifts = [dict(what="wolf", at=[[0, 42, 52], [2000, 44, 54], [3000, 60, 70], [4000, 80, 90]])]
+        self.assertIsNone(spotter.pan_for(drifts, 0, 4000, film))
+        pan, end = spotter.tighten(drifts, 0, 4000, film)  # The first part holds, so only the end goes.
+        self.assertTrue(2000 <= end <= 3000 and pan is not None, end)
+        self.assertEqual(spotter.tighten([dict(what="car", at=[[0, 0, 10], [500, 45, 55], [1000, 90, 100]])], 0, 1000, film), (None, 1000))
+
+    def test_tight_versions_and_crops_that_hold_in_part_become_their_own_entries(self):
+        run = self.begin()
+        self.reply(run, dict(picks=[dict(shot=n, why="Needed.") for n in (4, 1, 5)]))
+        self.assertIn('"phone_width": 32', (run/"describe"/"prompt.md").read_text())
+        still, crossing = [dict(what="white box", at=STILL)], [dict(what="white box", at=[[0, 0, 7], [1500, 42, 49], [2900, 81, 88]])]
+        self.reply(run, dict(shots=[
+            described(4, "box-still", "A white box sits still.", still),
+            described(1, "box-drifts", "A white box drifts right.", [dict(what="white box", at=[[0, 18, 26], [1500, 28, 35], [2900, 37, 44]])]),
+            described(5, "box-crosses", "A white box crosses the room.", crossing),
+            described(5, "box-crosses-close", "A white box.", crossing),
+            described(4, "box-still-close", "A white box.", still)]))
+        middle = spotter.read_json(run/"described.json")
+        self.assertEqual([d["id"] for d in middle["dropped"]], ["box-crosses-close"])  # Too fast to hold for a second, and listed in full.
+        with self.assertRaisesRegex(ValueError, "box-drifts doesn't match"):
+            self.reply(run, dict(shots=[verdict("box-still", crop="keeps"), verdict("box-still-close", crop="keeps"),
+                                        verdict("box-drifts", crop=[1800, 0]), verdict("box-crosses")]))
+        self.reply(run, dict(shots=[
+            verdict("box-still", crop="keeps"),
+            verdict("box-still-close", crop=[400, 2920], problem="It starts cut off.", correction="A white box, whole."),
+            verdict("box-drifts", crop=[0, 1800], problem="It drifts out.", correction="A box begins to drift."), verdict("box-crosses")]))
+        made = {s["id"]: s for s in spotter.read_json(run/"shots.json")["shots"]}
+        self.assertEqual({k: (round(s["start"], 1), s["available_ms"], "pan" in s, s["description"]) for k, s in made.items()}, {
+            "box-drifts-close": (0, 1800, True, "A box begins to drift."), "box-drifts": (0, 2900, False, "A white box drifts right."),
+            "box-still": (8, 2900, True, "A white box sits still."), "box-still-close": (8.4, 2500, True, "A white box, whole."),
+            "box-crosses": (11, 2900, False, "A white box crosses the room.")})
+        self.assertIn("box-drifts-close: phone crop for 1.8 s of the shot. It drifts out.", (run/"report.md").read_text())
+
+    def test_a_stretch_too_short_to_use_leaves_the_full_frame(self):
+        shot = dict(id="box", episode="S01E02", start=8, available_ms=2900, description="A box.", pan=.5)
+        for name, changes in (("short", dict(crop=[0, 900], correction="A box.")), ("unsaid", dict(crop=[0, 2000]))):
+            folder = self.folder(name)
+            (folder/"answer.md").write_text(json.dumps(dict(shots=[verdict("box", problem="It leaves.", **changes)])))
+            (kept,), dropped, notes = spotter.judge(folder, [shot])
+            self.assertEqual((kept, dropped, notes), ({k: v for k, v in shot.items() if k != "pan"}, [], ["box: full frame only. It leaves."]))
 
     def test_original_sound_needs_a_bang_whole_words_and_enough_level(self):
         shot, line = dict(start=8.4, available_ms=2500), dict(text="Hey", start_ms=9100, end_ms=9500)
