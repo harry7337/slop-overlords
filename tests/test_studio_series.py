@@ -197,6 +197,15 @@ class SeriesTests(unittest.TestCase):
         self.assertGreater(min(peaks), .8*max(peaks))
         self.assertLess(max(abs(b-a) for a, b in zip(samples, samples[1:])), 1.25*max(peaks)*2*3.1416*500/24000)
 
+    def test_two_stretches_of_original_sound_each_play_their_own(self):
+        subprocess.run([ffmpeg(), "-loglevel", "error", "-f", "lavfi", "-i", "color=c=gray:size=64x36:r=24:d=6", "-f", "lavfi", "-i",
+                        "aevalsrc='0.1*sin(2*PI*if(lt(t,3),400,1200)*t)':d=6:s=48000", "-c:v", "libx264", "-c:a", "aac", str(self.file)], check=True, timeout=30)
+        beat = dict(episode="S01E01", original_ms=1000)
+        low, between, high = series.sounds([dict(beat, start=1.0), dict(line="Between."), dict(beat, start=4.0)], [24]*3, {"S01E01": (self.file, "")}, self.root)
+        self.assertIsNone(between)
+        turns = [sum((a < 0) != (b < 0) for a, b in zip(x, x[1:])) for x in (memoryview(low).cast("h"), memoryview(high).cast("h"))]
+        self.assertTrue(780 < turns[0] < 820 and 2350 < turns[1] < 2450, turns)  # Twice each tone's pitch.
+
     @patch.object(series, "TARGETS", {})
     @patch.object(series.vertical, "takes", return_value=([], 0))
     def test_original_sound_never_outlasts_its_shot(self, takes):

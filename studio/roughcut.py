@@ -17,7 +17,8 @@ MOST = 60  # Scenes in one cut. A conversation uses one for each of its shots.
 
 def _run(args, error, *, cwd=None, timeout=60):
     try:
-        return subprocess.run([ffmpeg(), "-nostdin", "-hide_banner", "-nostats", "-xerror",
+        # Without -y, FFmpeg keeps a file that is already there and still reports success.
+        return subprocess.run([ffmpeg(), "-nostdin", "-y", "-hide_banner", "-nostats", "-xerror",
                                *args], capture_output=True, timeout=timeout, cwd=cwd, text=True,
                               errors="replace", check=True)
     except DiscoveryError as exc:
