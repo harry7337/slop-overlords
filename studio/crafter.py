@@ -22,7 +22,8 @@ Each scene selects one shot by its exact id. Use {"id":"...", "line":"..."} for 
 or {"id":"...", "original":true} for original sound, only where the list gives original_ms. Any other shot needs a line.
 Use each id at most once.
 An entry with "says" is an exchange. It is always original, plays whole for its original_ms, and brings its own
-subtitles and framing, so give it no line, pan or marks.
+subtitles and framing, so give it no line, pan or marks. It can have a label. Its subtitles are already placed
+clear of faces, so give it a position only to overrule that.
 Set "extra":true on the scenes added only for TikTok. All others play on both platforms.
 An optional pan is null for full frame, or 0..1 for the horizontal crop. Leave it out to use the supplied one.
 Optional position for the subtitles is top, or bottom if you leave it out. Optional label is up to 24 characters
@@ -41,6 +42,7 @@ for one or two more on TikTok, and put the strongest line as early as you can. H
 know, links the exchanges and lands the ending.
 Keep each of those to one short line, or two at most. Never have Heart repeat or explain what the scene just said.""")
 MOST = 24  # Decisions in one plan. An exchange is one of them, however many shots it has.
+LABEL_MS = 1500  # Long enough to read a label.
 ANIMATION = """Return only a script JSON object per the provided story format.
 Choose a tone from """ + ", ".join(story.TONES) + """. Write one "line" per scene, never separate youtube and tiktok lines,
 because one cut goes to both platforms. Use about 195 words.
@@ -101,11 +103,15 @@ def expanded(pick, decision):
     """An exchange becomes one scene for each camera shot, over a single unbroken take of its sound."""
     if decision.get("original") is not True or decision.keys() & {"line", "pan", "marks"}:
         raise ValueError(f"{pick['id']} is an exchange. It only plays with its own sound and framing.")
-    asked = {k: decision[k] for k in ("position", "label") if k in decision}
-    return [dict(episode=pick["episode"], start=part["start"], shot=part["description"], pan=part.get("pan"), extra=decision.get("extra", False),
-                 original_ms=part["original_ms"], gain_db=pick.get("gain_db", 0), speech=True, joined=n > 0,
-                 captions=part["captions"], says=part["words"], **(asked or {k: part[k] for k in ("position",) if k in part}))
-            for n, part in enumerate(pick["parts"])]
+    asked, rows, seen = {k: decision[k] for k in ("position", "label") if k in decision}, [], 0
+    for n, part in enumerate(pick["parts"]):
+        # A label and raised subtitles both need the top. So the label goes first, and once it has been read, a clear mouth matters more.
+        raised = "position" in part and "position" not in asked and ("label" not in asked or seen >= LABEL_MS)
+        seen += 0 if raised else part["original_ms"]
+        rows.append(dict(episode=pick["episode"], start=part["start"], shot=part["description"], pan=part.get("pan"), extra=decision.get("extra", False),
+                         original_ms=part["original_ms"], gain_db=pick.get("gain_db", 0), speech=True, joined=n > 0,
+                         captions=part["captions"], says=part["words"], **(dict(position=part["position"]) if raised else asked)))
+    return rows
 
 
 def limits(plan, choices):

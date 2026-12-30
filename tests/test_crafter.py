@@ -151,15 +151,20 @@ class CrafterTests(unittest.TestCase):
         self.assertEqual((meta["kind"], meta["sound"]), ("A scene worth hearing", "dialogue"))
 
     def test_an_exchange_keeps_its_subtitles_where_the_spotter_put_them_unless_told(self):
-        talk = self.talk()
-        talk["parts"][1]["position"] = "top"
-        choices = crafter.shot_choices(dict(shots=[*self.catalog["shots"], talk]))
-        def placed(**asked):
+        def placed(first=None, **asked):
+            talk = self.talk()
+            talk["parts"][1]["position"] = "top"
+            talk["parts"][0].update(first or {})
+            choices = crafter.shot_choices(dict(shots=[*self.catalog["shots"], talk]))
             plan = dict(self.plan, scenes=[*self.plan["scenes"], dict(id="row", original=True, **asked)])
-            return [s.get("position") for s in crafter.tv_script(plan, "Fixture", choices)["scenes"][-2:]]
-        self.assertEqual(placed(), [None, "top"])
-        self.assertEqual(placed(position="bottom"), ["bottom", "bottom"])
-        self.assertEqual(placed(label="2004 film"), [None, None])  # A label takes the top.
+            return [(s.get("position"), s.get("label")) for s in crafter.tv_script(plan, "Fixture", choices)["scenes"][-2:]]
+        self.assertEqual(placed(), [(None, None), ("top", None)])
+        self.assertEqual(placed(position="bottom"), [("bottom", None)]*2)
+        # Both need the top. The label is read first, then the subtitles keep a mouth clear.
+        for first in ({}, dict(position="top")):
+            self.assertEqual(placed(first, label="2004 film"), [(None, "2004 film"), ("top", None)])
+        with patch.object(crafter, "LABEL_MS", 4001):
+            self.assertEqual(placed(label="2004 film"), [(None, "2004 film")]*2)
 
     def test_an_exchange_cannot_be_spoken_over_or_reframed(self):
         choices = crafter.shot_choices(dict(shots=[*self.catalog["shots"], self.talk()]))
