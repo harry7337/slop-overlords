@@ -357,6 +357,10 @@ class SpotterTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, reason):
                 spotter.timed(bad, said([(0, 600, "Good morning to you."), (900, 2000, "Expecto patronum he cried out loud."), (2400, 3000, "Then it fled.")]))
 
+    def test_scanned_subtitles_get_their_capital_i_back(self):
+        srt = "1\n00:00:01,000 --> 00:00:02,000\nl-l'll ask. lt's late, l think.\n\n2\n00:00:03,000 --> 00:00:04,000\nLive a little, love. C'est l'amour.\n"
+        self.assertEqual([line["text"] for line in spotter._lines(srt)], ["I-I'll ask. It's late, I think.", "Live a little, love. C'est l'amour."])
+
     def test_words_the_mac_missed_come_from_the_subtitles_or_are_left_off(self):
         heard = said([(0, 500, "No."), (3000, 5000, "Point it at the wardrobe"), (6000, 7000, "Well done, everyone.")])
         lines = [dict(text="No.", start_ms=0, end_ms=500), dict(text="Point it at the wardrobe...", start_ms=2900, end_ms=5000),

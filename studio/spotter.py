@@ -159,11 +159,15 @@ def _plain(words):
     return re.sub(r"(?<!\S)[-–—](?=[^\W_]|[\"'“‘])", "", _aloud(words))
 
 
+# Subtitles scanned from a disc often have a small L for a capital I, as in "lt's" and "l'm". No English word starts that way.
+SCANNED = re.compile(r"(?<![\w'’])l(?![aeiouylA-Z0-9]|['’](?!(?:m|ll|d|ve)\b))")
+
+
 def _lines(srt):
     lines = []
     for *clock, text in re.findall(r"(\d+):(\d\d):(\d\d),(\d{3}) --> (\d+):(\d\d):(\d\d),(\d{3})[^\n]*\n(.*?)(?=\n\s*\n|\Z)", srt, re.S):
         a, b = ([int(v) for v in clock[i:i+4]] for i in (0, 4))
-        text = _aloud(text)
+        text = SCANNED.sub("I", _aloud(text))
         if re.search(r"\w", text):
             lines.append(dict(text=text, start_ms=((a[0]*60+a[1])*60+a[2])*1000+a[3], end_ms=((b[0]*60+b[1])*60+b[2])*1000+b[3]))
     return lines
