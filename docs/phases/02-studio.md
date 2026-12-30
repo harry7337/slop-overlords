@@ -112,7 +112,7 @@ The first makes two TV cuts, the second one animated cut for both platforms, and
 ./crafter --revise .studio/crafter-runs/<run> --review .studio/qa-runs/<youtube review> --review .studio/qa-runs/<tiktok review>
 ```
 
-Some faults start in the shot list, such as a wrong description, a cut hidden inside a shot or a crop that loses the action. Correct a copy of the list and add `--shots corrected.json`. Crafter is told that the list changed.
+Some faults start in the shot list, such as a wrong description, a cut hidden inside a shot or a crop that loses the action. Correct a copy of the list and add `--shots corrected.json`. Crafter is told that the list changed. With a widescreen film, look for a phone crop the spotter left out, because the full frame fills under a quarter of the screen. Check the crop at the start, middle and end before adding it.
 
 It refuses a review of a different file, or one with nothing to fix. Allow one correction, then show the creator what is left.
 

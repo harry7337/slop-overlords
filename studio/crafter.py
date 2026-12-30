@@ -26,7 +26,8 @@ if suitable. Optional position is top or bottom for subtitles. Only with known c
 marks like [{"kind":"ring","start_ms":200,"end_ms":900,"x":500,"y":400,"to_x":500,"to_y":400}]
 in local scene time with integer positions 0..1000. Use ring or arrow. No other keys.
 Aim for 125–135 shared words plus 60–65 extra words. Playful Heart reads about 3 words/s
-with a pause per line. Respect the available shot lengths. Include at least one extra scene.
+with a pause per line. Respect the available shot lengths. Use at most 24 scenes in all, with at
+least one extra.
 No markdown fences. Never specify an episode path or invent timecodes."""
 ANIMATION = """Return only a script JSON object per the provided story format.
 Choose a tone from """ + ", ".join(story.TONES) + """. Write one "line" per scene, never separate youtube and tiktok lines,
