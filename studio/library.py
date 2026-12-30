@@ -41,6 +41,19 @@ def _videos(root):
             yield path, parts
 
 
+def whole(path):
+    """Whether all of a file has arrived. A download shows its full size from the start, with a gap where the rest will go."""
+    held = path.stat()
+    if 0 < held.st_blocks*512 < held.st_size*.99:  # Some disks don't count blocks and report none.
+        return False
+    with path.open("rb", buffering=0) as file:
+        for n in range(64):
+            file.seek(max(0, held.st_size-4096)*n//63)
+            if not any(file.read(4096)):
+                return False
+    return True
+
+
 def _subtitles(video):
     """The fullest English .srt beside the video or in its Subtitles folder. A forced track only covers foreign lines."""
     found = []
@@ -74,7 +87,11 @@ def shelf(folders, lists=LISTS):
             title = titled(parts[0] if len(parts) > 1 else path.stem)[0] or titled(path.stem[:len(before)])[0]
             if not title or (not codes and path.stat().st_size < FILM):
                 continue
-            entry = found.setdefault(slug(title), dict(title=title, episodes=[], films=[]))
+            entry = found.setdefault(slug(title), dict(title=title, episodes=[], films=[], files=0, unfinished=0))
+            entry["files"] += 1
+            if not whole(path):
+                entry["unfinished"] += 1
+                continue
             if codes:
                 name = titled(path.stem[path.stem.upper().index(codes[-1]) + len(codes[-1]):].lstrip(" ._-"))[0]
                 entry["episodes"] += [(code, name or code, path) for code in dict.fromkeys(codes)]
@@ -94,6 +111,8 @@ def shelf(folders, lists=LISTS):
             made["files"][code], made["names"][code] = str(path.resolve()), name
             if words_file := _subtitles(path):
                 made["subtitles"][code] = str(words_file.resolve())
+        if entry["unfinished"]:
+            notes.append(f"{entry['title']}: {entry['unfinished']} of {entry['files']} files haven't finished downloading, so they were left out.")
         if made["files"]:
             titles[entry["title"]] = made
     return titles, notes

@@ -50,6 +50,21 @@ class LibraryTests(unittest.TestCase):
         titles, _ = library.update(self.settings, self.lists)
         self.assertEqual(titles["Paper Kites"]["names"], {"S00E01": "The First Kite (2001)", "S00E02": "Return of the Kite (2005)", "S00E03": "Kite Zero (1999)"})
 
+    def test_a_download_with_gaps_is_not_footage_yet(self):
+        self.video("Night Bakery/Night Bakery S01E01.mkv", 40000)
+        late = self.video("Night Bakery/Night Bakery S01E02.mkv", 40000)
+        late.write_bytes(b"x"*20000 + bytes(20000))
+        self.video("Lost Harbour/Lost Harbour S01E01.mkv").write_bytes(bytes(60))
+        titles, notes = self.shelf()
+        self.assertEqual({t: list(made["files"]) for t, made in titles.items()}, {"Night Bakery": ["S01E01"]})
+        self.assertEqual(notes, ["Lost Harbour: 1 of 1 files haven't finished downloading, so they were left out.",
+                                 "Night Bakery: 1 of 2 files haven't finished downloading, so they were left out."])
+        late.write_bytes(b"x"*40000)
+        self.assertEqual(list(self.shelf()[0]["Night Bakery"]["files"]), ["S01E01", "S01E02"])
+        with late.open("r+b") as file:  # A gap the disk never filled in.
+            file.truncate(4000000)
+        self.assertFalse(library.whole(late))
+
     def test_samples_extras_links_and_small_files_are_not_footage(self):
         real = self.video("Night Bakery/Night Bakery S01E01.mkv")
         self.video("Night Bakery/Featurettes/Night Bakery S01E02 Bloopers.mkv")
