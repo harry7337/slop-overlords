@@ -138,11 +138,26 @@ def gather(topic, links=()):
     links = list(dict.fromkeys(links))
     if len(links) >= MAX_SOURCES:
         raise ValueError(f"Use up to {MAX_SOURCES-1} extra links.")
-    pages, number = [wikipedia(topic), *map(web_page, links)], 0
+    pages, warnings = [], []
+    try:
+        article = wikipedia(topic)
+        if not article["sentences"]:
+            raise ValueError("The Wikipedia article has no usable sentences.")
+        pages.append(article)
+    except ValueError as exc:
+        if not links:
+            raise
+        warnings.append(f"Wikipedia omitted. {exc}")
+    # Every explicitly supplied page is still required and checked by web_page.
+    pages.extend(map(web_page, links))
+    number = 0
     for page in pages:
         page["first"] = number+1
         number += len(page["sentences"])
-    return dict(topic=topic, gathered_at=now(), sources=pages)
+    notes = dict(topic=topic, gathered_at=now(), sources=pages)
+    if warnings:
+        notes["warnings"] = warnings
+    return notes
 
 
 def lookup(notes):

@@ -222,7 +222,7 @@ Files go to `library/animations/<story>/` as MP4 and SRT. They carry no approval
 
 Open the studio and choose **Animated stories**.
 
-1. **Collect sources.** Type a topic and add any links. Scout reads the matching Wikipedia article and up to four public pages, and keeps their text as numbered sentences in the private folder `library/stories/<story>/`. It writes `brief.md`, which holds [the writing guide](../../studio/story_guide.md) and those sentences.
+1. **Collect sources.** Type a topic and add any links. Scout tries the matching Wikipedia article and requires every supplied public page (up to four). With working links, it can continue without Wikipedia and records the reason in the source notes. The command line prints that warning. Scout keeps the evidence as numbered sentences in the private folder `library/stories/<story>/`. It writes `brief.md`, which holds [the writing guide](../../studio/story_guide.md) and those sentences.
 2. **Write.** Choose **Copy request** and paste it into a Claude chat for this project. The writer saves `script.json`, citing sentence numbers for every line. Nothing in the studio calls a model, so there is no charge from Scout. [The Emu War script](../../examples/emu_war_script.json) is the worked example.
 3. **Check.** `studio.draft build` refuses a number, name or quotation that isn't in the cited sentences, unless a note explains it. It lays out the scenes, measures both cuts against their limits and looks for lettering that covers a face or leaves the frame.
 4. **Review.** Each line sits beside its pictures, its sources and any points to check. Edit a line and Scout speaks it again and rechecks it. An empty line drops the scene from that cut.
@@ -283,6 +283,8 @@ The [Google Cloud rates](https://cloud.google.com/text-to-speech/pricing) assume
 ## Second milestone · Prepare a story for review
 
 ### AI topic picker
+
+An empty result reports how many questions were skipped for each reason, including missing model replies, plus any feed warnings. If all model replies are missing, check the execution environment before assessing story quality. A previous successful report remains in place.
 
 **Working locally.** [The picker](../../studio/picker.py) runs on request on a Mac with Apple Intelligence. It costs nothing and sends no scripts, drafts or history anywhere. Scheduling, original AI theories and suggestions from Phase 4 remain proposed.
 

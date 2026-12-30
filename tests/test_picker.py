@@ -176,6 +176,20 @@ class RunTests(unittest.TestCase):
             self.run_picker(questions=[lead("q-4")], own=[])
         self.assertEqual(before, {p.name: p.read_bytes() for p in self.output.glob("*.json")})
 
+    def test_no_picks_reports_missing_replies_and_feed_errors_without_titles(self):
+        with self.assertRaises(ValueError) as failure:
+            self.run_picker(questions=[lead()], own=[], model=model(replies={"q-1": None}),
+                            errors=["Recent questions failed.", "News failed."])
+        message = str(failure.exception)
+        self.assertIn("1 × No usable reply", message)
+        self.assertIn("Recent questions failed.", message)
+        self.assertIn("News failed.", message)
+        self.assertNotIn(lead()["title"], message)
+
+    def test_empty_feed_is_distinct_from_a_missing_model_reply(self):
+        with self.assertRaisesRegex(ValueError, "No viewer questions"):
+            self.run_picker(questions=[], own=[])
+
     def test_a_record_from_another_report_is_ignored(self):
         _, report = self.run_picker()
         path = self.output / "report.json"

@@ -79,7 +79,7 @@ Edits supply the expected revision and current approval ID or null. A mismatch r
 
 An animated story is a separate JSON file, outside the episode store. It has `title`, `tone`, `sources[]` with HTTPS URLs and `scenes[]`. A scene has `id`, `lines` keyed by `youtube` and `tiktok`, `basis`, `stage` and `items[]`. Item times are a phrase from the line or a share from 0 to 1, and positions run from 0 to 1000 across the canvas. [The animator](../studio/animate.py) holds the full list and validates it. Its cuts have no revision, approval or release record when made from the command line.
 
-A story in the studio lives in `library/stories/<story>/`. `sources.json` holds `topic` and `sources[]` with `title`, `url`, `first` and `sentences[]`. Sentence numbers run on across sources, and added sources go last so earlier numbers hold. `script.json` is the writer's description. `story.json` is the staged story, with `uses[]` for cited sentence numbers and an optional `note`. The version is a digest of `story.json`. `check.json`, `approval.json` and `cuts.json` each name the version they belong to and count only while it matches.
+A story in the studio lives in `library/stories/<story>/`. `sources.json` holds `topic` and `sources[]` with `title`, `url`, `first` and `sentences[]`. If the optional Wikipedia lookup fails and supplied links succeed, `warnings[]` records the omission. Only actual evidence receives numbers. Sentence numbers run on across sources, and added sources go last so earlier numbers hold. `script.json` is the writer's description. `story.json` is the staged story, with `uses[]` for cited sentence numbers and an optional `note`. The version is a digest of `story.json`. `check.json`, `approval.json` and `cuts.json` each name the version they belong to and count only while it matches.
 
 Authenticated `GET /api/stories` lists stories and `GET /api/stories/<story>` returns one with evidence and points to check. `POST /api/story` takes an `action`. `new` needs `topic` and `links[]`. The rest need `story` and `version`: `line` with `scene_id`, `cut` and `text`, `still` with `scene_id`, `cut` and `share`, `cut` with `cut`, plus `render` and `approve` with nothing more. A stale version returns HTTP 409. The server records who approved. An approval carries no release authority.
 
@@ -99,6 +99,8 @@ For the [vertical composition pilot](phases/02-studio.md#proposed-pilot--vertica
 When the creator changes an approved version, create a new revision. Reuse the editorial decision by recording its lineage only if its entire subject is unchanged. For a metadata-only edit, create a new render record with a new `render_id` for the new revision. It can reference the same file digest and timing map. Any changed export, caption, destination, account or scheduled time needs fresh final approval. Reconcile existing schedules before sending a replacement.
 
 ## Topic picker records
+
+An empty shortlist returns an error with aggregate skip reasons and public feed failures. It writes no new picker record or report. Never treat a prior result as the current run.
 
 **Implemented.** [The picker](../studio/picker.py) writes `picker.json` beside the Scout `report.json` from the same run, plus a copy under `runs/`. The Scout brief and report formats are unchanged.
 

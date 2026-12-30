@@ -69,6 +69,27 @@ class DraftTests(unittest.TestCase):
                             "twenty-one of 1,859": {21, 1859}, "One zero": set(), "In 1932, 2,500 left": {1932, 2500}}.items():
             self.assertEqual(draft.amounts(text), found, text)
 
+    def test_wikipedia_outage_keeps_supplied_sources_numbered_from_one(self):
+        pages = copy.deepcopy(NOTES["sources"])
+        links = [page["url"] for page in pages]
+        for page in pages:
+            del page["first"]
+        with patch.object(sources, "wikipedia", side_effect=ValueError("HTTP 429")), \
+                patch.object(sources, "web_page", side_effect=pages):
+            slug = draft.new("River", links, root=self.root)
+        notes = json.loads((self.root / slug / "sources.json").read_text())
+        self.assertIn("HTTP 429", notes["warnings"][0])
+        self.assertEqual(sources.lookup(notes), sources.lookup(NOTES))
+        self.assertIn("4. Around 2,500 geese", (self.root / slug / "brief.md").read_text())
+
+    def test_missing_or_invalid_evidence_cannot_create_a_story(self):
+        with patch.object(sources, "wikipedia", side_effect=ValueError("HTTP 429")):
+            with self.assertRaisesRegex(ValueError, "HTTP 429"):
+                draft.new("River", root=self.root)
+            with self.assertRaisesRegex(ValueError, "public https"):
+                draft.new("River", ["file:///private"], root=self.root)
+        self.assertFalse((self.root / "river").exists())
+
     def test_source_text_becomes_whole_sentences(self):
         text = ['Mr. J. Smith left at 5 p.m. He was “very cross.” Then he slept for a week.[3]', "Menu", "Short one."]
         self.assertEqual(sources.sentences(text), ["Mr. J. Smith left at 5 p.m. He was “very cross.”", "Then he slept for a week."])

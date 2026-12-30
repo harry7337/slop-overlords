@@ -432,6 +432,8 @@ def main(argv=None):
     if args.command == "new":
         slug = new(args.topic, args.source)
         notes = json.loads((ROOT / slug / "sources.json").read_text(encoding="utf-8"))
+        for warning in notes.get("warnings", []):
+            print(warning, file=sys.stderr)
         for s in notes["sources"]:
             print(f"{len(s['sentences'])} sentences · {s['title']} · {s['url']}")
         print(f"Next: read {ROOT / slug / 'brief.md'} and save script.json beside it.")

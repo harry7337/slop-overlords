@@ -15,6 +15,10 @@ Build a private local workflow for **up to five new stories per batch, four batc
 
 ## Current progress
 
+**Batch diagnosis on 30 December 2026.** Two early attempts reached the guard outside the 45-minute window while the Mac was cycling through sleep. The first active run resumed on request. In the restricted environment the local model returned ten empty replies and both live feeds failed. With access to the model and feeds the picker produced eight ranked ideas and no ready footage. Two original animated pairs were held after one correction each. No uploads. Private evidence and reviews remain in the batch workspace.
+
+The picker now reports aggregate reasons and feed outages. Animation research can use supplied pages during a Wikipedia outage. The writing guide explains label scale. Next, check the next awake run for model replies and timely startup. The guard, permissions and publishing rules are unchanged.
+
 **Backblaze pilot on 29 December 2026.** The creator chose B2 after the comparison below. The [one-off transfer](phases/01-media.md#backblaze-pilot) put five unused files just under 10 GB in the specified private bucket. All 104 part checksums matched. Rechecked the stored versions, lengths, three sample reads per file and full local hashes. With the creator’s explicit approval, removed only those five originals, freeing about 10 GB. B2 is their only known copy. Preserve the private transfer records and access to the account. The key sees only the chosen bucket.
 
 All 312 offline tests passed. Local recovery checks with simulated downloads rejected corrupt and short responses and protected existing files. A complete live restore remains untested. Next, check a full restore against the saved SHA-256 when free download capacity permits. Picker retrieval remains proposed. No change to scheduled runs or cleanup.

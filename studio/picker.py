@@ -3,6 +3,7 @@
 Run with python -m studio.picker. Ranking uses Apple's on-device model and costs nothing.
 """
 import argparse
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 import hashlib
@@ -96,7 +97,7 @@ def pitch(lead, reply):
     if ADULT.search(source):
         return None, "Adult content is excluded."
     if not isinstance(reply, dict):
-        return None, "The on-device model declined this question."
+        return None, "No usable reply from the on-device model."
     if reply.get("adult") is not False:
         return None, "Adult content is excluded."
     fields = {k: " ".join(str(reply.get(k) or "").split()) for k in ("evidence", "work", "shot", "hook")}
@@ -395,7 +396,11 @@ def run(output, as_of, leads, model, *, own=(), news=(), errors=(), studio=Path(
     skipped += [dict(topic_id=x["lead_id"], title=x["title"], url=x["url"],
                      reason="Held back until you finish rating story ideas.") for x in leads if x["lead_id"] in held]
     if not pitches:
-        raise ValueError("No idea today names a clear moment on screen. The last run is unchanged.")
+        reasons = Counter(item["reason"] for item in skipped)
+        details = [f"{count} × {reason}" for reason, count in reasons.items()]
+        if not reasons:
+            details.append("No viewer questions or creator ideas were available.")
+        raise ValueError("\n".join(["No picks. The last run is unchanged.", *details, *errors]))
     brief = {"topics": [dict(id=p["topic_id"], work=p["work"], title=p["title"], needs=p["needs"])
                         for p in pitches]}
     result = Scout(output, download=download, max_bytes=max_bytes, offline=offline).run(brief)
