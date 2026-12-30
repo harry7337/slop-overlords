@@ -334,6 +334,14 @@ class SpotterTests(unittest.TestCase):
         self.assertEqual(len(taken), 9)
         self.assertTrue(all(still[140*480+75] > 200 for still in taken))  # The box jumps away at the cut, on the frame at 2 seconds.
 
+    def test_stills_match_the_cutter_when_a_film_runs_at_its_own_speed(self):
+        film = self.root/"film.mkv"  # 100 white frames take a hair longer here than 100 of the cutter's, then it cuts to black.
+        subprocess.run([ffmpeg(), "-loglevel", "error", "-f", "lavfi", "-i", "color=white:size=32x32:r=24000/1001:d=6,drawbox=t=fill:color=black:enable='gte(n,100)'",
+                        "-c:v", "libx264", str(film)], check=True, timeout=30)
+        (stills,), at = spotter._frames(film, 0, [n*spotter.FRAME for n in (0, 99, 100, 101)], ["scale=32:32"], self.root, "f")
+        self.assertEqual([self.pixels(still)[0] > 128 for still in stills], [True, True, True, False], at)
+        self.assertEqual(spotter.lay_out(0, 5000, [round(100*1001/24)])[0], (0, 101))
+
     def test_the_words_may_fix_a_mishearing_but_not_change_what_is_said(self):
         heard = said([(0, 600, "Good morning."), (900, 2000, "Expecto petronum he cried."), (2400, 3000, "Then it fled.")])
         words, before, after = spotter.timed("“Expecto Patronum!” he cried.", heard)

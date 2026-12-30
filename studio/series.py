@@ -203,9 +203,8 @@ def select(root, media, row, frames, work, heard=None):
         raw, proxy = Path(tmp)/"shot.mp4", Path(tmp)/"proxy.mp4"
         roughcut._run(["-protocol_whitelist", "file", "-f", demux, "-ss", f"{start/1000:.3f}",
                        "-threads", "3", "-i", str(path), "-map", "0:v:0", "-an", "-sn", "-dn",
-                       # Round up, so no frame is shown before its time. That could flash the next shot at the end of this one.
                        "-map_metadata", "-1", "-map_chapters", "-1",
-                       "-vf", f"fps={vertical.FPS}:start_time=0:round=up,format=yuv420p{brighten}",
+                       "-vf", f"{vertical.TIMED},format=yuv420p{brighten}",
                        "-frames:v", str(frames), "-c:v", "libx264", "-crf", "16", "-preset", "veryfast",
                        "-threads", "3", "-fs", str(excerpts.MAX_BYTES), str(raw)],
                       f"Unable to extract the requested shot from {code}.")

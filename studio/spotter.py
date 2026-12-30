@@ -532,7 +532,7 @@ def _sheet(images, labels, columns, chain, output, size=16):
 def _frames(path, start, times, chains, folder, name):
     """Take the same frames the cutter would, once per filter chain."""
     picks = sorted({round(t/FRAME) for t in times})
-    graph = f"[0:v:0]fps={vertical.FPS},select='{'+'.join(f'eq(n,{n})' for n in picks)}',split={len(chains)}" + "".join(f"[s{i}]" for i in range(len(chains)))
+    graph = f"[0:v:0]{vertical.TIMED},select='{'+'.join(f'eq(n,{n})' for n in picks)}',split={len(chains)}" + "".join(f"[s{i}]" for i in range(len(chains)))
     outputs = []
     for i, chain in enumerate(chains):
         graph += f";[s{i}]{chain}[o{i}]"

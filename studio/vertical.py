@@ -13,6 +13,7 @@ from uuid import uuid4
 from . import diagram, heart, importer, music, roughcut, story
 
 FPS = roughcut.FPS
+TIMED = f"fps={FPS}:start_time=0:round=up"  # Never shows a frame before its time, or a shot could end on a flash of the next.
 VERSION = "portrait-v8"
 # Encoding lifts a sudden sound by up to 1.4 dB, so an explosion needs headroom that loudnorm alone does not leave.
 LOUD = "loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,alimiter=limit=0.75:level=false:latency=true"
@@ -422,7 +423,7 @@ def render(root, episode, timeline, audio, folder):
                      if row["duration_ms"]-row["shot_ms"] > HOLD_MS else count)
             layout = _layout(settings_for(s), _matrix(source + clip))
             filters += [
-                f"[{i}:v]fps={FPS}:start_time=0:round=up,{layout},format=yuv420p,"
+                f"[{i}:v]{TIMED},{layout},format=yuv420p,"
                 f"tpad=stop_mode=clone:stop={shown},trim=end_frame={shown},setpts=N/({FPS}*TB),"
                 f"tpad=stop_mode=add:color={INK}:stop={count-shown},setpts=N/({FPS}*TB)[v{i}]"]
             merge.append(f"[v{i}]")
