@@ -410,8 +410,8 @@ def stop(samples, b, high, cuts, said, folder=None):
     def loud(t):
         part = samples[max(0, t-15)*qa.RATE//1000:(t+15)*qa.RATE//1000]
         return 10*math.log10(max(1, sum(map(mul, part, part))/max(1, len(part))))
-    spots = {quietest(samples, t, min(t+100, high), near) for t in range(low, high+1, 120)} | {c for c in cuts if b-60 <= c <= high}
-    spots = [t for t in sorted(spots) if not any(0 < t-c < SLIVER for c in cuts)] or [high]
+    spots = sorted({quietest(samples, t, min(t+100, high), near) for t in range(low, high+1, 120)} | {c for c in cuts if b-60 <= c <= high})
+    spots = [t for t in spots if t in cuts or not any(0 < t-c < SLIVER for c in cuts)] or spots
     first = max(0, b-5000)
     talk = sorted(map(loud, range(first, b, 30))) or [0]
     said = "".join(qa.words(said))[-12:]

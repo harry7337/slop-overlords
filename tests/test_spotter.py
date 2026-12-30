@@ -428,7 +428,8 @@ class SpotterTests(unittest.TestCase):
                 ms = sound.getnframes()//16-1000  # Half a second of silence is added at each end.
             return said([(0, 2600, "He has the wrist "+("rock" if ms < 2900 else "rocket" if ms < 3500 else "rocket You're"))])
         with tempfile.TemporaryDirectory() as tmp, patch.object(qa, "hear", side_effect=hear):
-            for cuts, low, high in (([], 2950, 3400), ([3100], 2950, 3100), ([2700], 3200, 3400)):  # Never under half a second of another shot.
+            # Never under half a second of another shot, unless the film itself cuts that fast.
+            for cuts, low, high in (([], 2950, 3400), ([3100], 2950, 3100), ([2700], 3200, 3400), ([2700, 3000], 3000, 3000)):
                 with self.subTest(cuts=cuts):
                     self.assertTrue(low <= spotter.stop(samples, 2600, 3250 if not cuts else 3400, cuts, "He has the wrist rocket.", Path(tmp)) <= high)
             self.assertEqual(list(Path(tmp).iterdir()), [])
