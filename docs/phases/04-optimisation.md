@@ -1,6 +1,18 @@
 # Phase 4 · Run the daily pilot and improve the next script
 
-**Status — Planned.** No live analytics integration, posting schedule or audience results have been verified. Start with [the build guide](../BUILD.md), [shared contracts](../CONTRACTS.md) and the [Phase 3 delivery handoff](03-distribution.md).
+**Status — first part working.** Scout reads how our posts did and which films and shows are popular, and the [ideas picker](02-studio.md#ideas-picker) follows them. Retention, costs and experiments below are still planned. Start with [the build guide](../BUILD.md), [shared contracts](../CONTRACTS.md) and the [Phase 3 delivery handoff](03-distribution.md).
+
+## What works now
+
+| File | What it does |
+| --- | --- |
+| [`analytics/results.py`](../../analytics/results.py) | Reads views, likes and comments for each public post from YouTube, and views and average watch time from TikTok through Buffer. Keeps one row per post for each day of its life |
+| [`analytics/trends.py`](../../analytics/trends.py) | Reads Wikipedia page views for each title we have footage of, popular films and shows we don't, and the most-watched Shorts of the week. Refreshed at most every four hours |
+
+- **Results steer the picker.** On 30 December 2026 the creator asked Scout to follow what works without a yes each time. This changes which stories get suggested. QA, posting limits and approvals are unchanged.
+- **YouTube's rules.** Its [developer policy](https://developers.google.com/youtube/terms/developer-policies) (III.E.4) bars new figures made from its data, such as a score or a ratio, and combined totals across channels. Its numbers are only listed and put in order. Check that rule before building the retention work below, which would divide watch ratios among scenes.
+- **A missing number is never a bad result.** A post without a count yet stays out of the order. When several older TikTok posts show no views at all, the overview says so, because that can be a problem with the account.
+- **Average watch time** comes from TikTok only. YouTube's needs the separate `yt-analytics.readonly` permission and a new sign-in by the creator.
 
 The goal is to learn whether one creator can release a reviewed 65–90 second analysis daily, what it costs and where viewers leave. Deliver a private seven-day report and propose one measurable change for future scripts.
 
@@ -73,7 +85,7 @@ Record a hypothesis, one changed variable, eligible episodes, baseline, measurem
 
 Each suggestion has `suggestion_id`, `destination`, `evidence`, `proposed_change` and `status`. Start with `proposed` and let the creator mark it `accepted` or `rejected`. Link the evidence to its observation keys and release revisions.
 
-Send accepted topic suggestions to the [Phase 2 planner](02-studio.md) as input to the next brief. [Phase 1](01-media.md) still ranks the resulting ideas by footage availability. Show an accepted opening as an editable note on a future draft. Never override footage requirements, edit an approved cut, publish automatically or change geographic targeting.
+Which titles and kinds of video to try next no longer needs accepting, by the creator's decision of 30 December 2026. Other suggestions do. Send accepted ones to the [Phase 2 planner](02-studio.md) as input to the next brief. [Phase 1](01-media.md) still ranks the resulting ideas by footage availability. Show an accepted opening as an editable note on a future draft. Never override footage requirements, edit an approved cut, publish automatically or change geographic targeting.
 
 Add offline tests under `tests/test_analytics*.py` and run `.venv/bin/python -m unittest discover -v` from the project root. Demonstrate all of the following before reporting completion.
 

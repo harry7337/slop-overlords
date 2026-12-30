@@ -6,9 +6,9 @@ Build a private local workflow for **up to five new stories per batch, four batc
 
 ## Where AI fits in the daily run
 
-1. **The [AI topic picker](phases/02-studio.md#ai-topic-picker) finds the story.** It works locally on request. It collects viewer questions and creator ideas, then recommends a hook, the exact shot to look for and backup ideas. The [local schedule](local-schedule.md) calls it once per batch.
+1. **The [ideas picker](phases/02-studio.md#ideas-picker) finds the story.** It reads how our own posts did and which films and shows are popular, shares out the next five stories, and asks a fresh agent for different kinds of video with the exact scenes. The [local schedule](local-schedule.md) calls it once per batch, for animated ideas only until film stills and dialogue may go to hosted agents. The [earlier picker](phases/02-studio.md#ai-topic-picker) is the fallback.
 2. **Scout checks the footage.** Keep the most interesting pitch visible even if a shot is missing. Start the narrated draft with the highest-ranked idea that has the required footage. Use cleared footage or source a new animated story.
-3. **[Crafter](phases/02-studio.md#crafter) makes the cut.** It chooses the shots, writes the lines and decides when the original sound plays. The studio combines the clips, any animation, Heart narration and subtitles into a private export.
+3. **The [spotter](phases/02-studio.md#spotter) finds the shots and the dialogue, and [Crafter](phases/02-studio.md#crafter) makes the cut.** It chooses the shots, writes the lines and decides when the original sound plays. Some film and TV videos are mostly original dialogue with subtitles, and some are narrated. The studio combines the clips, any animation, Heart narration and subtitles into a private export.
 4. **The [QA reviewer](phases/02-studio.md#ai-quality-assurance) checks it.** This Mac measures, listens and reads the subtitles, then a fresh agent judges the picture and story. It flags problems with timestamps and suggests fixes. Check the corrected cut again. Hold either version if a check is missing or a fix remains open.
 
 5. **The [publisher](phases/03-distribution.md) writes the post and uploads it.** An agent writes the title, caption, hashtags and translations for viewers all over the world, and a fresh one [checks them](phases/03-distribution.md#the-post-check). With the applicable approval, plain code uploads to YouTube, and to TikTok through Buffer.
@@ -16,6 +16,23 @@ Build a private local workflow for **up to five new stories per batch, four batc
 ## Current progress
 
 **Backblaze extension on 30 December 2026.** One additional episode passed beyond the free allowance before the remaining 56 were copied. The private bucket held 62 complete episodes totalling 128.98 GB with zero pending uploads. All 57 new transfers passed local container checks, part checksum comparisons, version and size checks and three sample reads each. All remaining originals stayed in place. All 323 offline tests passed. A full restore and picker integration remain untested. Verify one restore against its saved SHA-256 before changing production.
+
+**Follow what works, kinds of video and original dialogue, on 30 December 2026.** The creator saw the Harry Potter videos take off on YouTube while the animated ones did not. They asked Scout to follow what does well and what is popular, to suggest kinds of video as well as topics, and to make some videos mostly original dialogue with subtitles.
+
+| Asked for | Now |
+| --- | --- |
+| Follow our own results | [`./picker`](phases/02-studio.md#ideas-picker) reads each post's views first. Of the next five stories, three follow the titles behind YouTube's five most-watched posts of the week, in proportion, and one follows TikTok's leader |
+| Find what is popular now | One story goes to the most popular title we have footage of and have posted least. Wikipedia page views measure popularity. Popular titles without footage are listed too |
+| Keep changing | Both are read again before every pick, so the mix moves with them |
+| Kinds of video, not just topics | Each place gets two ideas of different kinds, such as old against new, one scene nearly whole or a character on trial. Each names the film and a line from the scene |
+| More original dialogue | The [spotter](phases/02-studio.md#spotter) finds exchanges worth hearing and times every word. [Crafter](phases/02-studio.md#crafter) can build a cut on them, with narration only to set up, link and land the ending |
+
+- **What the numbers say.** On YouTube the film and TV cuts led and the animated ones had almost no views. On TikTok it was the other way round, though paid promotion may be part of that. TikTok's own page also showed no views on any of that day's seven posts, animated or not, and nothing new on the older ones since late morning. So TikTok may be holding back the whole account, not only the film cuts. It can do that after [repeated posts it won't recommend](https://www.tiktok.com/community-guidelines/en/accounts-features), and reused clips are one kind, so more original dialogue could make it worse there. The creator should look at [Account Check](https://newsroom.tiktok.com/cgupdate?lang=en-ZA) in the app before posting more of it. Harry Potter was also by far the most looked-up title we have, because a new series began on 25 December. The next five places went to Harry Potter, animation, *Breaking Bad*, *Game of Thrones* and Harry Potter.
+- **Incomplete files.** 100 of the 185 films and episodes on this Mac are incomplete, though many of them open and look normal. The picker now checks inside every file and leaves those out.
+- **Dialogue on real footage.** 168 random conversations from six episodes went through the spotter. About 90% were cut cleanly, with every word in the subtitles. The rest were refused for a reason, such as being over 24 seconds or too quiet.
+- **Sound and picture.** In a private *Prisoner of Azkaban* cut, the original sound matched the film to within 2 ms, the picture to within one frame, and the dialogue was within about 2 dB of Heart. A short comparison of the first and last films kept each film's own sound and showed its year. This work found three faults, all fixed: a second stretch of dialogue reused the first one's sound, the last still of a shot could show the next shot, and subtitles scanned from a disc had a small L for a capital I.
+- **Limits.** The scheduled batches still make animated stories only, because film stills and dialogue may not go to hosted agents without the creator's permission. There is no footage of the new Harry Potter series, so a true old against new needs the creator to supply it. A crop stays still during a shot, except in dialogue, where it can move to the other speaker. The picker was tested through Codex, the spotter only through a handoff.
+- **Next.** Post a few of each kind, then compare them.
 
 **Closer crops from widescreen films, on 30 December 2026.** The creator asked for the [spotter](phases/02-studio.md#spotter) to stop dropping usable close crops, after several had to be added by hand for a Harry Potter video. Four things caused it.
 
@@ -50,6 +67,8 @@ The trial used one fresh agent to describe the shots and two to check the 36 cro
 - **Limits in the brief.** One script came back with 28 scenes because the brief never gave the limit of 24. It does now. Timing lines in the real voice before rendering also saved a round.
 - **Unverified.** Nobody has watched or listened to either story in full, and no native speaker has read the translations. A copyright claim may still come later.
 - **YouTube.** The creator then asked for both there too. They uploaded first time at 14:56, so the channel's daily cap had cleared. Six other cuts are still waiting for later batches.
+
+**The 15:00 batch on 30 December 2026.** The first scheduled batch to finish. It made four original animations. Three passed QA after one correction each and went live on both platforms. The fourth, about the Vasa, was held by QA for its picture and subtitle timing. It also sent the three YouTube cuts left from 29 December, and cleanup freed 46 MB. It stopped with 41% of the five-hour usage left, to stay clear of the reserve. YouTube cuts from the 10:00 batch still wait for the marathon that took 54 years, the French trains and the third pair.
 
 **The 10:00 batch on 30 December 2026, finished by hand.** The creator asked in a Claude chat for that day's missed videos to be made and published. The 10:00 slot was still open, so the work ran inside it with fresh Claude agents through the handoff route. The picker ranked eight film and TV ideas with no footage ready, so all five stories were original animation.
 
@@ -124,12 +143,12 @@ All 272 tests passed. The 11 [batch tests](../tests/test_batch.py) use fake plat
 | The Kettle War | 48.0 s | Live | 29 December, 20:30 |
 | Sweden's switch to driving on the right | 53.9 s | Live | 30 December, 12:30 |
 | Liechtenstein's 81 men | 52.5 s | Live | 30 December, 17:00 |
-| The Pig War | 56.8 s | Passed QA. YouTube refused the upload. Post in run `20261229T172309Z-14e67f32` | Not set |
-| The 1904 Olympic marathon | 54.6 s | Passed QA. Post in run `20261229T172613Z-db530cf8`, not approved | Not set |
-| The Cod Wars | 57.9 s | Passed QA after one correction. Post in run `20261229T173215Z-b9c17bc1`, not approved | Not set |
+| The Pig War | 56.8 s | Live | 30 December, 15:18 |
+| The 1904 Olympic marathon | 54.6 s | Live | 30 December, 15:27 |
+| The Cod Wars | 57.9 s | Live | 30 December, 15:35 |
 
 - **Published, not scheduled.** All four were live by 17:46 on 29 December, before their planned times. The creator then asked for YouTube posts to go out published. YouTube is now public as soon as a post is sent, and an agent can't schedule or hold one. The creator then asked for the same on TikTok, so Buffer now shares each post straight away instead of holding it for a set time.
-- **When YouTube is full.** The creator chose that a daily batch still posts to TikTok. The YouTube cut is recorded as `held`. The creator then asked for later batches to send these. After each new story YouTube accepts, the guard sends the oldest held cut as well, so a backlog clears one for one. If batches keep making more than YouTube takes, about ten a day so far, it grows instead. Any other YouTube failure still stops the batch before TikTok. The guard also waits up to three minutes for TikTok to take a post, because Buffer answers `sending` at first and the old guard would have stopped the batch there. All 290 tests passed, against pretend services. No real batch or upload has used these changes yet.
+- **When YouTube is full.** The creator chose that a daily batch still posts to TikTok. The YouTube cut is recorded as `held`. The creator then asked for later batches to send these. After each new story YouTube accepts, the guard sends the oldest held cut as well, so a backlog clears one for one. If batches keep making more than YouTube takes, about ten a day so far, it grows instead. Any other YouTube failure still stops the batch before TikTok. The guard also waits up to three minutes for TikTok to take a post, because Buffer answers `sending` at first and the old guard would have stopped the batch there. All 290 tests passed, against pretend services. On 30 December the 15:00 batch used it for real and sent the last three, one after each of its own stories.
 - **The channel's daily cap.** YouTube accepted ten uploads between 13:50 and 17:25 and refused the eleventh. The first should drop out of the 24 hours at 13:50 on 30 December. The creator agreed the daily batches should send the three waiting cuts, so they are first in the private queue `batches/2026-12-29-campaign`. One goes out after each new story YouTube accepts. A rehearsal on a copy of the real records, with pretend services and the clock on 30 December, sent all three once each and public. Because new stories keep their places in the daily limit, none can go in the midnight batch, and none go on a day when every batch is full.
 - **Effect on the daily batches.** The [batch guard](../distribution/batch.py) sends to YouTube first and stops when it refuses, so TikTok doesn't get that pair either. Batches before 13:50 on 30 December are likely to stop this way. The planned maximum of 20 a day is also above the cap seen here. The creator has to choose what happens then.
 - **A wrong detail.** The marathon's hitchhiker called out "Morning!", but the race started at 3 PM. The YouTube cut now says "Afternoon!". The TikTok cut went live with the old word.
@@ -272,9 +291,9 @@ In temporary libraries, headless Helium at 1440 × 1000 and 390 × 844 verified 
 | Phase | Last verified state | Next action |
 | --- | --- | --- |
 | [1 · Media sourcing](phases/01-media.md) | Working locally. Four pilot topics, three imported silent videos, two topics ready for review. Cloud package prepared, deployment unverified. | [Private imports](phases/01-media.md#private-clip-imports) work locally. Next, match suggested shots to the creator’s local episodes. |
-| [2 · Production studio](phases/02-studio.md) | Local editor with prefilled fan theories in three tones, Kokoro Heart narration, optional edits, vertical review cuts with animated diagrams and combined clip rights review. Animated stories from a topic to an approved script. On-device topic picker and blind rating round. The spotter, Crafter and the QA reviewer, with one correction round between the last two. | Make the *Fly* cut again from the spotter's shot list and put it through QA. Then build the [production render](phases/02-studio.md#third-milestone--narrate-caption-and-render) and [final approval](phases/02-studio.md#fourth-milestone--final-review-and-handoff). |
-| [3 · Distribution](phases/03-distribution.md) | The publisher writes, approves and uploads posts, tested against pretend services. The first pair is uploaded as private drafts. | One [private test upload](phases/03-distribution.md#not-done-yet) of a cut that has passed QA. |
-| [4 · Optimisation](phases/04-optimisation.md) | Planned. No live viewing data collected. | Use sample delivery records, scene timings and retention data until a post exists. |
+| [2 · Production studio](phases/02-studio.md) | Local editor with prefilled fan theories in three tones, Kokoro Heart narration, optional edits, vertical review cuts with animated diagrams and combined clip rights review. Animated stories from a topic to an approved script. An ideas picker that follows results and popular titles, with the on-device topic picker as its fallback. The spotter, Crafter and the QA reviewer, with one correction round between the last two. Cuts led by the original dialogue. | Compare how dialogue and narrated cuts do. Then build the [production render](phases/02-studio.md#third-milestone--narrate-caption-and-render) and [final approval](phases/02-studio.md#fourth-milestone--final-review-and-handoff). |
+| [3 · Distribution](phases/03-distribution.md) | The publisher writes, checks and uploads posts. Posts are live on YouTube, and on TikTok through Buffer. | See what is [not done yet](phases/03-distribution.md#not-done-yet). |
+| [4 · Optimisation](phases/04-optimisation.md) | Views and popular titles are read before each pick and steer it. Retention, costs and experiments are planned. | Compare kinds of video once a few of each are posted. Watch time on YouTube needs one more read-only permission. |
 
 **Checked on 28 December 2026.** All 69 offline tests passed. The creator selected Kokoro Heart. Local CPU synthesis at speed 0.88 matched the opening of the full-length audition after adjusting for volume. Two fresh private pilot drafts measured 13.1 and 33.3 seconds, with audible 24 kHz mono AAC. They took about 4 and 10 seconds to build and reused the cached files on replay. The three original videos and Scout clips stay silent. Provider charges were $0. No cloud synthesis ran.
 
@@ -353,12 +372,13 @@ Open the same project root. Copy the line for the work you want to start. Each p
 
 | Producer | Output | Consumer |
 | --- | --- | --- |
-| AI topic picker in Phase 2 | Ideas in editorial order with required shots in the Phase 1 brief format | Scout |
+| Ideas picker in Phase 2 | Ideas with a title, kind of video, sound and exact scenes | Spotter, or an animated story |
+| AI topic picker in Phase 2, the fallback | Ideas in editorial order with required shots in the Phase 1 brief format | Scout |
 | Scout | Ranked report, verified originals, previews and receipts | Studio |
 | AI QA agent in Phase 2 | Findings tied to the exact private export | Studio and creator |
 | Studio | Approved release, media file, credits and scene timings | Distribution |
 | Distribution | One delivery record per platform, including the real platform post ID when known | Analytics |
-| Analytics | Results tied to a version and a proposed experiment | Next topic and script review |
+| Analytics | Views for each post and popular titles. Later, results tied to a version and a proposed experiment | Ideas picker. Later, script review |
 
 The [shared contracts](CONTRACTS.md) define these handoffs. Keep private cuts and remaining originals on the creator’s machine. The [Backblaze pilot](phases/01-media.md#backblaze-pilot) applied only to the five approved files. The [local schedule](local-schedule.md) uses one local trigger with explicit handoffs. The earlier optional cloud design uses Cloud Scheduler for daily work, a private Cloud Run web service, short Cloud Run Jobs, Firestore for state and private Cloud Storage for media. Save state and exit while waiting for an approval. Reconsider Spot only if measured costs justify interruption recovery.
 

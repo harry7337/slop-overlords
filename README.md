@@ -31,16 +31,28 @@ Give [the local cutter](docs/phases/02-studio.md#local-episode-cuts) a private s
 .venv/bin/python -m studio .studio/pair/report.json --data .studio/pair --open --port 0
 ```
 
+### Decide what to make
+
+[The ideas picker](docs/phases/02-studio.md#ideas-picker) looks at how your own posts did and which films and shows are popular, then asks a fresh agent for videos worth making.
+
+```sh
+./picker --look
+./picker --handoff
+./picker --finish .studio/ideas/<run>
+```
+
+`--look` only shows the numbers. The report from `--finish` gives each idea with the commands to make it.
+
 ### Find the shots for an idea
 
-[The spotter](docs/phases/02-studio.md#spotter) reads one episode on this Mac and writes a checked shot list. It hands three short briefs to fresh agents: find the shots, describe them, check them.
+[The spotter](docs/phases/02-studio.md#spotter) reads one episode or film on this Mac and writes a checked list of silent shots and stretches of original dialogue. It hands three short briefs to fresh agents: find the shots, describe them, check them.
 
 ```sh
 ./spotter "Your angle" --work "Show name" --episode S01E03 --media "/path/to/show" --handoff
 ./spotter --finish .studio/spotter-runs/<run>
 ```
 
-Each brief includes small stills from the episode. The list ends up in the run's folder as `shots.json`.
+Add `--sound dialogue` for a video led by the original dialogue, and `--near "a line from the scene"` to look only around that scene. Each brief includes small stills from the episode. The list ends up in the run's folder as `shots.json`.
 
 ### Let Crafter make the edit
 
