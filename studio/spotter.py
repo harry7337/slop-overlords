@@ -1106,9 +1106,8 @@ def held(shots, talk):
     return round(total/1000)
 
 
-def finish(run, picky=False):
-    """Take the saved answer for the current step. Write the next brief, or the shot list after the last one.
-    A picky step asks for more when there is little to choose from. A scene may have no more, so ask only once."""
+def finish(run):
+    """Take the saved answer for the current step. Write the next brief, or the shot list after the last one."""
     meta = read_json(run/"run.json")
     step = meta["status"]
     if step not in STEPS:
@@ -1124,9 +1123,11 @@ def finish(run, picky=False):
         talk, dropped, silent, notes = spoken(path, talk, index, numbered, run/"describe")
         chosen = {n: numbered[n] for n in sorted({*chosen, *silent})}
         seconds = held([dict(start=a/1000, available_ms=b-a) for a, b in chosen.values()], talk)
-        if picky and seconds < ENOUGH:
+        if seconds < ENOUGH and not meta.get("asked_for_more"):  # Only once, because a scene may have no more to give.
+            save(run/"run.json", dict(meta, asked_for_more=True))
             raise agent.Unusable(f"These shots and exchanges run to {seconds} s, with each moment counted once and shots under 1.2 s left out. "
-                                 f"A video needs at least {ENOUGH} s to choose from. Keep them, and add every other shot that would help tell this story.")
+                                 f"A video needs at least {ENOUGH} s to choose from. Keep them, and add every other shot that would help tell this story. "
+                                 "If there are none, give the same answer again.")
         table = [dict(shot=n, length_ms=b-a, sudden_sounds_ms=sudden(index, a, b), words_heard=heard(index, a, b)) for n, (a, b) in chosen.items()]
         said = [dict(id=e["id"], words=e["says"], heard=" ".join(h["text"] for h in e["heard"]),
                      parts=[dict(id=p["id"], length_ms=p["original_ms"], lines=[[c["start_ms"], " ".join(c["text"].split())] for c in p["captions"]]) for p in e["parts"]])
@@ -1216,7 +1217,7 @@ def main():
             meta = read_json(run/"run.json")
             folder = run/meta["status"]
             print(folder, flush=True)
-            agent.settle(folder, lambda go: finish(run, picky=go == 1), [folder/name for name in meta["images"]])
+            agent.settle(folder, lambda: finish(run), [folder/name for name in meta["images"]])
         handed(run)
     except (ValueError, TypeError, AttributeError, KeyError, OSError, subprocess.TimeoutExpired) as exc:
         parser.error(str(exc))

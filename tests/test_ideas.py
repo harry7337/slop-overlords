@@ -210,15 +210,19 @@ class IdeasTests(unittest.TestCase):
     def test_the_next_commands_fit_the_tools(self):
         two = idea(sources=[dict(code="S00E01", quote="It was only ever the wind", moment="Then."), dict(code="S00E02", quote="I never said the wind", moment="Now."),
                             dict(code="S00E01", quote="", moment="Again.")])
-        first, second, cut = ideas.steps(self.check(two)[0][0])
+        first, second, brief, cut = ideas.steps(self.check(two)[0][0])
         self.assertIn("--work 'Paper Kites' --episode S00E01 --media .studio/library/paper-kites.json --sound dialogue --near 'It was only ever the wind' --handoff", first)
         self.assertIn("--episode S00E02", second)
-        self.assertTrue(cut.endswith("--shots SHOTS_1 --shots SHOTS_2 --media .studio/library/paper-kites.json --kind old-and-new --sound dialogue --render"), cut)
+        self.assertTrue(brief.endswith("--shots SHOTS_1 --shots SHOTS_2 --kind old-and-new --sound dialogue --handoff"), brief)
+        self.assertEqual(cut, "./crafter --finish RUN --media .studio/library/paper-kites.json --render")
+        *found, cut = ideas.steps(self.check(two)[0][0], "--frames")
+        self.assertTrue(len(found) == 2 and all(line.endswith(" --frames") for line in found), found)
+        self.assertTrue(cut.endswith("--shots SHOTS_1 --shots SHOTS_2 --kind old-and-new --sound dialogue --media .studio/library/paper-kites.json --render"), cut)
         story = self.check(drawn(work="Café Régence's clock"), idea())[0][1]
         with patch.object(draft.sources, "gather", lambda topic, links: dict(topic=topic, sources=[])), patch.object(draft, "brief", lambda notes: ""):
             self.assertIn(f"library/stories/{draft.new(story['work'], root=self.root/'stories')}/sources.json", ideas.steps(story)[1])
         question = self.check(idea(title="Who Owns the Kite?", angle="A child asks."))[0][0]
-        self.assertIn("'Who Owns the Kite? A child asks.'", ideas.steps(question)[-1])
+        self.assertIn("'Who Owns the Kite? A child asks.'", ideas.steps(question)[-2])
 
     def test_the_tools_accept_those_commands(self):
         folder, asked = self.root/"made", []
@@ -226,7 +230,9 @@ class IdeasTests(unittest.TestCase):
         (folder/"run.json").write_text(json.dumps(dict(mode="tv", status="done")))
         kept, _ = self.check(idea(1, sources=[dict(code=c, quote=q, moment="Look.") for c, q in (("S00E01", "It was only ever the wind"), ("S00E02", "I never said the wind"))]), drawn())
         with patch.object(spotter, "begin", lambda *a, **k: asked.append(k) or folder), patch.object(spotter, "handed", lambda run: None), \
-                patch.object(crafter, "run", lambda args: asked.append(vars(args)) or folder), patch.object(draft, "new", lambda topic, links: asked.append(topic) or "x"), \
+                patch.object(crafter, "run", lambda args: asked.append(vars(args)) or folder), patch.object(crafter, "prepare", lambda args: asked.append(vars(args)) or folder), \
+                patch.object(crafter, "finish", lambda run, media, render: asked.append((str(run), media, render)) or folder), \
+                patch.object(draft, "new", lambda topic, links: asked.append(topic) or "x"), \
                 patch.object(draft, "ROOT", self.root), redirect_stdout(io.StringIO()):
             (self.root/"x").mkdir()
             (self.root/"x"/"sources.json").write_text(json.dumps(dict(sources=[])))
@@ -235,14 +241,17 @@ class IdeasTests(unittest.TestCase):
                 with patch("sys.argv", [name, *rest]):
                     draft.main(rest[2:]) if "python" in name else (spotter if "spotter" in name else crafter).main()
         self.assertEqual([list(a["near"]) for a in asked[:2]], [["It was only ever the wind"], ["I never said the wind"]])
-        self.assertEqual((asked[0]["sound"], len(asked[2]["shots"]), asked[2]["kind"], asked[2]["sound"], asked[3]), ("dialogue", 2, "old-and-new", "dialogue", "Clock (tower)"))
+        self.assertEqual((asked[0]["sound"], len(asked[2]["shots"]), asked[2]["kind"], asked[2]["sound"]), ("dialogue", 2, "old-and-new", "dialogue"))
+        media = [Path(".studio/library/paper-kites.json")]
+        self.assertEqual((asked[3], asked[4], asked[6]), (("RUN", media, True), "Clock (tower)", ("RUN", None, True)))
+        self.assertEqual((len(asked), asked[9]["media"], asked[9]["render"], asked[9]["handoff"], asked[10]), (12, media, True, False, "Clock (tower)"))  # Then through Codex.
 
     def test_the_report_puts_the_first_choice_at_the_top_of_each_place(self):
         run = ideas.begin(self.facts(), root=self.runs)
         (run/"answer.md").write_text(json.dumps(dict(ideas=[drawn(), idea(1), idea(3, title="Rope", angle="Nobody ties it.")])))
         text = ideas.finish(run).read_text(encoding="utf-8")
         self.assertLess(text.index("## What's working"), text.index("## Ideas"))
-        for words in ("### 1. The Promise the Father Breaks", "mostly original dialogue", "./spotter", "studio.draft new 'Clock (tower)'", "## Left out", "its place is for Night Bakery"):
+        for words in ("### 1. The Promise the Father Breaks", "mostly original dialogue", "./spotter", "`RUN` stands for", "studio.draft new 'Clock (tower)'", "## Left out", "its place is for Night Bakery"):
             self.assertIn(words, text)
         self.assertNotIn("PRIVATE", text)
         self.assertEqual(json.loads((run/"run.json").read_text())["status"], "done")

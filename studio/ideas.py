@@ -325,21 +325,25 @@ def check(text, spots, footage, past=(), animated=False):
 # --- What happens next ----------------------------------------------------------------------
 
 def steps(idea, route="--handoff"):
-    """The commands that take an idea to a private cut. Nothing here publishes. The spotter goes the way the ideas came,
-    through Codex with --frames or to fresh agents with --handoff."""
+    """The commands that take an idea to a private cut. Nothing here publishes. They go the way the ideas came, through Codex
+    with --frames or to fresh agents with --handoff, where Crafter only cuts once its answer is saved."""
+    def crafter(*args, media=()):
+        if route == "--handoff":
+            return [shlex.join(["./crafter", topic, *args, route]), shlex.join(["./crafter", "--finish", "RUN", *media, "--render"])]
+        return [shlex.join(["./crafter", topic, *args, *media, "--render"])]
     topic = f"{idea['title']}{'' if idea['title'][-1] in '.?!' else '.'} {idea['angle']}"
     if idea["kind"] == DRAWN:
         plain = unicodedata.normalize("NFKD", idea["work"]).encode("ascii", "ignore").decode().lower()
         folder = re.sub(r"[^a-z0-9]+", "-", plain).strip("-")[:60].strip("-") or "STORY"  # As studio.draft names it.
         return [shlex.join([".venv/bin/python", "-m", "studio.draft", "new", idea["work"]]),
-                shlex.join(["./crafter", topic, "--sources", f"library/stories/{folder}/sources.json", "--render"])]
+                *crafter("--sources", f"library/stories/{folder}/sources.json")]
     media = str(library.where(idea["library"]).relative_to(library.PRIVATE.parent))
     codes = list(dict.fromkeys(s["code"] for s in idea["sources"]))
     near = {code: [part for s in idea["sources"] if s["code"] == code and s["quote"] for part in ("--near", s["quote"])] for code in codes}
     find = [shlex.join(["./spotter", topic, "--work", idea["work"], "--episode", code, "--media", media, "--sound", idea["sound"], *near[code], route])
             for code in codes]
     lists = [part for n in range(len(codes)) for part in ("--shots", "SHOTS" if len(codes) == 1 else f"SHOTS_{n+1}")]
-    return find + [shlex.join(["./crafter", topic, *lists, "--media", media, "--kind", idea["kind"], "--sound", idea["sound"], "--render"])]
+    return find + crafter(*lists, "--kind", idea["kind"], "--sound", idea["sound"], media=("--media", media))
 
 
 def report(shown, spots, ideas, dropped, route="--handoff"):
@@ -359,8 +363,13 @@ def report(shown, spots, ideas, dropped, route="--handoff"):
         out += ["" if idea["sources"] else None, "```bash", *steps(idea, route), "```"]
     if dropped:
         out += ["", "## Left out", "", *(f"- {d['title']}: {d['reason']}" for d in dropped)]
+    notes = []
     if any(i["sources"] and i["footage"] == "ready" for i in ideas):
-        out += ["", "`SHOTS` stands for the shots.json that each spotter run prints when it finishes."]
+        notes.append("`SHOTS` stands for the shots.json that each spotter run prints when it finishes.")
+    if route == "--handoff" and any(i["footage"] != "missing" for i in ideas):
+        notes.append("`RUN` stands for the folder Crafter names.")
+    if notes:
+        out += ["", " ".join(notes)]
     return "\n".join(line for line in out if line is not None) + "\n"
 
 

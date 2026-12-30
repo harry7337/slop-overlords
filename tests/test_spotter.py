@@ -80,6 +80,9 @@ class SpotterTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
+        enough = patch.object(spotter, "ENOUGH", 0)  # The test episodes last a few seconds.
+        enough.start()
+        self.addCleanup(enough.stop)
 
     def folder(self, name):
         (self.root/name).mkdir()
@@ -165,12 +168,12 @@ class SpotterTests(unittest.TestCase):
         self.assertEqual(spotter.held(shots, talk), 18)
 
     def test_a_thin_choice_is_asked_about_once_and_then_accepted(self):
-        run = self.begin()
-        (run/"find"/"answer.md").write_text(json.dumps(dict(picks=[dict(shot=1, why=""), dict(shot=4, why="")])))
-        with self.assertRaisesRegex(spotter.agent.Unusable, "run to 6 s.*at least 100 s to choose from"):
-            spotter.finish(run, picky=True)
-        self.assertEqual(spotter.read_json(run/"run.json")["status"], "find")
-        spotter.finish(run)  # The scene may have no more to give.
+        run, choice = self.begin(), dict(picks=[dict(shot=1, why=""), dict(shot=4, why="")])
+        with patch.object(spotter, "ENOUGH", 100):
+            with self.assertRaisesRegex(spotter.agent.Unusable, "run to 6 s.*at least 100 s to choose from"):
+                self.reply(run, choice)
+            self.assertEqual(spotter.read_json(run/"run.json")["status"], "find")
+            self.reply(run, choice)  # The scene may have no more to give.
         self.assertEqual(spotter.read_json(run/"run.json")["status"], "describe")
 
     def test_idea_and_episode_become_a_list_crafter_accepts(self):

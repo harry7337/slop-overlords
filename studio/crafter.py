@@ -301,7 +301,7 @@ def run(args, root=RUNS):
     folder = prepare(args, root)
     print(folder, flush=True)
     try:
-        return agent.settle(folder, lambda go: finish(folder, args.media, args.render))
+        return agent.settle(folder, lambda: finish(folder, args.media, args.render))
     except BaseException:
         save(folder/"run.json", dict(read_json(folder/"run.json"), status="failed"))
         raise

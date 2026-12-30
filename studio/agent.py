@@ -21,14 +21,14 @@ def plain(answer):
 
 
 def settle(folder, use, images=()):
-    """Ask, then use the answer, which is told which go it is. If the checks turn it down, show the agent why and ask again,
-    because overnight there is nobody else to. Every brief and answer is kept. A fault on this Mac is never sent."""
+    """Ask, then use the answer. If the checks turn it down, show the agent why and ask again, because overnight there is
+    nobody else to. Every brief and answer is kept. A fault on this Mac is never sent, since no answer could fix it."""
     brief = prompt = (folder/"prompt.md").read_text(encoding="utf-8")
     for n in range(1, TRIES+1):
         reply = ask(prompt, folder, images)
         (folder/"answer.md").write_text(reply+"\n", encoding="utf-8")
         try:
-            return use(n)
+            return use()
         except Unusable as exc:
             if n == TRIES:
                 raise
