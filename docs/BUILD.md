@@ -15,6 +15,25 @@ Build a private local workflow for **up to five new stories per batch, four batc
 
 ## Current progress
 
+**Closer crops from widescreen films, on 30 December 2026.** The creator asked for the [spotter](phases/02-studio.md#spotter) to stop dropping usable close crops, after several had to be added by hand for a Harry Potter video. Four things caused it.
+
+| Cause | Now |
+| --- | --- |
+| A shot was thrown out if its wording differed slightly, such as "Snape's face" for "Snape's pale face" | Words are compared, and a mismatch costs the crop at most |
+| The describer was told a crop is a third of the picture. For this film it is 23% | The brief gives the real width |
+| One bad half second cost the whole crop | The part that holds is kept, as measured or as the checker says |
+| A background detail counted as much as the main subject | A tight version may let go of lesser things |
+
+| Trial on the 42 shots behind the Snape story | Before | After |
+| --- | --- | --- |
+| Close crops that passed the independent check | 11 | 35 |
+| Footage that fills a phone, counting up to 6 seconds a shot | 32 s | 84 s |
+
+The trial used one fresh agent to describe the shots and two to check the 36 crops offered. One failed and five were kept in part. Replaying the answers saved from eight earlier runs lost no crop. The code found the door, the transformation and the shielded children at nearly the positions chosen by hand. All 323 tests passed.
+
+- **Limits.** The crop still stays fixed during a shot, so a fast mover needs the full frame or a short stretch. The checker sees a frame every half second or so, which makes the stretch ends estimates.
+- **Next.** No finished video has used the new list yet. Use it for the next film story and compare the QA notes.
+
 **One shared animated cut, and two Harry Potter stories, on 30 December 2026.** The creator decided that a fully animated story needs only one cut, and asked for Harry Potter on TikTok straight away.
 
 - **One cut.** A script gives each scene one `line`. Scout renders it once at the TikTok length and saves the same file under both names, so one QA review covers both platforms. Older scripts with separate lines still make two cuts. A real script rendered at 87.4 seconds with identical files. YouTube blocks a Short over a minute with an active copyright claim, so avoid adding outside footage or music to these.
