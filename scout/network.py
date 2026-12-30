@@ -44,7 +44,7 @@ class CheckedRedirect(urllib.request.HTTPRedirectHandler):
 @contextmanager
 def request(url, hosts, timeout=15):
     check_url(url, hosts)
-    agent = os.environ.get("SCOUT_USER_AGENT", "SCCAAE-MediaScout/0.1 (personal film research)")
+    agent = os.environ.get("SCOUT_USER_AGENT", "MediaScout/0.1 (personal film research)")
     req = urllib.request.Request(url, headers={"User-Agent": agent, "Accept-Encoding": "identity"})
     opener = urllib.request.build_opener(CheckedRedirect(hosts))
     try:
