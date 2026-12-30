@@ -29,7 +29,7 @@ Build a private local workflow for **up to five new stories per batch, four batc
 | Close crops that passed the independent check | 11 | 35 |
 | Footage that fills a phone, counting up to 6 seconds a shot | 32 s | 84 s |
 
-The trial used one fresh agent to describe the shots and two to check the 36 crops offered. One failed and five were kept in part. Replaying the answers saved from eight earlier runs lost no crop. The code found the door, the transformation and the shielded children at nearly the positions chosen by hand. All 323 tests passed.
+The trial used one fresh agent to describe the shots and two to check the 36 crops offered. One failed and five were kept in part. Replaying the answers saved from all nine earlier runs lost no crop. The code found the door, the transformation and the shielded children at nearly the positions chosen by hand. All 323 tests passed.
 
 - **Limits.** The crop still stays fixed during a shot, so a fast mover needs the full frame or a short stretch. The checker sees a frame every half second or so, which makes the stretch ends estimates.
 - **Next.** No finished video has used the new list yet. Use it for the next film story and compare the QA notes.
