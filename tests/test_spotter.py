@@ -439,6 +439,12 @@ class SpotterTests(unittest.TestCase):
             self.assertEqual(list(Path(tmp).iterdir()), [])
         self.assertLessEqual(spotter.stop(samples, 2600, 2700, [], "He has the wrist rocket."), 2715)  # Without Apple's tools.
 
+    def test_a_mumble_can_be_written_as_one(self):
+        heard = said([(0, 1200, "What frightens you most?"), (3000, 3400, "Sorry?"), (3900, 4700, "Professor Snape.")])
+        words, *_ = spotter.timed("What frightens you most? (mumbles) Sorry? Professor Snape.", heard)
+        self.assertEqual([(c["text"], c["start_ms"]) for c in spotter.written(words, 0, 5000)][1:],
+                         [("(mumbles)", 1160), ("Sorry?", 2960), ("Professor Snape.", 3860)])  # The answer waits for its own words.
+
     def test_a_shortened_subtitle_can_be_put_right_from_what_was_heard(self):
         heard = said([(0, 2400, "And I believe you live with your grandmother?"), (2600, 5000, "Yes, but I don't want that boggart to turn into her.")])
         made = dict(id="x", length_ms=5200, heard=heard, listed=[], parts=[dict(id="x-1", start=10.0, frames=60, original_ms=2500), dict(id="x-2", start=12.5, frames=65, original_ms=2709)])
