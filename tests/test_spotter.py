@@ -454,6 +454,11 @@ class SpotterTests(unittest.TestCase):
         self.assertEqual(cues[2]["end_ms"], 5000)                     # Neither does the last one, just before the end.
         quick = spotter.written(said([(0, 200, "Oh."), (300, 1900, "I was at home."), (4000, 4200, "No.")]), 0, 5000)
         self.assertEqual([c["text"] for c in quick], ["Oh.\nI was at home.", "No."])  # A flash of a word joins the next line.
+        # The Mac stretches a word over the pause after it, so the starts give the pause away.
+        for text, pace, lines in (("One, two, three.", 900, ["One,", "two,", "three."]), ("He went into the cave.", 900, ["He went into the cave."]),
+                                  ("- Not you, perhaps.", 900, ["- Not you,", "perhaps."]), ("This is it.", 1600, ["This", "is", "it."])):
+            slow = spotter.written([dict(text=w, start_ms=n*pace, end_ms=n*pace+pace, confidence=1) for n, w in enumerate(text.split())], 0, 9000)
+            self.assertEqual([c["text"] for c in slow], lines)
         both = [spotter.shared(cues, a, b) for a, b in ((0, 4000), (4000, 1000))]
         self.assertEqual([both[0][-1]["text"], both[1][0]["text"]], [cues[2]["text"]]*2)
         self.assertEqual((both[0][-1]["end_ms"], both[1][0]["start_ms"]), (4000, 0))

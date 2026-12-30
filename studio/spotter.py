@@ -445,7 +445,10 @@ def written(words, begin, total):
     """Subtitles for an exchange, in ms from begin. A pause or the end of a sentence starts a new one."""
     runs = [[words[0]]]
     for before, word in zip(words, words[1:]):
-        if word["start_ms"]-before["end_ms"] > 600:
+        # The Mac often stretches a word over the pause after it, so a late start shows a pause as well. A viewer who can read
+        # ahead gets the punchline early. A short pause only counts where the talk would take a breath.
+        late = word["start_ms"]-before["start_ms"] > (800 if re.search(r"([,;:…–—-]|\.\.)$", before["text"]) else 1500)
+        if re.search(r"\w", before["text"]) and (late or word["start_ms"]-before["end_ms"] > 600):
             runs.append([])
         runs[-1].append(word)
     cues = []
