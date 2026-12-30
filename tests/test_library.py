@@ -111,7 +111,21 @@ class LibraryTests(unittest.TestCase):
         library.add(self.home, self.settings)
         self.assertEqual(json.loads(self.settings.read_text())["folders"], [str(self.home.resolve())])
         self.home.rmdir()
-        self.assertEqual(library.update(self.settings, self.lists), ({}, ["A footage folder can't be found. Check that its disk is connected."]))
+        titles, notes = library.update(self.settings, self.lists)
+        self.assertEqual((titles, len(notes)), ({}, 1))
+        self.assertIn("can't be opened", notes[0])
+
+    def test_a_folder_this_app_may_not_read_goes_by_the_last_list(self):
+        self.video("Night Bakery/Night Bakery S01E01.mkv")
+        library.add(self.home, self.settings)
+        before, _ = library.update(self.settings, self.lists)
+        (self.lists/"old-show.json").write_text(json.dumps(dict(title="Old Show", files=dict(S01E01="/elsewhere/old.mkv"), names={}, subtitles={})))
+        with patch.object(library.os, "listdir", side_effect=PermissionError):
+            titles, notes = library.update(self.settings, self.lists)
+        self.assertEqual(titles, before)
+        self.assertIn("what was in it last time", notes[0])
+        with patch.object(library, "whole", side_effect=PermissionError):
+            self.assertEqual(self.shelf(), ({}, ["Night Bakery: 1 of 1 files can't be opened, so they were left out."]))
 
 
 if __name__ == "__main__":

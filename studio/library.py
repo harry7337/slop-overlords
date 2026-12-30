@@ -1,5 +1,7 @@
 """What footage is on this Mac, by film or show. File paths stay in private lists under .studio."""
+from collections import Counter
 import json
+import os
 from pathlib import Path
 import re
 
@@ -76,10 +78,12 @@ def _saved(path):
 
 def shelf(folders, lists=LISTS):
     """Every title with footage here, as {title: media list}, and a note for anything left out."""
-    found, notes = {}, []
+    found, notes, closed = {}, [], []
     for root in folders:
-        if not root.is_dir():
-            notes.append("A footage folder can't be found. Check that its disk is connected.")
+        try:
+            os.listdir(root)
+        except OSError:
+            closed.append(root)
             continue
         for path, parts in _videos(root):
             codes = CODE.findall(path.stem.upper())
@@ -87,10 +91,14 @@ def shelf(folders, lists=LISTS):
             title = titled(parts[0] if len(parts) > 1 else path.stem)[0] or titled(path.stem[:len(before)])[0]
             if not title or (not codes and path.stat().st_size < FILM):
                 continue
-            entry = found.setdefault(slug(title), dict(title=title, episodes=[], films=[], files=0, unfinished=0))
+            entry = found.setdefault(slug(title), dict(title=title, episodes=[], films=[], files=0, left=Counter()))
             entry["files"] += 1
-            if not whole(path):
-                entry["unfinished"] += 1
+            try:
+                reason = None if whole(path) else "haven't finished downloading"
+            except OSError:
+                reason = "can't be opened"
+            if reason:
+                entry["left"][reason] += 1
                 continue
             if codes:
                 name = titled(path.stem[path.stem.upper().index(codes[-1]) + len(codes[-1]):].lstrip(" ._-"))[0]
@@ -111,10 +119,14 @@ def shelf(folders, lists=LISTS):
             made["files"][code], made["names"][code] = str(path.resolve()), name
             if words_file := _subtitles(path):
                 made["subtitles"][code] = str(words_file.resolve())
-        if entry["unfinished"]:
-            notes.append(f"{entry['title']}: {entry['unfinished']} of {entry['files']} files haven't finished downloading, so they were left out.")
+        notes += [f"{entry['title']}: {n} of {entry['files']} files {reason}, so they were left out." for reason, n in entry["left"].items()]
         if made["files"]:
             titles[entry["title"]] = made
+    if closed:
+        notes.append("A footage folder can't be opened, so this goes by what was in it last time. Check that its disk is connected and that this app may read it.")
+    for made in (_saved(path) for path in sorted(lists.glob("*.json")) if closed):
+        if made.get("title") not in titles and any(root in Path(file).parents for root in closed for file in made.get("files", {}).values()):
+            titles[made["title"]] = made
     return titles, notes
 
 
