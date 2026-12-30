@@ -70,8 +70,32 @@ class AnimateTests(unittest.TestCase):
         self.assertLess(animate.CUTS["youtube"][1], 60_000)
         self.assertGreater(animate.CUTS["tiktok"][0], 60_000)
 
+    def test_one_story_for_both_platforms_is_drawn_once_and_copied(self):
+        story = dict(self.spec, scenes=[dict(id="a", lines=dict.fromkeys(animate.CUTS, "Oh no. A pig."), basis="Test.",
+                                             stage=dict(kind="field"), items=[dict(kind="pig", x=500, y=600)])])
+        def draw(spec, cut, out):
+            for suffix in (".mp4", ".srt", ".json"):
+                (out / (cut + suffix)).write_bytes(cut.encode() + suffix.encode())
+            return out / f"{cut}.mp4", 70
+        with patch.object(animate, "render", side_effect=draw) as render:
+            made = animate.produce(story, self.folder)
+            self.assertEqual([call.args[1] for call in render.call_args_list], ["tiktok"])
+            self.assertEqual(made, {c: (self.folder / f"{c}.mp4", 70) for c in ("youtube", "tiktok")})
+            for suffix in (".mp4", ".srt", ".json"):
+                self.assertEqual(*((self.folder / (c + suffix)).read_bytes() for c in animate.CUTS))
+            self.assertEqual(len(list(self.folder.iterdir())), 6)  # No half-copied files.
+            render.reset_mock()
+            animate.produce(self.spec, self.folder)  # The Pig War has lines of its own for each platform.
+            self.assertEqual([call.args[1] for call in render.call_args_list], ["youtube", "tiktok"])
+        story["scenes"][0]["items"][0]["cuts"] = ["tiktok"]
+        self.assertEqual(len(animate.films(story)), 2)
+        story["scenes"][0]["items"][0].pop("cuts")
+        with self.assertRaisesRegex(ValueError, "The shared cut runs .* between 65 and 90 s"):
+            animate.plan(story, "tiktok", self.folder)
+
     def test_a_cut_outside_its_platform_length_is_refused(self):
-        spec = dict(self.spec, scenes=self.spec["scenes"][:2])
+        spec = copy.deepcopy(dict(self.spec, scenes=self.spec["scenes"][:2]))
+        spec["scenes"][1]["lines"]["tiktok"] += " Both sides nod."  # A line of its own keeps the cuts apart.
         for cut in animate.CUTS:
             with self.assertRaisesRegex(ValueError, f"The {cut} cut runs"):
                 animate.plan(spec, cut, self.folder)

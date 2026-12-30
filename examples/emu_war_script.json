@@ -5,8 +5,7 @@
   {
    "id": "hook",
    "stamp": "1932",
-   "youtube": "In 1932, Australia sent the army to fight emus. The emus did very well.",
-   "tiktok": "In 1932, Australia sent the army to fight emus. The emus did very well.",
+   "line": "In 1932, Australia sent the army to fight emus. The emus did very well.",
    "uses": [
     1,
     5,
@@ -52,8 +51,7 @@
   },
   {
    "id": "wheat",
-   "youtube": "Twenty thousand of them have found the wheat farms. And they love it there.",
-   "tiktok": "Twenty thousand of them have found the wheat farms. And they love it there.",
+   "line": "Twenty thousand of them have found the wheat farms. And they love it there.",
    "uses": [
     12,
     14,
@@ -143,8 +141,7 @@
   },
   {
    "id": "ask",
-   "youtube": "Lots of the farmers are ex-soldiers. So they ask the government for machine guns. And the government says yes.",
-   "tiktok": "Lots of the farmers are ex-soldiers. So they ask the government for machine guns. And the minister says yes. He thinks the birds will make good target practice. And somebody brings a film camera.",
+   "line": "Lots of the farmers are ex-soldiers. So they ask the government for machine guns. And the minister says yes. He thinks the birds will make good target practice. And somebody brings a film camera.",
    "uses": [
     16,
     17,
@@ -162,47 +159,11 @@
      "says": [
       [
        "machine guns",
-       "Big ones,\nplease."
-      ]
-     ],
-     "talks": "So they ask",
-     "cuts": [
-      "youtube"
-     ]
-    },
-    {
-     "who": "settler",
-     "slot": "left",
-     "says": [
-      [
-       "machine guns",
        "Big ones,\nplease.",
        "says yes"
       ]
      ],
-     "talks": "So they ask",
-     "cuts": [
-      "tiktok"
-     ]
-    },
-    {
-     "who": "minister",
-     "slot": "right",
-     "pose": "hips",
-     "says": [
-      [
-       "says yes",
-       "Sure."
-      ]
-     ],
-     "then": {
-      "at": "says yes",
-      "mood": "happy",
-      "pose": "up"
-     },
-     "cuts": [
-      "youtube"
-     ]
+     "talks": "So they ask"
     },
     {
      "who": "minister",
@@ -219,10 +180,7 @@
       "at": "says yes",
       "mood": "happy",
       "pose": "up"
-     },
-     "cuts": [
-      "tiktok"
-     ]
+     }
     },
     {
      "who": "emu",
@@ -231,27 +189,20 @@
      "at": "the birds",
      "until": "And somebody",
      "enter": "bottom",
-     "mood": "shock",
-     "cuts": [
-      "tiktok"
-     ]
+     "mood": "shock"
     },
     {
      "who": "camera",
      "slot": "centre",
      "size": 1.5,
      "at": "film camera",
-     "facing": "right",
-     "cuts": [
-      "tiktok"
-     ]
+     "facing": "right"
     }
    ]
   },
   {
    "id": "sums",
-   "youtube": "In goes Major Meredith, with two soldiers, two machine guns and 10,000 bullets. For 20,000 emus. That's half a bullet each.",
-   "tiktok": "In goes Major Meredith, with two soldiers, two machine guns and 10,000 bullets. For 20,000 emus. That's half a bullet each.",
+   "line": "In goes Major Meredith, with two soldiers, two machine guns and 10,000 bullets. For 20,000 emus. That's half a bullet each.",
    "uses": [
     12,
     23,
@@ -330,8 +281,7 @@
   {
    "id": "ambush",
    "stamp": "4 NOVEMBER",
-   "youtube": "A thousand emus walk straight into an ambush. The soldiers wait. They fire. They get twelve. Then the gun jams.",
-   "tiktok": "A thousand emus walk straight into an ambush. The soldiers wait. They fire. They get twelve. Then the gun jams.",
+   "line": "A thousand emus walk straight into an ambush. The soldiers wait. They fire. They get twelve. Then the gun jams.",
    "uses": [
     30,
     31,
@@ -472,8 +422,7 @@
   },
   {
    "id": "truck",
-   "youtube": "So they put a gun on a truck. The truck can't catch the emus. And it's too bumpy to shoot.",
-   "tiktok": "So they put a gun on a truck. The truck can't catch the emus. And it's too bumpy to shoot.",
+   "line": "So they put a gun on a truck. The truck can't catch the emus. And it's too bumpy to shoot.",
    "uses": [
     37,
     94,
@@ -553,7 +502,7 @@
   },
   {
    "id": "officers",
-   "tiktok": "Army observers notice each pack has a leader. A big one, who keeps watch while the others eat. The emus have officers.",
+   "line": "Army observers notice each pack has a leader. A big one, who keeps watch while the others eat. The emus have officers.",
    "uses": [
     36,
     139
@@ -626,8 +575,7 @@
   },
   {
    "id": "score",
-   "youtube": "After six days, they've fired 2,500 bullets, for as few as fifty birds.",
-   "tiktok": "After six days, they've fired 2,500 bullets, for as few as fifty birds.",
+   "line": "After six days, they've fired 2,500 bullets, for as few as fifty birds.",
    "uses": [
     38,
     39,
@@ -672,8 +620,7 @@
   },
   {
    "id": "report",
-   "youtube": "The major reports no casualties. Dignity not included. And they're sent home. For now.",
-   "tiktok": "The major reports no casualties. Dignity not included. And they're sent home. For now.",
+   "line": "The major reports no casualties. Dignity not included. And they're sent home. For now.",
    "uses": [
     40,
     45,
@@ -717,8 +664,7 @@
   },
   {
    "id": "medal",
-   "youtube": "One politician asks if anyone gets a medal. Another says it should go to the emus. They'd “won every round so far”.",
-   "tiktok": "One politician asks if anyone gets a medal. Another says it should go to the emus. They'd “won every round so far”.",
+   "line": "One politician asks if anyone gets a medal. Another says it should go to the emus. They'd “won every round so far”.",
    "uses": [
     98,
     145
@@ -781,7 +727,7 @@
   },
   {
    "id": "again",
-   "tiktok": "The farmers ask again. So back goes the army. This time the major claims 986 emus, from 9,860 bullets. Exactly ten each. Very tidy.",
+   "line": "The farmers ask again. So back goes the army. This time the major claims 986 emus, from 9,860 bullets. Exactly ten each. Very tidy.",
    "uses": [
     51,
     54,
@@ -866,7 +812,7 @@
   },
   {
    "id": "today",
-   "tiktok": "Today there are more than 600,000 emus. And one's been on the coat of arms since 1908.",
+   "line": "Today there are more than 600,000 emus. And one's been on the coat of arms since 1908.",
    "uses": [
     102,
     151,

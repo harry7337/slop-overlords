@@ -203,6 +203,30 @@ class DraftTests(unittest.TestCase):
         draft.reword("goose", now["version"], "end", "youtube", "")
         self.assertEqual(list(draft.view("goose")["scenes"][1]["lines"]), ["tiktok"])
 
+    def test_one_line_per_scene_makes_one_cut_for_both_platforms(self):
+        single = copy.deepcopy(SCRIPT)
+        for scene in single["scenes"]:
+            scene["line"] = scene.pop("tiktok")
+            scene.pop("youtube")
+        self.write(single)
+        seconds, _ = draft.build("goose")
+        self.assertEqual(seconds["youtube"], seconds["tiktok"])
+        seen = draft.view("goose")
+        self.assertTrue(seen["shared"] and draft.listing()[0]["shared"])
+        self.assertEqual(seen["limits"], dict(youtube=[.5, 90], tiktok=[.5, 90]))
+        self.assertEqual(seen["scenes"][1]["lines"], dict.fromkeys(animate.CUTS, "They eat twelve gardens. The mayor is quiet."))
+        draft.reword("goose", seen["version"], "end", "both", "They eat twelve gardens.")
+        self.assertTrue(draft.view("goose")["shared"])
+        with patch.object(animate, "CUTS", dict(youtube=(500, 59_000), tiktok=(60_000, 90_000))):
+            with self.assertRaisesRegex(ValueError, "The shared cut runs .* between 60 and 90"):
+                draft.build("goose")
+        single["scenes"][0]["youtube"] = "Hello."
+        with self.assertRaisesRegex(ValueError, "Scene 1: give it one line, without a separate youtube line"):
+            draft.compose(single, NOTES)
+        self.write(SCRIPT)
+        draft.build("goose")
+        self.assertFalse(draft.view("goose")["shared"])
+
     def test_length_outside_the_limits_is_refused_and_nothing_is_saved(self):
         with patch.object(animate, "CUTS", dict(youtube=(500, 1000), tiktok=(500, 90_000))):
             with self.assertRaisesRegex(ValueError, "The youtube cut runs .* Scenes: start"):

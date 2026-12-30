@@ -63,7 +63,7 @@ async function list() {
         <button class="primary">Collect sources</button>
       </div></form>
     ${rows.map(s => `<button class="saved row" data-story="${esc(s.slug)}"><span>${esc(s.title)}</span>
-      ${s.seconds ? `<small>${Object.keys(CUTS).map(c => `${CUTS[c]} ${s.seconds[c]} s`).join(" · ")}</small>` : ""}
+      ${s.seconds ? `<small>${s.shared ? `${s.seconds.tiktok} s` : Object.keys(CUTS).map(c => `${CUTS[c]} ${s.seconds[c]} s`).join(" · ")}</small>` : ""}
       <i class="badge ${state(s)[0]}">${state(s)[1]}</i></button>`).join("") || "<p>No stories yet.</p>"}</div>`;
   main.querySelectorAll("[data-story]").forEach(b => b.onclick = () => go(b.dataset.story));
   $("form").onsubmit = event => {
@@ -105,7 +105,7 @@ function beat(scene, i) {
       `<button type="button" data-share="${m}" aria-label="Scene ${i + 1}, ${["first", "middle", "last"][n]} picture"><span></span></button>`).join("")}</div>
     <div><h2>${i + 1} <small>${esc(scene.stamp)}</small>${same ? "" :
         Object.keys(CUTS).filter(c => !scene.lines[c]).map(c => `<i class="badge">Not in ${CUTS[c]}</i>`).join("")}</h2>
-      ${same ? line(scene, "both", "Both cuts") : Object.keys(CUTS).filter(c => scene.lines[c]).map(c => line(scene, c, CUTS[c])).join("")}
+      ${same ? line(scene, "both", story.shared ? "Line" : "Both cuts") : Object.keys(CUTS).filter(c => scene.lines[c]).map(c => line(scene, c, CUTS[c])).join("")}
       <button class="save" hidden>Save line</button>
       ${scene.concerns.length ? `<ul class="points">${scene.concerns.map(c => `<li>${esc(c)}</li>`).join("")}</ul>` : ""}
       ${scene.invented.length ? `<p class="jokes">On-screen joke: ${scene.invented.map(t => `“${esc(t)}”`).join(" · ")}</p>` : ""}
@@ -122,15 +122,15 @@ function review() {
         <ul class="points">${story.crowded.map(c => `<li>${esc(c)}</li>`).join("")}</ul></div>` : ""}
       ${story.scenes.map(beat).join("")}</div>
     <div class="side">
-      <div class="cutcard"><div class="tabs">${Object.entries(CUTS).map(([c, name]) =>
-          `<button data-show="${c}" aria-pressed="${c === shown}">${name}</button>`).join("")}</div>
+      <div class="cutcard">${story.shared ? "<h2>YouTube and TikTok</h2>" : `<div class="tabs">${Object.entries(CUTS).map(([c, name]) =>
+          `<button data-show="${c}" aria-pressed="${c === shown}">${name}</button>`).join("")}</div>`}
         <p class="length">${story.seconds[shown]} seconds. The limit is ${story.limits[shown].join("–")}.</p>
-        <div id="player">${story.rendered ? "" : `<div class="empty">Make the review cuts to watch this version.</div>`}</div></div>
-      <button id="render" ${story.rendered ? "disabled" : ""}>${story.rendered ? "Review cuts are up to date" : "Make review cuts"}</button>
+        <div id="player">${story.rendered ? "" : `<div class="empty">Make the review ${story.shared ? "cut" : "cuts"} to watch this version.</div>`}</div></div>
+      <button id="render" ${story.rendered ? "disabled" : ""}>${story.shared ? (story.rendered ? "Review cut is up to date" : "Make review cut") : story.rendered ? "Review cuts are up to date" : "Make review cuts"}</button>
       <button id="approve" class="primary" ${story.approved ? "disabled" : ""}>${story.approved ? "Script and scenes approved" : "Approve script and scenes"}</button>
       <p>${points ? `${points} ${points === 1 ? "scene has a point" : "scenes have points"} to check. ` : ""}An edit clears the approval. The finished cut will need its own.</p>
       <details><summary>Sources</summary>${sourcesList()}</details></div></div>`;
-  $("#render").onclick = () => leave() && run(async () => { story = await act("render"); review(); toast("Both cuts are ready."); }, $("#render"), "Drawing both cuts. This takes about a minute…");
+  $("#render").onclick = () => leave() && run(async () => { story = await act("render"); review(); toast(story.shared ? "The cut is ready." : "Both cuts are ready."); }, $("#render"), story.shared ? "Drawing the cut…" : "Drawing both cuts. This takes about a minute…");
   $("#approve").onclick = () => leave() && (!points || confirm(`${points} ${points === 1 ? "scene still has a point" : "scenes still have points"} to check. Approve this version?`)) &&
     run(async () => { story = await act("approve"); review(); toast("Script and scenes approved."); });
   main.querySelectorAll("[data-show]").forEach(b => b.onclick = () => { if (leave()) { shown = b.dataset.show; review(); } });

@@ -373,6 +373,15 @@ def _record(video, sha):
     return data if isinstance(data, dict) and data.get("render_sha256") == sha else {}
 
 
+def _same(other, sha):
+    return other.is_file() and digest(other) == sha
+
+
+def unique(videos):
+    """One review covers every copy of a file, because a verdict belongs to its exact bytes."""
+    return list({digest(video): video for video in videos}.values())
+
+
 def prepare(video, frames=False, instructions=INSTRUCTIONS, root=RUNS):
     """Make every local check and write the brief for the independent reviewer."""
     srt = video.with_suffix(".srt")
@@ -384,6 +393,8 @@ def prepare(video, frames=False, instructions=INSTRUCTIONS, root=RUNS):
     render = _record(video, sha)
     scenes = render.get("scenes", [])
     platform = next((p for p in LENGTHS if p in video.stem), None)
+    if any(p != platform and _same(video.with_name(video.name.replace(platform, p)), sha) for p in LENGTHS if platform):
+        platform = "tiktok"  # One cut for both platforms is made to the TikTok length.
     folder = root / (datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ-") + uuid4().hex[:8])
     folder.mkdir(mode=0o700, parents=True)
     m = measure(video)
@@ -558,7 +569,7 @@ def main():
             folders = [finish(args.finish)]
         else:
             with ThreadPoolExecutor(2) as pool:
-                folders = list(pool.map(lambda v: prepare(v, args.frames, args.instructions), find(args.path)))
+                folders = list(pool.map(lambda v: prepare(v, args.frames, args.instructions), unique(find(args.path))))
             if not args.handoff:
                 for folder in folders:
                     images = [folder / name for name in read(folder / "run.json")["frames"]]

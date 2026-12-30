@@ -217,6 +217,20 @@ class CutTests(unittest.TestCase):
         self.assertEqual((report["status"], [f["scene_id"] for f in report["findings"]]), ("revise", ["s1"]))
         self.assertIn("The cat is hidden.", (folder / "report.md").read_text())
 
+    def test_one_file_for_both_platforms_gets_one_review_at_the_tiktok_length(self):
+        for suffix in (".mp4", ".srt", ".json"):
+            (self.root / f"tiktok{suffix}").write_bytes(self.video.with_suffix(suffix).read_bytes())
+        self.assertEqual(len(qa.find(self.root)), 2)  # The publisher still writes a post for each.
+        only, = qa.unique(qa.find(self.root))
+        self.assertEqual(only.name, "tiktok.mp4")
+        for video in (only, self.video):
+            report = qa.read(qa.prepare(video, root=self.runs) / "report.json")
+            self.assertEqual(report["platform"], "tiktok")
+            self.assertIn("The tiktok cut runs 5.0 s, outside 65–90 s.", [f["problem"] for f in report["findings"]])
+        only.write_bytes(b"another cut")
+        self.assertEqual(len(qa.unique(qa.find(self.root))), 2)
+        self.assertEqual(qa.read(qa.prepare(self.video, root=self.runs) / "report.json")["platform"], "youtube")
+
     def test_frames_stay_here_unless_asked_for(self):
         folder = qa.prepare(self.video, root=self.runs)
         self.assertNotIn("sheet-1.jpg", (folder / "prompt.md").read_text())

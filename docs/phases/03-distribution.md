@@ -99,7 +99,7 @@ Checked on 29 December 2026.
 
 | Route | Finding |
 | --- | --- |
-| **YouTube's own API** · chosen | Free, with [100 uploads a day](https://developers.google.com/youtube/v3/determine_quota_cost). Since [2 November 2026](https://developers.google.com/youtube/v3/revision_history) an unaudited project can post publicly. Before that, its uploads were locked to private. The channel has its own, lower daily cap, which YouTube doesn't publish. On 29 December 2026 it took ten uploads and refused the eleventh with "The user has exceeded the number of videos they may upload." [YouTube says](https://support.google.com/youtube/answer/10383400) to try again after 24 hours. |
+| **YouTube's own API** · chosen | Free, with [100 uploads a day](https://developers.google.com/youtube/v3/determine_quota_cost). Since [2 November 2026](https://developers.google.com/youtube/v3/revision_history) an unaudited project can post publicly. Before that, its uploads were locked to private. The channel has its own, lower daily cap, which YouTube doesn't publish. On 29 December 2026 it took ten uploads and refused the eleventh with "The user has exceeded the number of videos they may upload." [YouTube says](https://support.google.com/youtube/answer/10383400) to try again after 24 hours, and that the cap varies with country and channel history. A channel without advanced features [may raise it by verifying the owner's identity](https://support.google.com/youtube/answer/9890437). |
 | **TikTok's own API** · ruled out | Its [rules](https://developers.tiktok.com/docs/en/content-sharing-guidelines) list a tool for uploading to your own or your team's accounts as not acceptable. An unaudited app can only make posts nobody else sees. |
 | **Buffer for TikTok** · chosen | Its API is on the [free plan](https://buffer.com/pricing), with three channels and ten waiting posts per channel. It [accepts files directly](https://developers.buffer.com/guides/hosting-media.html) up to 100 MB in one request. It keeps sent media for two years. |
 | **Buffer for YouTube too** · possible | It would save the Google setup. The file would only reach YouTube at posting time, so there is no private window to catch a claim, and Phase 4 needs YouTube's API anyway. |
@@ -125,7 +125,7 @@ Buffer's pages disagree about personal TikTok accounts. Its [current page](https
 | `manual_required` | YouTube rejected or couldn't process the file. Open YouTube Studio. |
 | `cancelled` | The post is gone from the platform, so a new version can go out. |
 
-`status` also reports a video blocked in some countries, which usually means a copyright claim. YouTube blocks a Short over one minute [worldwide](https://support.google.com/youtube/answer/15424877?hl=en) if it has a claim. The YouTube cut stays under 60 seconds, so that rule doesn't reach it.
+`status` also reports a video blocked in some countries, which usually means a copyright claim. YouTube blocks a Short over one minute [worldwide](https://support.google.com/youtube/answer/15424877?hl=en) if it has a claim. Film and TV cuts for YouTube stay under 60 seconds, so that rule doesn't reach them. An [animated story](02-studio.md#fully-animated-episodes) runs over a minute on YouTube too. If one ever gets a claim, even a mistaken one on its music, YouTube blocks it until the claim is settled. `./publisher status` shows that.
 
 ## Files
 

@@ -44,7 +44,7 @@ Each brief includes small stills from the episode. The list ends up in the run's
 
 ### Let Crafter make the edit
 
-[Crafter](docs/phases/02-studio.md#crafter) is the creative agent. Give it a topic and a [shot list](#find-the-shots-for-an-idea) or an animated story's sources. It picks the shots, writes the lines, decides when to let the original sound play and saves both cuts.
+[Crafter](docs/phases/02-studio.md#crafter) is the creative agent. Give it a topic and a [shot list](#find-the-shots-for-an-idea) or an animated story's sources. It picks the shots, writes the lines, decides when to let the original sound play and saves the cuts.
 
 ```sh
 ./crafter "Your angle" --shots .studio/shots.json --media "/path/to/show" --render
@@ -76,9 +76,9 @@ Posts go public as soon as they are sent. Add `--draft` or `--at` when approving
 
 ### Make a fully animated video
 
-Open the studio, choose **Animated stories** and type a topic. Scout collects sources, then gives you a request to paste into a Claude chat, which writes the script. Review each line beside its sources, make both cuts and approve. See [the steps](docs/phases/02-studio.md#from-a-topic-to-an-approved-script).
+Open the studio, choose **Animated stories** and type a topic. Scout collects sources, then gives you a request to paste into a Claude chat, which writes the script. Review each line beside its sources, make the cut and approve. See [the steps](docs/phases/02-studio.md#from-a-topic-to-an-approved-script).
 
-To render a story file by hand, run `.venv/bin/python -m studio.animate examples/pig_war.json`. It draws and narrates a comic history story, then saves a cut under 60 seconds for YouTube and one of 65–90 seconds for TikTok in `library/animations/pig_war/`. It needs the [local voice](#local-voice-setup) and FFmpeg, and no footage. Copy the example to write another story. See [how it works](docs/phases/02-studio.md#fully-animated-episodes).
+To render a story file by hand, run `.venv/bin/python -m studio.animate examples/pig_war.json`. It draws and narrates a comic history story into `library/animations/pig_war/`. That example is an older one with a cut under 60 seconds for YouTube and one of 65–90 seconds for TikTok. New stories make one cut of 65–90 seconds for both. It needs the [local voice](#local-voice-setup) and FFmpeg, and no footage. Copy the example to write another story. See [how it works](docs/phases/02-studio.md#fully-animated-episodes).
 
 ### Pick today's story
 

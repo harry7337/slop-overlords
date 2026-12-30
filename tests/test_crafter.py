@@ -228,6 +228,7 @@ class CrafterTests(unittest.TestCase):
         sources = self.root / "sources.json"
         crafter.save(sources, NOTES)
         self.answer = json.dumps(SCRIPT)
+        render.return_value = (self.root / "cut.mp4", 70)
         folder = self.trial(sources=sources, render=True)
         self.assertIn(NOTES["sources"][0]["sentences"][0], self.cli.call_args.kwargs["input"])
         self.assertEqual(crafter.read_json(folder / "cuts" / "sources.json"), NOTES)

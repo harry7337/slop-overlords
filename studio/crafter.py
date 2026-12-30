@@ -16,7 +16,7 @@ INSTRUCTIONS = Path(__file__).with_suffix(".md")
 RUNS = INSTRUCTIONS.parents[1] / ".studio" / "crafter-runs"
 PITCH = """Return a short Markdown treatment ready for an editor. Choose one idea.
 Include a title, opening line, and ordered beats with exact voice lines, shots and audio decisions.
-Indicate what TikTok adds. End with missing evidence or materials. Do not pretend a cut exists."""
+For film or TV, indicate what TikTok adds. An animated story is one cut for both platforms. End with missing evidence or materials. Do not pretend a cut exists."""
 TV = """Return only one JSON object with title, tone (playful, genz or storyteller), and scenes.
 Each scene selects one shot by its exact id. Use {"id":"...", "line":"..."} for voice,
 or {"id":"...", "original":true} alone for an available original sound. Use each id at most once.
@@ -29,7 +29,8 @@ Aim for 125–135 shared words plus 60–65 extra words. Playful Heart reads abo
 with a pause per line. Respect the available shot lengths. Include at least one extra scene.
 No markdown fences. Never specify an episode path or invent timecodes."""
 ANIMATION = """Return only a script JSON object per the provided story format.
-Choose a tone from """ + ", ".join(story.TONES) + """. Use about 135 words on YouTube and 195 on TikTok.
+Choose a tone from """ + ", ".join(story.TONES) + """. Write one "line" per scene, never separate youtube and tiktok lines,
+because one cut goes to both platforms. Use about 195 words.
 Do not write files or run any commands. Return the JSON without markdown fences."""
 
 
@@ -171,7 +172,7 @@ def check(mode, media, render):
 
 
 def finish(folder, media=None, render=False):
-    """Check the answer against the material saved with its brief, then cut both previews if asked."""
+    """Check the answer against the material saved with its brief, then cut the previews if asked."""
     meta = read_json(folder/"run.json")
     mode = meta["mode"]
     check(mode, media, render)
@@ -233,7 +234,7 @@ def main():
     mode.add_argument("--shots", type=Path, help="Verified shot list for a TV draft")
     mode.add_argument("--sources", type=Path, help="Animated story sources.json")
     parser.add_argument("--media", type=Path, help="Local show folder for TV renders")
-    parser.add_argument("--render", action="store_true", help="Build both private previews after validation")
+    parser.add_argument("--render", action="store_true", help="Build the private previews after validation")
     step = parser.add_mutually_exclusive_group()
     step.add_argument("--handoff", action="store_true", help="Only write the brief, for a fresh agent to answer")
     step.add_argument("--revise", type=Path, metavar="RUN", help="Write a brief that answers the QA reviews of a finished run")

@@ -4,7 +4,7 @@ Read the numbered source sentences at the end. Save the script as `script.json` 
 
 ## The story
 
-- **Two cuts from one story.** `youtube` runs 20–59 seconds, about 150 words. `tiktok` runs 65–90 seconds, aim near 70 seconds. Most scenes share a line. The TikTok cut adds a scene or a detail that earns its time, never padding.
+- **One cut for YouTube and TikTok.** Give each scene one `line`. The cut runs 65–90 seconds, aim near 70 seconds, about 195 words. Every scene earns its time, never padding.
 - **Open on the absurd fact**, in one sentence and under 14 words. No greeting and no "did you know".
 - **Every scene changes something.** Someone wants a thing, tries it, and it goes wrong. Escalate, then turn.
 - **Pay off the opening.** End on the fact that sums it up. Never on a moral, a summary or a request to follow.
@@ -28,7 +28,7 @@ Describe who is there and which words bring them in. Code does the layout. A cue
 
 ```json
 {"title": "…", "tone": "playful", "scenes": [
-  {"id": "hook", "youtube": "…", "tiktok": "…", "uses": [3, 41], "basis": "…", "stamp": "1859",
+  {"id": "hook", "line": "…", "uses": [3, 41], "basis": "…", "stamp": "1859",
    "set": "globe", "place": [122, -31], "zoom": "region",
    "cast": [
      {"who": "minister", "slot": "left", "mood": "happy", "says": [["a phrase", "Fine."]]},
@@ -58,6 +58,5 @@ Describe who is there and which words bring them in. Code does the layout. A cue
 - On a globe, name a place with `pins`: `[{"text": "ICELAND", "place": [-18.5, 65]}]`, as longitude and latitude. A pin stays on its spot while the globe moves, and a label doesn't. `"ring": 7` draws a limit seven degrees around it, `at` a phrase if you like. Anyone in the cast can take `"geo": [longitude, latitude]` instead of a slot.
 - `labels` stay up for the whole scene. Write `[text, x, y]` or `[text, x, y, size]`. Only x and y use thousandths of the frame. Size is a scale factor that defaults to 0.8, as in `["RIVER", 500, 310, 0.8]`. A value of 44 would enlarge the text 44 times.
 - For your own plan of a coast or river, give the script `"charts": {"name": [outline, …]}`, each outline a list of `[x, y]` points of land over sea, and use `"set": "map", "map": "name"`. The gap between two outlines is a river.
-- `cuts`: `["tiktok"]` limits someone to one cut when the two lines differ.
 
 ## Sources

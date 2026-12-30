@@ -233,6 +233,25 @@ class BatchTests(Case):
             self.go(slot, "Story three")
         self.assertEqual((self.google.starts, len(self.buffer.posts)), (1, 2))
 
+    def test_one_file_with_one_review_goes_to_both_platforms(self):
+        slot = batch.start(self.home)
+        long = self.cut("tiktok", title="The Emu War")
+        for suffix in (".mp4", ".json"):
+            long.with_suffix(suffix).replace(long.with_suffix(suffix + ".kept"))
+        short = self.cut("youtube", title="The Emu War")
+        for report in self.runs.glob("youtube-*/report.json"):
+            report.unlink()  # Only the shared file was reviewed.
+        for video in (short, long):
+            for suffix in (".mp4", ".json"):
+                video.with_suffix(suffix).write_bytes(long.with_suffix(suffix + ".kept").read_bytes())
+            os.utime(video, (self.now.timestamp() + 1,)*2)
+        self.assertEqual(short.read_bytes(), long.read_bytes())
+        answer = dict(ANSWER, youtube=dict(ANSWER["youtube"], title="The emus won", caption="Nobody filed the paperwork.",
+                                           translations={k: dict(title="T", caption="C") for k in ANSWER["youtube"]["translations"]}))
+        job = batch.publish(slot, self.written(answer), self.home, self.runs, live=True)
+        self.assertEqual(job["results"], dict(youtube="published", tiktok="queued"))
+        self.assertEqual(self.google.got, long.read_bytes())
+
     def test_any_other_youtube_refusal_still_stops_before_tiktok(self):
         slot = batch.start(self.home)
         self.google.trouble = ["refuse"]

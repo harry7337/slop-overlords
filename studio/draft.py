@@ -3,7 +3,7 @@
   .venv/bin/python -m studio.draft new "Emu War" --source https://…   collect sources and write a brief
   .venv/bin/python -m studio.draft add emu-war https://…              read one more page for it
   .venv/bin/python -m studio.draft build emu-war                      check script.json and stage the scenes
-  .venv/bin/python -m studio.draft render emu-war                     make both private review cuts
+  .venv/bin/python -m studio.draft render emu-war                     make the private review cut
 
 The script itself comes from a writer who reads brief.md and saves script.json beside it. Code checks
 the numbers, names and quotations. It can't tell whether a sentence was understood, so a person still
@@ -130,7 +130,12 @@ def compose(script, notes):
         raise ValueError("A script needs a title, a tone and a list of scenes.")
     problems, scenes = [], []
     for n, scene in enumerate(script["scenes"], 1):
-        row = dict(id=scene.get("id", f"scene-{n}"), lines={c: scene[c] for c in animate.CUTS if scene.get(c)},
+        lines = {c: scene[c] for c in animate.CUTS if scene.get(c)}
+        if scene.get("line"):  # One line for the one cut both platforms share.
+            if lines:
+                problems.append(f"Scene {n}: give it one line, without a separate {' or '.join(lines)} line.")
+            lines = dict.fromkeys(animate.CUTS, scene["line"])
+        row = dict(id=scene.get("id", f"scene-{n}"), lines=lines,
                    basis=scene.get("basis", ""), uses=scene.get("uses", []), stage={}, items=[])
         row.update({k: scene[k] for k in ("stamp", "note") if scene.get(k)})
         try:
@@ -153,18 +158,19 @@ def compose(script, notes):
 
 
 def _look(spec, folder):
-    """Speak both cuts, check their lengths and look for crowded pictures."""
+    """Speak each cut, check its length and look for crowded pictures."""
     seconds, crowded, wrong = {}, [], []
-    for cut, (low, high) in animate.CUTS.items():
+    for cut, platforms in animate.films(spec).items():
+        (low, high), name = animate.CUTS[cut], "shared" if len(platforms) > 1 else cut
         rows = animate.measure(spec, cut, folder)
-        seconds[cut] = round(sum(r["frames"] for r in rows)/animate.FPS, 1)
+        seconds.update(dict.fromkeys(platforms, round(sum(r["frames"] for r in rows)/animate.FPS, 1)))
         if not low <= seconds[cut]*1000 <= high:
             each = ", ".join(f"{r['scene']['id']} {r['frames']/animate.FPS:.1f}" for r in rows)
-            wrong.append(f"The {cut} cut runs {seconds[cut]} s. Keep it between {low//1000} and {high//1000}. Scenes: {each}.")
+            wrong.append(f"The {name} cut runs {seconds[cut]} s. Keep it between {low//1000} and {high//1000}. Scenes: {each}.")
         for row in rows:
             number = spec["scenes"].index(next(s for s in spec["scenes"] if s["id"] == row["scene"]["id"]))+1
             for problem in shots.crowding(animate.Scene(row["scene"], row["captions"], row["frames"])):
-                crowded.append(f"Scene {number}, {cut}: {problem}")
+                crowded.append(f"Scene {number}{'' if len(platforms) > 1 else f', {cut}'}: {problem}")
     if wrong:
         raise ValueError("\n".join(wrong))
     return seconds, crowded
@@ -266,9 +272,8 @@ def render(slug, version=None, root=None):
     with LOCK:
         folder, spec = current(slug, version, root)
         animate.validate(spec)
-        (folder / "cuts.json").unlink(missing_ok=True)  # Until both match, neither is offered.
-        for cut in animate.CUTS:
-            animate.render(spec, cut, folder)
+        (folder / "cuts.json").unlink(missing_ok=True)  # Until every file matches, none is offered.
+        animate.produce(spec, folder)
         save(folder / "cuts.json", dict(version=_digest(spec), rendered_at=now()))
 
 
@@ -336,7 +341,7 @@ def _recue(item, old, new):
 def _state(folder):
     spec, check_, approval, cuts = (_optional(folder / f"{n}.json") for n in ("story", "check", "approval", "cuts"))
     version = _digest(spec) if spec else None
-    return spec, dict(slug=folder.name, version=version, seconds=(check_ or {}).get("seconds"),
+    return spec, dict(slug=folder.name, version=version, shared=bool(spec) and len(animate.films(spec)) == 1, seconds=(check_ or {}).get("seconds"),
                       approved=bool(approval and approval["version"] == version and version),
                       rendered=bool(cuts and cuts["version"] == version and version))
 
@@ -372,6 +377,8 @@ def view(slug, root=None):
                limits={c: [a/1000, b/1000] for c, (a, b) in animate.CUTS.items()})
     if not spec:
         return dict(out, title=notes["topic"], scenes=[], crowded=[])
+    if out["shared"]:
+        out["limits"] = dict.fromkeys(animate.CUTS, out["limits"]["tiktok"])
     facts = sources.lookup(notes)
     out.update(title=spec["title"], tone=story.TONES[spec["tone"]]["name"], crowded=_optional(folder / "check.json")["crowded"])
     out["scenes"] = [dict(id=s["id"], lines=s["lines"], basis=s["basis"], note=s.get("note", ""), stamp=s.get("stamp", ""),
@@ -426,7 +433,7 @@ def main(argv=None):
     more = commands.add_parser("add", help="Read another page for a story that has started.")
     more.add_argument("story")
     more.add_argument("source")
-    for name, text in (("build", "Check script.json and stage it."), ("render", "Make both private review cuts.")):
+    for name, text in (("build", "Check script.json and stage it."), ("render", "Make the private review cut.")):
         commands.add_parser(name, help=text).add_argument("story")
     args = parser.parse_args(argv)
     if args.command == "new":
@@ -446,7 +453,7 @@ def main(argv=None):
         print("\n".join(crowded) or "No crowded pictures found.")
     else:
         render(args.story)
-        print(f"Saved both cuts in {ROOT / args.story}")
+        print(f"Saved the cut in {ROOT / args.story}")
 
 
 if __name__ == "__main__":

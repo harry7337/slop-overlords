@@ -1,4 +1,4 @@
-"""Render a fully animated story as two private review cuts, one for each platform's length rule.
+"""Render a fully animated story as one private review cut, shared by YouTube and TikTok.
 
 Run: .venv/bin/python -m studio.animate examples/pig_war.json
 """
@@ -10,6 +10,7 @@ from math import exp, pi, sin
 from pathlib import Path
 import random
 import re
+import shutil
 import sys
 import tempfile
 
@@ -60,6 +61,15 @@ def scenes_for(spec, cut):
                 stage["land"] = spec["charts"][stage["land"]]
             out.append(dict(scene, line=scene["lines"][cut], stage=stage, items=items))
     return out
+
+
+def films(spec):
+    """The videos to draw, each with the platforms that post it. A story that says and shows the same on both needs one,
+    at the TikTok length. Nothing in it can draw a footage claim, so YouTube's one-minute rule doesn't matter.
+    Older stories with a line or an item of their own for one platform still get two."""
+    same = all(len({scene["lines"].get(c) for c in CUTS}) == 1 and not any("cuts" in i for i in scene.get("items", []))
+               for scene in spec["scenes"])
+    return dict(tiktok=tuple(CUTS)) if same else {c: (c,) for c in CUTS}
 
 
 def validate(spec):
@@ -157,6 +167,7 @@ def plan(spec, cut, folder):
     length = sum(r["frames"] for r in rows)*1000//FPS
     low, high = CUTS[cut]
     if not low <= length <= high:
+        cut = "shared" if len(films(spec).get(cut, ())) > 1 else cut
         raise ValueError(f"The {cut} cut runs {length/1000:.1f} s. Keep it between {low//1000} and {high//1000} s.")
     return rows
 
@@ -435,17 +446,31 @@ def render(spec, cut, out):
     return out / f"{cut}.mp4", sum(r["frames"] for r in rows)/FPS
 
 
+def produce(spec, out):
+    """Draw each video once and leave a file for every platform, so the publisher finds one under each name.
+    The copies are byte for byte the same, so one QA review covers them all."""
+    made = {}
+    for cut, platforms in films(spec).items():
+        path, seconds = render(spec, cut, out)
+        for platform in platforms:
+            made[platform] = out / f"{platform}.mp4", seconds
+            for suffix in (".mp4", ".srt", ".json") if platform != cut else ():
+                temp = out / f".{platform}{suffix}.part"
+                shutil.copyfile(path.with_suffix(suffix), temp)
+                temp.replace(out / f"{platform}{suffix}")
+    return made
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("story", type=Path)
-    parser.add_argument("--cut", choices=CUTS, help="Render one cut instead of both.")
+    parser.add_argument("--cut", choices=CUTS, help="Render only this platform's cut.")
     parser.add_argument("--out", type=Path, help="A private folder. Defaults to library/animations.")
     args = parser.parse_args(argv)
     spec = json.loads(args.story.read_text(encoding="utf-8"))
     validate(spec)
     out = args.out or OUT / args.story.stem
-    for cut in [args.cut] if args.cut else CUTS:
-        path, seconds = render(spec, cut, out)
+    for cut, (path, seconds) in ({args.cut: render(spec, args.cut, out)} if args.cut else produce(spec, out)).items():
         print(f"{cut}: {seconds:.1f} s · {path}")
 
 

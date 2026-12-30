@@ -25,7 +25,7 @@ LEFT = {"pig", "emu", "fish"}  # Drawn facing left. Everything else faces right.
 ZOOM = dict(wide=470, region=900, close=1500)
 CAST = {"who", "slot", "up", "size", "back", "mood", "pose", "facing", "at", "until", "enter", "goes", "talks", "says", "then",
         "crowd", "by", "geo", "ghost", "munch", "hat", "eaten", "flag", "cuts", "sound", "lane"}
-SCENE = {"id", "youtube", "tiktok", "uses", "basis", "note", "stamp", "set", "place", "from", "zoom", "colours", "map",
+SCENE = {"id", "line", "youtube", "tiktok", "uses", "basis", "note", "stamp", "set", "place", "from", "zoom", "colours", "map",
          "cast", "numbers", "labels", "pins", "paper", "bang", "extra"}
 SETS = ("field", "sea", "dusk", "road", "rails", "mountains", "room", "burst", "globe", "map")
 

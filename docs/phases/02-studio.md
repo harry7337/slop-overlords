@@ -91,7 +91,7 @@ The last `--finish` writes `shots.json` and `report.md`, which lists every shot 
 ./crafter "A silent short about a pigeon and a revolving door"
 ```
 
-The first makes two TV cuts, the second two animated cuts, and the third a written pitch.
+The first makes two TV cuts, the second one animated cut for both platforms, and the third a written pitch.
 
 - **Direction.** [The initial instructions](../../studio/crafter.md) are plain text. Edit them, or pass another file with `--instructions` to compare directions on the same brief. Each run keeps the instructions it used.
 - **Shot list.** [The spotter](#spotter) writes it. [The example](../../examples/crafter_shots.json) shows the format, for a list made by hand. Record `id`, `episode`, `start`, `available_ms` and a `description` of what is visible. Add `original_ms` (up to 6 seconds, from the same start) and `gain_db` to a shot whose own sound is worth hearing. Crafter can only play sound that is listed here, and it never sees the picture. Mention every cut inside a shot, and check that the crop keeps whatever the description names.
@@ -195,18 +195,19 @@ Every new cut, from film, TV or animation, has a quiet tune underneath. [The com
 
 ## Fully animated episodes
 
-[The animator](../../studio/animate.py) turns one story file into two private cuts. No footage is involved. [The Pig War](../../examples/pig_war.json) is the worked example.
+[The animator](../../studio/animate.py) turns one story file into one private cut for both YouTube and TikTok. No footage is involved. [The Pig War](../../examples/pig_war.json) is the worked example.
 
 ```sh
 .venv/bin/python -m studio.animate examples/pig_war.json
 ```
 
-| Cut | Allowed length | Why |
+| Story | YouTube | TikTok |
 | --- | --- | --- |
-| `youtube` | 20–59 seconds | Keep the story under a minute |
-| `tiktok` | 65–90 seconds | Aim near 70 seconds and earn the extra time with a new beat |
+| Animated | 65–90 seconds, aim near 70 | The same file |
+| Film or TV | 20–59 seconds, because a claim blocks a longer Short | 65–90 seconds, with a new beat |
 
-- **Story file.** Each scene has a line per cut, a `basis` saying what supports it, a stage and items. Leave a cut out of `lines` to drop the scene from it. A length outside the limits stops the render.
+- **One cut.** The creator chose this on 30 December 2026. YouTube [takes Shorts up to three minutes](https://support.google.com/youtube/answer/15424877?hl=en) and blocks one over a minute only while it has a copyright claim. Animation uses no footage, and its music is Scout's own. The cut is drawn once and saved as `youtube.mp4` and `tiktok.mp4`, byte for byte the same, so one QA review covers both.
+- **Story file.** Each scene has a line, a `basis` saying what supports it, a stage and items. A length outside the limits stops the render. A story written before the change can hold a different line or item for one platform. It still makes two cuts, like The Pig War.
 - **Stages.** A turning globe, a sea chart, a field or shore, a two-lane road seen from its side, a room, or a sunburst.
 - **Items.** Seventeen costumed figures, a figure in the colours of 17 more countries, a pig, an emu, sailing ships, a modern patrol ship, a trawler with a net, a net-cutting hook, a thrown axe, a submarine, a gramophone, snowy mountains, a truck, a train on two tracks, traffic lights, guns, tents, flags, crops, speech bubbles, counters, route lines, labels, and pins that stay on their place as the globe turns. Figures blink, bob, change mood and talk.
 - **Timing.** An item appears on a phrase from the line, such as `"at": "two channels"`. The time comes from the measured subtitles, so it's close but not word-exact. A phrase missing from the line is an error.
@@ -214,7 +215,7 @@ Every new cut, from film, TV or animation, has a quiet tune underneath. [The com
 - **Music.** The same tunes as [film and TV cuts](#music). An optional top-level `music` in the story file names the mood.
 - **Map accuracy.** The world outline is hand-placed and simplified, with no borders. Local charts are invented plans marked **NOT TO SCALE**.
 
-The [Whisky War example](../../examples/whisky_war.json) uses a running visual joke and lets the longer cut spend time on the island and its history.
+The [Whisky War example](../../examples/whisky_war.json) uses a running visual joke. It is an older story with two cuts, and the longer one spends time on the island and its history.
 
 Files go to `library/animations/<story>/` as MP4 and SRT. They carry no approval. Text uses Arial and Arial Rounded from macOS, so a cloud render needs bundled fonts. A story made this way from the command line stays outside the studio. Use the steps below for one the studio can open.
 
@@ -224,9 +225,9 @@ Open the studio and choose **Animated stories**.
 
 1. **Collect sources.** Type a topic and add any links. Scout tries the matching Wikipedia article and requires every supplied public page (up to four). With working links, it can continue without Wikipedia and records the reason in the source notes. The command line prints that warning. Scout keeps the evidence as numbered sentences in the private folder `library/stories/<story>/`. It writes `brief.md`, which holds [the writing guide](../../studio/story_guide.md) and those sentences.
 2. **Write.** Choose **Copy request** and paste it into a Claude chat for this project. The writer saves `script.json`, citing sentence numbers for every line. Nothing in the studio calls a model, so there is no charge from Scout. [The Emu War script](../../examples/emu_war_script.json) is the worked example.
-3. **Check.** `studio.draft build` refuses a number, name or quotation that isn't in the cited sentences, unless a note explains it. It lays out the scenes, measures both cuts against their limits and looks for lettering that covers a face or leaves the frame.
-4. **Review.** Each line sits beside its pictures, its sources and any points to check. Edit a line and Scout speaks it again and rechecks it. An empty line drops the scene from that cut.
-5. **Approve.** **Make review cuts** draws both videos. **Approve script and scenes** records approval of that exact version. Any edit clears it.
+3. **Check.** `studio.draft build` refuses a number, name or quotation that isn't in the cited sentences, unless a note explains it. It lays out the scenes, measures the cut against its limits and looks for lettering that covers a face or leaves the frame.
+4. **Review.** Each line sits beside its pictures, its sources and any points to check. Edit a line and Scout speaks it again and rechecks it. An empty line drops the scene.
+5. **Approve.** **Make review cut** draws the video. **Approve script and scenes** records approval of that exact version. Any edit clears it.
 
 | File | Job |
 | --- | --- |
@@ -353,7 +354,7 @@ Selections belong to the current rating round. Save a draft before starting anot
 ./qa --finish .studio/qa-runs/<run>
 ```
 
-Point it at one MP4 with its SRT, a folder with both cuts, or a Crafter run. Without `--handoff` it asks Codex for the verdict. With it, give a fresh agent only the `prompt.md` it names, save the reply as `answer.md` and finish the run.
+Point it at one MP4 with its SRT, a folder with both cuts, or a Crafter run. An animated story's two files are the same, so it gets one review. Without `--handoff` it asks Codex for the verdict. With it, give a fresh agent only the `prompt.md` it names, save the reply as `answer.md` and finish the run.
 
 | Check | Who | What it catches |
 | --- | --- | --- |
