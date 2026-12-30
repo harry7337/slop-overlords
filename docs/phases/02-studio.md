@@ -83,7 +83,7 @@ The last `--finish` writes `shots.json` and `report.md`, which lists every shot 
   - It becomes one part per camera shot, each with its own crop, while the sound runs on unbroken underneath. A part with no safe crop shows the full frame. No part can be dropped from the middle.
   - A phone crop can't hold two people standing apart. So in one long shot, the crop can move to the other person when the talk does, like a cut between two close-ups. Each view lasts at least 1.2 seconds.
   - Film subtitles often shorten a line. So the describing agent sees both versions, what the subtitles say and what the Mac heard, and writes out what is really said. The Mac checks that against the sound, and keeps the first version if it doesn't match.
-  - Subtitles follow the measured words, so a line can start in one shot and finish in the next.
+  - Subtitles follow the measured words, so a line can start in one shot and finish in the next. In a phone crop where they would cover a mouth, that shot gets them at the top instead, if no face is there. This Mac finds the faces.
   - The sound favours the centre channel, where films keep their speech, and evens out whispers and shouts. `gain_db` then brings the usual line level with Heart.
 - **Crops.** A full frame is only a strip across a phone: about a third of the screen for TV, and under a quarter for a widescreen film. So the spotter looks for a close crop as well.
   - `pan` is set when everything the description names fits the crop at the start, middle and end. The describer is told how wide a crop is for this picture.

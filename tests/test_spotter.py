@@ -32,6 +32,9 @@ def setUpModule():
         raise unittest.SkipTest(str(exc))
     SHARED = tempfile.TemporaryDirectory()
     unittest.addModuleCleanup(SHARED.cleanup)
+    finder = patch.object(qa, "faces", return_value=None)
+    finder.start()
+    unittest.addModuleCleanup(finder.stop)
     EPISODE = Path(SHARED.name)/"Test show"/"Test show - S01E02.mkv"
     EPISODE.parent.mkdir()
     graph = "".join(f"color={colour}:size=320x180:r=24:d={d},{draw}[v{i}];" for i, (d, colour, draw) in enumerate(SCENES))
@@ -326,6 +329,21 @@ class SpotterTests(unittest.TestCase):
         self.assertEqual((only["frames"], notes), (96, ["who-1: left out a view that would only flash by."]))
         with self.assertRaisesRegex(ValueError, "time it starts"):
             spotter.pictured([dict(view(0, 4000, 8), from_ms="now")], [json.loads(json.dumps(whole))], 2.35, notes)
+
+    def test_subtitles_move_up_only_where_they_would_cover_a_mouth(self):
+        lines = [dict(start_ms=100, end_ms=800, text="Who?"), dict(start_ms=900, end_ms=1600, text="Me?")]
+        part = lambda **changes: dict(dict(start=.2, original_ms=1700, pan=.2, captions=lines), **changes)
+        usual, low = dict(x=200, y=200, w=500, h=350), dict(x=50, y=430, w=780, h=440)
+        above, aside = dict(x=300, y=40, w=200, h=150), dict(low, x=720, w=200)
+        parts = [part(), part(), part(captions=[]), part(), part(), part()]
+        del parts[-1]["pan"]  # On a full frame they sit below the picture.
+        with patch.object(qa, "faces", return_value=[[], [low], [usual], [usual], [low], [above], [aside], []]) as faces:
+            spotter.raised(CHAT, [dict(parts=parts[:3]), dict(parts=parts[3:])])
+        self.assertEqual([p.get("position") for p in parts], ["top", None, None, None, None, None])
+        self.assertEqual(len(faces.call_args.args[0]), 8)  # One still in the middle of each line.
+        alone = part()
+        spotter.raised(CHAT, [dict(parts=[alone])])  # Without Apple's tools they stay where they are.
+        self.assertNotIn("position", alone)
 
     def test_no_still_shows_the_shot_after(self):
         taken = []

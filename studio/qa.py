@@ -345,6 +345,12 @@ def look(frames):
     return None, None
 
 
+def faces(frames):
+    """Where the faces are in each frame, in thousandths of it, or None without Apple's tools."""
+    found = _senses("look", "fast", lines=frames)
+    return [frame["faces"] for frame in found] if found and len(found) == len(frames) else None
+
+
 def _pick(times, fps):
     return "+".join(f"eq(n,{n})" for n in sorted({int(t*fps/1000) for t in times}))
 

@@ -36,6 +36,7 @@ TEXT = ("subrip", "ass", "ssa", "mov_text", "webvtt")
 TALK = (1500, 24000)  # The shortest and longest exchange that may play with its own sound, in ms.
 ROOM = 4000  # Sound to hear either side of the shots an exchange was picked from. Its first word may start before them.
 VIEW_MS = 1200  # The shortest time a conversation stays on one person before the crop moves to the other.
+LOW, HIGH = (730, 825), (50, 150)  # Where two lines of subtitles sit at the bottom or the top, in thousandths of the height.
 NEAR_MS = 180000  # How far either side of a quote to look when a story is about one scene.
 SOUND = {None: "not decided yet", "narration": "narrated, with an exchange or two where the show says it better",
          "dialogue": "mostly the show's own dialogue. The exchanges matter most here, and the shots only have to cover the opening, the links and the ending"}
@@ -990,6 +991,27 @@ def begin(idea, work, code, media, root=RUNS, episodes=EPISODES, near=(), sound=
     return run
 
 
+def _under(face, band, top=0, low=1):
+    """Whether a band of subtitles crosses this part of a face. The words run across the middle of the picture."""
+    return (min(face["y"]+low*face["h"], band[1]) > max(face["y"]+top*face["h"], band[0])
+            and face["x"] < 700 and face["x"]+face["w"] > 280)
+
+
+def raised(path, talk):
+    """Where a phone crop would put the subtitles over a mouth, that shot gets them at the top, if no face is there."""
+    shots = [p for e in talk for p in e["parts"] if "pan" in p and p["captions"]]
+    with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(3) as pool:
+        def one(n, p):
+            middles = [min((c["start_ms"]+c["end_ms"])/2, p["original_ms"]-2*FRAME) for c in p["captions"]]
+            return _frames(path, round(p["start"]*1000), middles, [f"{_crop(p['pan'])},scale=540:960"], Path(tmp), f"s{n}")[0][0]
+        stills = list(pool.map(one, range(len(shots)), shots))
+        seen = iter(qa.faces([still for some in stills for still in some]) or [])
+    for p, some in zip(shots, stills):
+        faces = [face for _ in some for face in next(seen, [])]
+        if any(face["h"] > 80 and _under(face, LOW, .7, .95) for face in faces) and not any(_under(face, HIGH) for face in faces):
+            p["position"] = "top"
+
+
 def listing(talk, meta):
     """Each exchange as one entry in the shot list. It plays whole, with every part in its place."""
     return [dict(id=e["id"], episode=meta["episode"], start=e["parts"][0]["start"], available_ms=e["length_ms"], original_ms=e["length_ms"],
@@ -1035,6 +1057,7 @@ def finish(run):
     else:
         earlier = read_json(run/"described.json")
         kept, dropped, notes = judge(run/"check", earlier["shots"], earlier["exchanges"])
+        raised(path, earlier["exchanges"])
         talk = listing(earlier["exchanges"], meta)
         result = dict(work=meta["work"], shots=sorted(kept+talk, key=lambda s: s["start"]))
         if meta["source"]:

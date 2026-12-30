@@ -101,9 +101,10 @@ def expanded(pick, decision):
     """An exchange becomes one scene for each camera shot, over a single unbroken take of its sound."""
     if decision.get("original") is not True or decision.keys() & {"line", "pan", "marks"}:
         raise ValueError(f"{pick['id']} is an exchange. It only plays with its own sound and framing.")
+    asked = {k: decision[k] for k in ("position", "label") if k in decision}
     return [dict(episode=pick["episode"], start=part["start"], shot=part["description"], pan=part.get("pan"), extra=decision.get("extra", False),
                  original_ms=part["original_ms"], gain_db=pick.get("gain_db", 0), speech=True, joined=n > 0,
-                 captions=part["captions"], says=part["words"], **{k: decision[k] for k in ("position", "label") if k in decision})
+                 captions=part["captions"], says=part["words"], **(asked or {k: part[k] for k in ("position",) if k in part}))
             for n, part in enumerate(pick["parts"])]
 
 

@@ -150,6 +150,17 @@ class CrafterTests(unittest.TestCase):
         meta = crafter.read_json(folder / "run.json")
         self.assertEqual((meta["kind"], meta["sound"]), ("A scene worth hearing", "dialogue"))
 
+    def test_an_exchange_keeps_its_subtitles_where_the_spotter_put_them_unless_told(self):
+        talk = self.talk()
+        talk["parts"][1]["position"] = "top"
+        choices = crafter.shot_choices(dict(shots=[*self.catalog["shots"], talk]))
+        def placed(**asked):
+            plan = dict(self.plan, scenes=[*self.plan["scenes"], dict(id="row", original=True, **asked)])
+            return [s.get("position") for s in crafter.tv_script(plan, "Fixture", choices)["scenes"][-2:]]
+        self.assertEqual(placed(), [None, "top"])
+        self.assertEqual(placed(position="bottom"), ["bottom", "bottom"])
+        self.assertEqual(placed(label="2004 film"), [None, None])  # A label takes the top.
+
     def test_an_exchange_cannot_be_spoken_over_or_reframed(self):
         choices = crafter.shot_choices(dict(shots=[*self.catalog["shots"], self.talk()]))
         for change in (dict(line="Heart talks."), dict(pan=.5), dict(marks=[ring()]), dict(original=False)):

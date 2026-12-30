@@ -291,7 +291,9 @@ class CutTests(unittest.TestCase):
                 seen, reader = LOOK(["a", "b"])
             self.assertEqual((len(seen), reader, made), (2, used, calls))
         with patch.object(qa, "_senses", return_value=None):
-            self.assertEqual(LOOK(["a"]), (None, None))
+            self.assertEqual((LOOK(["a"]), qa.faces(["a"])), ((None, None), None))
+        with patch.object(qa, "_senses", return_value=[dict(text=[], faces=["one"]), dict(text=[], faces=[])]):
+            self.assertEqual((qa.faces(["a", "b"]), qa.faces(["a"])), ([["one"], []], None))
         with patch.object(qa, "look", lambda frames: (self.look(frames)[0], "fast")):
             report = qa.read(qa.prepare(self.video, True, root=self.runs) / "report.json")
         self.assertEqual((report["checks"]["subtitles"], report["findings"]), ("pass", []))
