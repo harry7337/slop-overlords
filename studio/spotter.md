@@ -17,11 +17,12 @@ Choose the exchanges and shots this story could be told with. The contact sheets
 
 **Shots** play silently under the narrator.
 
-- Pick 28 to 40 when the video is narrated, or 12 to 24 when it is mostly dialogue. Cover the opening image, the setup, every turn, the reactions and the last image. Add a few alternatives for the moments that matter most.
+- Pick 28 to 40 when the video is narrated, or 18 to 30 when it is mostly dialogue. Cover the opening image, the setup, every turn, the reactions and the last image. Add a few alternatives for the moments that matter most.
+- Shots and exchanges together should run to at least 100 seconds, so there is a choice when the video is cut. The table gives each length.
 - Use the words to follow the story, then choose shots where something happens: a hand doing something, an object that matters, a fall, a look that answers it. A talking face looks odd without its voice, so pick one only for a real change of mood, and put the talking in an exchange.
 - Follow each important action to its result. If someone reaches for a thing, also find where it goes and who notices. Small inserts of an object are often the best shots in the episode, so look for them between the longer ones.
 - Include physical moments with a sudden sound, such as a fall, a slap or a slam. When an action runs over a cut, pick the shots on both sides.
-- A viewer must be able to read the shot on a phone in two seconds. Pass over shots that are very dark or busy, or shorter than a second unless something sudden happens in them.
+- A viewer must be able to read the shot on a phone in two seconds. Pass over shots that are very dark or busy, or shorter than 1.2 seconds, because no line fits them, unless something sudden happens in them.
 - Pick what the story needs, not every good shot. Don't pick a shot again if an exchange already shows it, because those shots come back here if the exchange is turned away. Leave out titles and credits.
 
 ## Describe

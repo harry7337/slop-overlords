@@ -67,9 +67,9 @@ class SeriesTests(unittest.TestCase):
     @patch("studio.heart.synthesize", side_effect=fake_voice)
     @patch.object(series, "TARGETS", {"youtube": (800, 1500), "tiktok": (1750, 2500)})
     def test_measured_take_must_fit_supplied_shot_before_reading_media(self, speak):
-        with self.assertRaisesRegex(ValueError, r"shot: scene 2 runs 1000 ms, its shot 999 ms\.$"):
+        with self.assertRaisesRegex(ValueError, r"one: “Bonus\.” runs 1000 ms, its shot 999 ms\.$"):
             series.build(self.spec, self.media, self.output, limits=[1000, 999])
-        with self.assertRaisesRegex(ValueError, "scene 1 runs .*; scene 2 runs"):
+        with self.assertRaisesRegex(ValueError, "“First.” runs .*; “Bonus.” runs"):
             series.build(self.spec, self.media, self.output, limits=[900, 900])
         self.assertFalse(self.output.exists())
 
@@ -213,6 +213,24 @@ class SeriesTests(unittest.TestCase):
         frames, _ = series.timing(dict(tone="playful", scenes=[dict(original_ms=ms) for ms in lengths]), self.media)
         for count, ms in zip(frames, lengths):
             self.assertTrue(0 <= ms - count*1000/series.vertical.FPS < 1000/series.vertical.FPS, (count, ms))
+
+    def test_everything_wrong_with_the_length_is_named_at_once(self):
+        spoken = []
+        for n, seconds in enumerate((40, 30)):
+            spoken.append(self.root/f"{n}.pcm")
+            spoken[-1].write_bytes(bytes(2 * seconds * series.heart.RATE))
+        rows = [dict(line="The long one."), dict(line="The extra one.", extra=True), dict(original_ms=2000, extra=True)]
+        def problem(limits, **targets):
+            with patch.object(series.vertical, "takes", return_value=(spoken, 0)), patch.object(series, "TARGETS", targets), \
+                    self.assertRaises(series.agent.Unusable) as caught:
+                series.timing(dict(tone="playful", scenes=rows), self.root, limits)
+            return str(caught.exception).split("\n")
+        self.assertEqual(problem([50000, 29000, 2000], youtube=(20_000, 59_000), tiktok=(75_000, 90_000)), [
+            "The tiktok cut runs 72.0 s. Keep it between 75 and 90.", "The youtube cut runs 40.0 s, which fits.",
+            "Seconds each line takes: “The long one.” 40.0; “The extra one.” 30.0.",
+            "Shorten each line that outlasts its verified shot, or give it a longer one: “The extra one.” runs 30000 ms, its shot 29000 ms."])
+        self.assertEqual(problem([39000, 30000, 2000], youtube=(20_000, 59_000), tiktok=(65_000, 90_000)), [
+            "Shorten each line that outlasts its verified shot, or give it a longer one: “The long one.” runs 40000 ms, its shot 39000 ms."])
 
     def test_dark_shots_are_lifted_and_normal_shots_left_alone(self):
         def halves(*values):  # Two flat halves, so black can be checked apart from the rest.

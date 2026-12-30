@@ -10,7 +10,7 @@ import shutil
 import tempfile
 
 from scout.storage import digest, prepare_preview, DiscoveryError
-from . import diagram, editor, excerpts, heart, music, roughcut, story, vertical
+from . import agent, diagram, editor, excerpts, heart, music, roughcut, story, vertical
 from .animate import CUTS as TARGETS
 from .picker import ADULT
 from .store import Store, now, uid
@@ -99,18 +99,27 @@ def locate(media, codes):
     return {code: (paths[0], digest(paths[0])) for code, paths in matches.items()}
 
 
-def timing(spec, folder):
+def timing(spec, folder, limits=None):
+    """Speak every line, then name everything that has to change at once, with what was measured, so one more try is enough."""
     rows = spec["scenes"]
     audio, chars = vertical.takes([s["line"] for s in rows if "line" in s], folder, story.pace(spec))
     spoken = iter(audio)
     frames = [beat_frames(s) if "original_ms" in s else math.ceil(next(spoken).stat().st_size / (2 * roughcut.SAMPLES_PER_FRAME))
               for s in rows]
-    for platform, (low, high) in TARGETS.items():
-        duration = sum(f for f, s in zip(frames, rows)
-                       if platform == "tiktok" or not s.get("extra")) * 1000 / vertical.FPS
-        if not low <= duration <= high:
-            raise ValueError(f"Edit the {platform} script. Measured {duration/1000:.2f}s, "
-                             f"target {low/1000:g}–{high/1000:g}s.")
+    if limits is not None and len(limits) != len(frames):
+        raise ValueError("Each selected shot needs a duration limit.")
+    long = {p: sum(f for f, s in zip(frames, rows) if p == "tiktok" or not s.get("extra")) / vertical.FPS for p in TARGETS}
+    wrong = [f"The {p} cut runs {long[p]:.1f} s. Keep it between {low//1000} and {high//1000}."
+             for p, (low, high) in TARGETS.items() if not low <= long[p]*1000 <= high]
+    if wrong:
+        wrong += [f"The {p} cut runs {long[p]:.1f} s, which fits." for p, (low, high) in TARGETS.items() if low <= long[p]*1000 <= high]
+        wrong.append("Seconds each line takes: " + "; ".join(f"“{s['line']}” {f/vertical.FPS:.1f}" for f, s in zip(frames, rows) if "line" in s) + ".")
+    over = [f"“{s.get('line', '')}” runs {math.ceil(f*1000/vertical.FPS)} ms, its shot {limit} ms"
+            for f, s, limit in zip(frames, rows, limits or ()) if f*1000 > limit*vertical.FPS]
+    if over:
+        wrong.append("Shorten each line that outlasts its verified shot, or give it a longer one: " + "; ".join(over) + ".")
+    if wrong:
+        raise agent.Unusable("\n".join(wrong))
     return frames, chars
 
 
@@ -272,14 +281,7 @@ def build(spec, media, output, *, limits=None):
         root = Path(tmp)/"pair"
         cache = root/"reviews"/"vertical"
         cache.mkdir(parents=True)
-        frames, chars = timing(spec, cache)
-        if limits is not None:
-            if len(limits) != len(frames):
-                raise ValueError("Each selected shot needs a duration limit.")
-            over = [f"scene {i} runs {math.ceil(count * 1000 / vertical.FPS)} ms, its shot {limit} ms"
-                    for i, (count, limit) in enumerate(zip(frames, limits), 1) if count * 1000 > limit * vertical.FPS]
-            if over:
-                raise ValueError("Shorten each line that outlasts its verified shot: " + "; ".join(over) + ".")
+        frames, chars = timing(spec, cache, limits)
         rows = spec["scenes"]
         edits = [settings(row, n) for row, n in zip(rows, frames)]
         files = locate(media, {s["episode"] for s in rows})

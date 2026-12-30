@@ -7,12 +7,36 @@ import subprocess
 import tempfile
 
 BUNDLED = Path("/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex")
+TRIES = 3
+
+
+class Unusable(ValueError):
+    """An answer the checks turned down for a reason the agent can put right itself."""
 
 
 def plain(answer):
     """Agents often wrap JSON in a code fence. Take the contents of a single one."""
     fence = re.fullmatch(r"```(?:json)?\s*\n(.*)\n```", answer.strip(), re.S)
     return fence[1] if fence else answer
+
+
+def settle(folder, use, images=()):
+    """Ask, then use the answer, which is told which go it is. If the checks turn it down, show the agent why and ask again,
+    because overnight there is nobody else to. Every brief and answer is kept. A fault on this Mac is never sent."""
+    brief = prompt = (folder/"prompt.md").read_text(encoding="utf-8")
+    for n in range(1, TRIES+1):
+        reply = ask(prompt, folder, images)
+        (folder/"answer.md").write_text(reply+"\n", encoding="utf-8")
+        try:
+            return use(n)
+        except Unusable as exc:
+            if n == TRIES:
+                raise
+            print(f"Asking again. {exc}", flush=True)
+            prompt = (f"{brief}\n\n## Your last answer\n{plain(reply).strip()}\n\n## Why it can't be used yet\n{exc}\n\n"
+                      "Put that right, leave the rest alone and return the whole answer again.")
+            (folder/"answer.md").rename(folder/f"answer-{n}.md")
+            (folder/f"prompt-{n+1}.md").write_text(prompt, encoding="utf-8")
 
 
 def ask(prompt, folder, images=()):

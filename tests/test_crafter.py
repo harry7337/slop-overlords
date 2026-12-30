@@ -202,8 +202,12 @@ class CrafterTests(unittest.TestCase):
 
     def test_measured_voice_overrun_stops_before_media_access(self):
         self.answer = json.dumps(self.plan)
-        with patch.object(series, "timing", return_value=([24, 73, 24], 0)), \
-                patch.object(series, "locate") as locate, self.assertRaisesRegex(ValueError, "scene 2 runs 3042 ms"):
+        spoken = []
+        for name, frames in (("first", 24), ("second", 73)):
+            spoken.append(self.root / f"{name}.pcm")
+            spoken[-1].write_bytes(bytes(2 * series.roughcut.SAMPLES_PER_FRAME * frames))
+        with patch.object(series.vertical, "takes", return_value=(spoken, 0)), patch.object(series, "TARGETS", {}), \
+                patch.object(series, "locate") as locate, self.assertRaisesRegex(ValueError, "“For now.” runs 3042 ms, its shot 3000 ms"):
             self.trial(shots=self.shots, media=self.root, render=True)
         locate.assert_not_called()
         folder, = self.runs.iterdir()
@@ -218,6 +222,47 @@ class CrafterTests(unittest.TestCase):
         self.assertEqual(crafter.read_json(folder / "run.json")["status"], "failed")
         self.assertEqual((folder / "answer.md").read_text().strip(), self.answer)
         self.assertFalse((folder / "script.json").exists())
+
+    def test_a_miss_goes_back_to_the_agent_with_what_was_measured(self):
+        better = dict(self.plan, title="The second door")
+        replies, built = iter((self.plan, better)), []
+        def reply(argv, **options):
+            self.answer = json.dumps(next(replies))
+            return self.reply(argv, **options)
+        def build(script, media, output, limits):
+            built.append(script["title"])
+            if len(built) == 1:
+                raise agent.Unusable("The tiktok cut runs 64.0 s. Keep it between 65 and 90.")
+            return dict(tiktok=70000)
+        self.cli.side_effect = reply
+        with patch.object(series, "build", side_effect=build):
+            folder = self.trial(shots=self.shots, media=self.root, render=True)
+        self.assertEqual(built, ["The door", "The second door"])
+        first, second = (call.kwargs["input"] for call in self.cli.call_args_list)
+        self.assertTrue(second.startswith(first))
+        for words in ('"title": "The door"', "The tiktok cut runs 64.0 s."):
+            self.assertNotIn(words, first)
+            self.assertIn(words, second)
+        self.assertEqual([json.loads((folder / name).read_text())["title"] for name in ("answer-1.md", "answer.md")], built)
+        self.assertEqual((folder / "prompt-2.md").read_text(), second)
+        self.assertEqual(crafter.read_json(folder / "run.json")["status"], "rendered")
+
+    def test_the_brief_says_what_fits_and_leaves_out_shots_no_line_could(self):
+        blink = dict(id="blink", episode="S02E04", start=70.5, available_ms=1084, description="A quick flash.")
+        crafter.save(self.shots, dict(self.catalog, shots=[*self.catalog["shots"], blink, dict(blink, id="bang", original_ms=600)]))
+        folder = crafter.prepare(SimpleNamespace(topic="Test brief", instructions=self.instructions, shots=self.shots, sources=None), self.runs)
+        offered = {s["id"]: s.get("line_fits") for s in crafter.read_json(folder / "input.json")["shots"]}
+        self.assertEqual(offered, dict(a=50, b=20, c=35, bang=5))  # The bang can still play its own sound.
+        self.assertIn("line_fits is how many characters", (folder / "prompt.md").read_text())
+
+    def test_an_answer_gets_three_goes_and_a_fault_on_this_mac_gets_one(self):
+        self.answer = json.dumps(self.plan)
+        for fault, asked in ((agent.Unusable("Still too short."), 3), (ValueError("Expected one local video."), 1), (OSError("The disk is full."), 1)):
+            self.cli.reset_mock()
+            with patch.object(series, "build", side_effect=fault), self.assertRaises(type(fault)):
+                self.trial(shots=self.shots, media=self.root, render=True)
+            self.assertEqual(self.cli.call_count, asked, fault)
+            self.assertEqual(crafter.read_json(max(self.runs.iterdir(), key=lambda f: f.stat().st_mtime_ns) / "run.json")["status"], "failed")
 
     def test_brief_handed_to_another_agent_and_finished_later(self):
         args = SimpleNamespace(topic="Test brief", instructions=self.instructions, shots=self.shots, sources=None)

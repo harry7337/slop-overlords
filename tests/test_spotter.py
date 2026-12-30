@@ -156,6 +156,23 @@ class SpotterTests(unittest.TestCase):
         with patch.object(spotter, "_scan", side_effect=AssertionError("read twice")):
             self.begin()
 
+    def test_footage_counts_each_moment_once(self):
+        shots = [dict(start=10, available_ms=5000), dict(start=10, available_ms=2000), dict(start=13, available_ms=4000),  # One moment, three ways.
+                 dict(start=30, available_ms=1100), dict(start=40, available_ms=700, original_ms=600),  # Too short for a line, but one has its own sound.
+                 dict(start=52, available_ms=3000)]
+        talk = [dict(parts=[dict(start=50, original_ms=4000), dict(start=54, original_ms=6000)])]
+        self.assertEqual(spotter.held(shots, []), 11)
+        self.assertEqual(spotter.held(shots, talk), 18)
+
+    def test_a_thin_choice_is_asked_about_once_and_then_accepted(self):
+        run = self.begin()
+        (run/"find"/"answer.md").write_text(json.dumps(dict(picks=[dict(shot=1, why=""), dict(shot=4, why="")])))
+        with self.assertRaisesRegex(spotter.agent.Unusable, "run to 6 s.*at least 100 s to choose from"):
+            spotter.finish(run, picky=True)
+        self.assertEqual(spotter.read_json(run/"run.json")["status"], "find")
+        spotter.finish(run)  # The scene may have no more to give.
+        self.assertEqual(spotter.read_json(run/"run.json")["status"], "describe")
+
     def test_idea_and_episode_become_a_list_crafter_accepts(self):
         run = self.begin()
         self.assertTrue((run/"find"/"sheet-01.jpg").is_file())
@@ -186,7 +203,8 @@ class SpotterTests(unittest.TestCase):
         self.assertAlmostEqual(bang["gain_db"], -7, delta=1)  # The bang fills most of 0.4 s at about -15 dBFS.
         self.assertEqual(made["shots"][0]["description"], "A pale box drifts.")
         report = (run/"report.md").read_text()
-        for text in ("a-guess: There is no man.", "box-still: full frame only. Too near the edge.", "no-name", "box-drifts: description corrected. It is grey."):
+        for text in ("a-guess: There is no man.", "box-still: full frame only. Too near the edge.", "no-name", "box-drifts: description corrected. It is grey.",
+                     "# 4 checked shots, 9 s of footage", "**Thin.**"):
             self.assertIn(text, report)
 
         given = crafter.prepare(SimpleNamespace(shots=run/"shots.json", sources=None, topic="Who saw the box?", instructions=crafter.INSTRUCTIONS),
@@ -301,7 +319,7 @@ class SpotterTests(unittest.TestCase):
                          [["Who ate my pie?", "It was the dog."], ["It was the dog.", "I saw him."], ["We don't have a dog."]])
         self.assertEqual(" ".join(p["words"] for p in whole["parts"]), talk["words"])
         report = (run/"report.md").read_text()
-        for text in ("2 checked shots and 1 exchange", "who-ate-it: ", "1 of 3 shots fill a phone", "made-up: Its words don't match", "who-ate-it-2: full frame only."):
+        for text in ("2 checked shots and 1 exchange, 8 s of footage", "who-ate-it: ", "1 of 3 shots fill a phone", "made-up: Its words don't match", "who-ate-it-2: full frame only."):
             self.assertIn(text, report)
         for step in spotter.STEPS:
             for private in ("S01E03", str(EPISODE.parent), ".mkv", "gain_db"):
@@ -611,16 +629,19 @@ class SpotterTests(unittest.TestCase):
         replies = dict(find=dict(picks=[dict(shot=1, why=""), dict(shot=4, why="")]),
                        describe=dict(shots=[described(4, "one", "A box.", box), described(1, "two", "A grey room.", [dict(what="room", at=[[0, 0, 100]])])]),
                        check=dict(shots=[verdict("one", crop="keeps"), verdict("two")]))
-        seen = []
+        seen, sent = [], []
 
         def ask(prompt, folder, images):
             seen.append((folder.name, len(images), all(i.is_file() for i in images)))
-            return json.dumps(replies[folder.name])
+            sent.append(prompt)
+            return "Sorry, here are my notes." if seen == [("find", 1, True)] else json.dumps(replies[folder.name])
         run = self.begin()
         with patch("sys.argv", command+["--frames"]), patch.object(spotter, "begin", return_value=run), patch.object(spotter.agent, "ask", side_effect=ask), \
                 redirect_stdout(io.StringIO()) as out:
             spotter.main()
-        self.assertEqual(seen, [("find", 1, True), ("describe", 2, True), ("check", 2, True)])
+        self.assertEqual(seen, [("find", 1, True), ("find", 1, True), ("describe", 2, True), ("check", 2, True)])
+        self.assertIn("It isn't valid JSON.", sent[1])  # An answer that can't be read goes back once more, with the reason.
+        self.assertNotIn(str(run), sent[1])
         self.assertIn(str(run/"shots.json"), out.getvalue())
 
 

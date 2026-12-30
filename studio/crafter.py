@@ -30,10 +30,12 @@ Optional position for the subtitles is top, or bottom if you leave it out. Optio
 at the top of the picture, such as "2004 film", with the subtitles at the bottom. Only with known coordinates, add
 marks like [{"kind":"ring","start_ms":200,"end_ms":900,"x":500,"y":400,"to_x":500,"to_y":400}]
 in local scene time with integer positions 0..1000. Use ring or arrow. No other keys.
-Work out the length before you answer. Heart takes about 0.4 s a word, pauses included, and original sound
-takes its original_ms. The shared scenes must come to 45–56 s, and all scenes together to 67–85 s. That is
-125–135 shared words plus 60–65 extra when everything is narrated, and 25 words fewer for every 10 s of original sound.
-Respect the available shot lengths. Use at most 24 scenes in all, with at least one extra.
+Work out the length before you answer. Heart takes about 0.36 s a word, pauses included, and never under a second.
+Original sound takes its original_ms. Aim for 50 s of shared scenes, never outside 45–56 s, and for 72 s with every scene,
+never outside 67–85 s. That is 130–140 shared words plus 60–65 extra when everything is narrated, and 28 words fewer for
+every 10 s of original sound.
+A line can't outlast its shot. line_fits is how many characters a shot has time for, spaces included, so stay inside it.
+Use at most 24 scenes in all, with at least one extra.
 No markdown fences. Never specify an episode path or invent timecodes."""
 SOUND = dict(
     narration="Heart carries this one. Let the show speak for itself once or twice, where its own words land harder than yours.",
@@ -43,6 +45,7 @@ know, links the exchanges and lands the ending.
 Keep each of those to one short line, or two at most. Never have Heart repeat or explain what the scene just said.""")
 MOST = 24  # Decisions in one plan. An exchange is one of them, however many shots it has.
 LABEL_MS = 1500  # Long enough to read a label.
+SHORTEST = 8  # Characters. Even a one-word line needs about this much time.
 ANIMATION = """Return only a script JSON object per the provided story format.
 Choose a tone from """ + ", ".join(story.TONES) + """. Write one "line" per scene, never separate youtube and tiktok lines,
 because one cut goes to both platforms. Use about 195 words.
@@ -87,9 +90,16 @@ def combined(lists):
                                                for n, data in enumerate(lists, 1) for shot in data["shots"]])
 
 
+def room(shot):
+    """About how many characters Heart can say before the shot ends. Nine lines in ten of 527 spoken here would have fitted."""
+    return max(0, int((shot["available_ms"]/1000 - .7) / .065))
+
+
 def shown(shot, choices):
     """What Crafter may know about one entry, including what else shows the same moment."""
     entry = {k: shot[k] for k in ("id", "source", "description", "says", "available_ms", "original_ms", "pan") if k in shot}
+    if "parts" not in shot:
+        entry["line_fits"] = room(shot)
     if "parts" in shot:
         entry["fills_phone"] = f"{sum('pan' in p for p in shot['parts'])} of {len(shot['parts'])} shots"
         same = [s["id"] for s in choices.values() if s is not shot and s["episode"] == shot["episode"]
@@ -186,7 +196,8 @@ def brief(mode, topic, instructions, material, root, history="", **origin):
         choices = shot_choices(material)
         if origin.get("sound") == "dialogue" and not any("parts" in s for s in choices.values()):
             raise ValueError("The shot list has no exchange to play. Run ./spotter with --sound dialogue first.")
-        task.update({k: material[k] for k in ("work", "source") if material.get(k)}, shots=[shown(s, choices) for s in choices.values()])
+        usable = [s for s in choices.values() if "original_ms" in s or room(s) >= SHORTEST]  # No line fits the rest.
+        task.update({k: material[k] for k in ("work", "source") if material.get(k)}, shots=[shown(s, choices) for s in usable])
     if mode == "animation":
         guide = draft.brief(material)
         task["story_format_and_evidence"] = guide[guide.index("## The facts"):]
@@ -260,23 +271,25 @@ def finish(folder, media=None, render=False):
     meta["status"] = "failed"
     try:
         if mode != "pitch":
-            plan = json.loads(agent.plain((folder/"answer.md").read_text(encoding="utf-8")))
             material = read_json(folder/"material.json")
-            if mode == "tv":
-                choices = shot_choices(material)
-                script = tv_script(plan, material["work"], choices)
-                save(folder/"script.json", script)
-                if render:
-                    meta["duration_ms"] = series.build(script, media, folder/"cuts", limits=limits(plan, choices))
-            else:
-                draft.compose(plan, material)
-                save(folder/"script.json", plan)
-                if render:
-                    (folder/"cuts").mkdir(exist_ok=True)
-                    save(folder/"cuts"/"sources.json", material)
-                    save(folder/"cuts"/"script.json", plan)
-                    draft.build("cuts", folder)
-                    draft.render("cuts", root=folder)
+            choices = shot_choices(material) if mode == "tv" else None
+            try:
+                plan = script = json.loads(agent.plain((folder/"answer.md").read_text(encoding="utf-8")))
+                if mode == "tv":
+                    script = tv_script(plan, material["work"], choices)
+                else:
+                    draft.compose(plan, material)
+            except (ValueError, TypeError, AttributeError, KeyError) as exc:
+                raise agent.Unusable(str(exc) if isinstance(exc, ValueError) else f"It doesn't have the shape the brief asks for ({exc}).") from exc
+            save(folder/"script.json", script)
+            if render and mode == "tv":
+                meta["duration_ms"] = series.build(script, media, folder/"cuts", limits=limits(plan, choices))
+            elif render:
+                (folder/"cuts").mkdir(exist_ok=True)
+                save(folder/"cuts"/"sources.json", material)
+                save(folder/"cuts"/"script.json", plan)
+                draft.build("cuts", folder)
+                draft.render("cuts", root=folder)
         meta["status"] = "rendered" if render else "draft"
     finally:
         save(folder/"run.json", meta)
@@ -288,12 +301,10 @@ def run(args, root=RUNS):
     folder = prepare(args, root)
     print(folder, flush=True)
     try:
-        answer = agent.ask((folder/"prompt.md").read_text(encoding="utf-8"), folder)
+        return agent.settle(folder, lambda go: finish(folder, args.media, args.render))
     except BaseException:
         save(folder/"run.json", dict(read_json(folder/"run.json"), status="failed"))
         raise
-    (folder/"answer.md").write_text(answer+"\n", encoding="utf-8")
-    return finish(folder, args.media, args.render)
 
 
 def handed(folder):

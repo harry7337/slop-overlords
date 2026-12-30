@@ -42,6 +42,7 @@ LOW, HIGH = (730, 825), (125, 210)  # Where two lines of subtitles sit at the bo
 NEAR_MS = 180000  # How far either side of a quote to look when a story is about one scene.
 SOUND = {None: "not decided yet", "narration": "narrated, with an exchange or two where the show says it better",
          "dialogue": "mostly the show's own dialogue. The exchanges matter most here, and the shots only have to cover the opening, the links and the ending"}
+ENOUGH, THIN = 100, 80  # Seconds of footage. A video takes 65 to 90, and Crafter needs a choice.
 CONTRACTS = dict(
     find="""Return only one JSON object, without markdown fences.
 {"picks": [{"shot": 12, "why": "..."}],
@@ -662,13 +663,16 @@ def proofs(path, entries, folder):
 
 def answer(folder, **lists):
     """The lists an agent returned, each with the exact keys its entries need. Only the first list has to be there."""
-    data = json.loads(agent.plain((folder/"answer.md").read_text(encoding="utf-8")))
+    try:
+        data = json.loads(agent.plain((folder/"answer.md").read_text(encoding="utf-8")))
+    except ValueError as exc:
+        raise agent.Unusable(f"It isn't valid JSON. {exc}.") from exc
     if not isinstance(data, dict) or data.keys() - lists.keys() or next(iter(lists)) not in data:
-        raise ValueError(f"Expected one object with only these lists: {', '.join(lists)}.")
+        raise agent.Unusable(f"Expected one object with only these lists: {', '.join(lists)}.")
     for key, fields in lists.items():
         rows = data.setdefault(key, [])
         if not isinstance(rows, list) or not all(isinstance(row, dict) and row.keys() == fields for row in rows):
-            raise ValueError(f"Expected a list called {key}, whose entries have only {', '.join(sorted(fields))}.")
+            raise agent.Unusable(f"Expected a list called {key}, whose entries have only {', '.join(sorted(fields))}.")
     return data
 
 
@@ -678,17 +682,17 @@ def picks(folder, numbered):
     chosen, talk = [row["shot"] for row in data["picks"]], data["exchanges"]
     unknown = [n for n in [*chosen, *(row[k] for row in talk for k in ("from_shot", "to_shot"))] if type(n) is not int or n not in numbered]
     if unknown or len(set(chosen)) != len(chosen) or not 2 <= len(chosen) <= 40 or len(talk) > 8:
-        raise ValueError(f"Pick 2 to 40 different shots and up to 8 exchanges from the table{', not ' + ', '.join(map(str, unknown)) if unknown else ''}.")
+        raise agent.Unusable(f"Pick 2 to 40 different shots and up to 8 exchanges from the table{', not ' + ', '.join(map(str, unknown)) if unknown else ''}.")
     for n, row in enumerate(talk):
         fresh(row["id"], {r["id"] for r in talk[:n]}, 36)
         if not usable(row["words"]):
-            raise ValueError(f"The words of {row['id']} are missing, too long or not usable.")
+            raise agent.Unusable(f"The words of {row['id']} are missing, too long or not usable.")
     return sorted(chosen), talk
 
 
 def fresh(name, taken, longest=40):
     if not isinstance(name, str) or not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", name) or len(name) > longest or name in taken:
-        raise ValueError(f"Give each entry its own id in lowercase words joined by hyphens, not {name!r}.")
+        raise agent.Unusable(f"Give each entry its own id in lowercase words joined by hyphens, not {name!r}.")
 
 
 def spoken(path, talk, index, numbered, folder):
@@ -702,7 +706,7 @@ def spoken(path, talk, index, numbered, folder):
             dropped.append(dict(id=row["id"], reason=str(exc)))
             silent.update([n for n in numbered if row["from_shot"] <= n <= row["to_shot"]][:12])
     if talk and not made:
-        raise ValueError("None of the exchanges can be used: " + "; ".join(f"{d['id']}, {d['reason']}" for d in dropped))
+        raise agent.Unusable("None of the exchanges can be used: " + "; ".join(f"{d['id']}, {d['reason']}" for d in dropped))
     heard = [(p["start"]*1000, p["start"]*1000+p["original_ms"]) for e in made for p in e["parts"]]
     silent = {n for n in silent if not any(a < sum(numbered[n])/2 < b for a, b in heard)}
     return made, dropped, silent, [note for note in (e.pop("note") for e in made) if note]
@@ -844,9 +848,9 @@ def pictured(rows, talk, dar, notes):
     for row in rows:
         views.setdefault(str(row["id"]), []).append(row)
     if views.keys() != {p["id"] for e in talk for p in e["parts"]}:
-        raise ValueError("Describe every part of every exchange, and no others.")
+        raise agent.Unusable("Describe every part of every exchange, and no others.")
     if not all(series.number(row["from_ms"], 0, TALK[1]) for row in rows):
-        raise ValueError("Give each view of a part the time it starts, in milliseconds.")
+        raise agent.Unusable("Give each view of a part the time it starts, in milliseconds.")
     for e in talk:
         parts = []
         for p in e["parts"]:
@@ -861,7 +865,7 @@ def pictured(rows, talk, dar, notes):
             for (f, row), (g, _) in zip(shown, [*shown[1:], (p["frames"], None)]):
                 text = row["description"]
                 if not usable(text):
-                    raise ValueError(f"The description of {p['id']} is missing, too long or not usable.")
+                    raise agent.Unusable(f"The description of {p['id']} is missing, too long or not usable.")
                 keep = seen(row["keep"], text)
                 pan = pan_for(keep, f*FRAME, g*FRAME, dar)
                 edges = [(a, b) if b-a <= crop_width(dar)/2 else (a+(b-a)/3, b-(b-a)/3) for _, a, b in positions(keep, f*FRAME, g*FRAME)]
@@ -909,7 +913,7 @@ def describe(folder, path, numbered, code, index, talk=()):
     framed(path, talk, index["dar"])
     exact = {row["id"]: row["words"] for row in data["exchanges"] if usable(row["words"])}
     if len(data["exchanges"]) != len(exact) or exact.keys() != {e["id"] for e in talk}:
-        raise ValueError("Give the exact words of every exchange once.")
+        raise agent.Unusable("Give the exact words of every exchange once.")
     for e in talk:
         try:
             subtitled(e, _plain(exact[e["id"]]))
@@ -932,7 +936,7 @@ def describe(folder, path, numbered, code, index, talk=()):
                 notes.append(f"{name}: no original sound. {exc}")
         made.append(shot)
     if len(made) < 2:
-        raise ValueError("Fewer than two entries can be used: " + "; ".join(f"{d['id']}, {d['reason']}" for d in dropped))
+        raise agent.Unusable("Fewer than two entries can be used: " + "; ".join(f"{d['id']}, {d['reason']}" for d in dropped))
     return sorted(made, key=lambda s: s["start"]), talk, dropped, notes
 
 
@@ -954,16 +958,16 @@ def judge(folder, entries, talk=()):
                 if isinstance(row["id"], str)}
     parts = {p["id"]: p for e in talk for p in e["parts"]}
     if verdicts.keys() != {s["id"] for s in entries} | parts.keys():
-        raise ValueError("Check every id in the assignment once, and no others.")
+        raise agent.Unusable("Check every id in the assignment once, and no others.")
     kept, dropped, notes = [], [], []
     for name, piece in parts.items():
         v = verdicts[name]
         if (v["description"] not in ("right", "wrong") or not isinstance(v["problem"], str)
                 or not (v["crop"] in ("keeps", "loses") or isinstance(v["crop"], list) if "pan" in piece else v["crop"] == "none")):
-            raise ValueError(f"The answer for {name} doesn't match what was asked.")
+            raise agent.Unusable(f"The answer for {name} doesn't match what was asked.")
         if v["description"] == "wrong":
             if not usable(v["correction"]):
-                raise ValueError(f"Give a corrected description for {name}. An exchange can't lose a shot from its middle.")
+                raise agent.Unusable(f"Give a corrected description for {name}. An exchange can't lose a shot from its middle.")
             piece["description"] = " ".join(v["correction"].split())
             notes.append(f"{name}: description corrected. {v['problem']}")
         if v["crop"] not in ("keeps", "none"):
@@ -974,7 +978,7 @@ def judge(folder, entries, talk=()):
         some = "pan" in shot and isinstance(v["crop"], list) and len(v["crop"]) == 2 and all(type(t) is int for t in v["crop"]) and 0 <= v["crop"][0] < v["crop"][1]
         if (v["description"] not in ("right", "wrong") or not (some or v["crop"] in (("keeps", "loses") if "pan" in shot else ("none",)))
                 or v["sound"] not in (("fits", "no") if "original_ms" in shot else ("none",)) or not isinstance(v["problem"], str) or not isinstance(v["correction"], str)):
-            raise ValueError(f"The answer for {shot['id']} doesn't match what was asked.")
+            raise agent.Unusable(f"The answer for {shot['id']} doesn't match what was asked.")
         if some:
             tight = part(shot, v, {*verdicts, *(s["id"] for s in kept)})
             if tight:
@@ -1092,8 +1096,19 @@ def listing(talk, meta):
                  description=" ".join(f"{n}. {p['description']}" for n, p in enumerate(e["parts"], 1))) for e in talk]
 
 
-def finish(run):
-    """Take the saved answer for the current step. Write the next brief, or the shot list after the last one."""
+def held(shots, talk):
+    """Seconds of footage a video can draw on. A moment counts once, however many versions show it, and a silent shot too
+    short for any line doesn't count."""
+    spans = [(s["start"]*1000, s["start"]*1000+s["available_ms"]) for s in shots if "original_ms" in s or crafter.room(s) >= crafter.SHORTEST]
+    total = end = 0
+    for a, b in sorted(spans + [(p["start"]*1000, p["start"]*1000+p["original_ms"]) for e in talk for p in e["parts"]]):
+        total, end = total + max(0, b-max(a, end)), max(end, b)
+    return round(total/1000)
+
+
+def finish(run, picky=False):
+    """Take the saved answer for the current step. Write the next brief, or the shot list after the last one.
+    A picky step asks for more when there is little to choose from. A scene may have no more, so ask only once."""
     meta = read_json(run/"run.json")
     step = meta["status"]
     if step not in STEPS:
@@ -1108,6 +1123,10 @@ def finish(run):
         chosen, talk = picks(run/"find", numbered)
         talk, dropped, silent, notes = spoken(path, talk, index, numbered, run/"describe")
         chosen = {n: numbered[n] for n in sorted({*chosen, *silent})}
+        seconds = held([dict(start=a/1000, available_ms=b-a) for a, b in chosen.values()], talk)
+        if picky and seconds < ENOUGH:
+            raise agent.Unusable(f"These shots and exchanges run to {seconds} s, with each moment counted once and shots under 1.2 s left out. "
+                                 f"A video needs at least {ENOUGH} s to choose from. Keep them, and add every other shot that would help tell this story.")
         table = [dict(shot=n, length_ms=b-a, sudden_sounds_ms=sudden(index, a, b), words_heard=heard(index, a, b)) for n, (a, b) in chosen.items()]
         said = [dict(id=e["id"], words=e["says"], heard=" ".join(h["text"] for h in e["heard"]),
                      parts=[dict(id=p["id"], length_ms=p["original_ms"], lines=[[c["start_ms"], " ".join(c["text"].split())] for c in p["captions"]]) for p in e["parts"]])
@@ -1143,14 +1162,14 @@ def finish(run):
 
 
 def report(run, kept, talk, dropped, notes, note):
-    seconds = sum(min(6000, s["available_ms"]) for s in kept)/1000 + sum(e["original_ms"] for e in talk)/1000
-    lines = [f"# {len(kept)} checked shots" + (f" and {len(talk)} exchange{'s'*(len(talk) > 1)}" if talk else ""), "",
+    seconds = held(kept, talk)
+    lines = [f"# {len(kept)} checked shots" + (f" and {len(talk)} exchange{'s'*(len(talk) > 1)}" if talk else "") + f", {seconds} s of footage", "",
              f"{sum('pan' in s for s in kept)} fit a phone crop, the rest need the full frame. {sum('original_ms' in s for s in kept)} can play the show's own sound.", ""]
     if talk:
         lines += ["**Exchanges that play with their own sound**", "",
                   *(f"- {e['id']}: {e['original_ms']/1000:.1f} s, {sum('pan' in p for p in e['parts'])} of {len(e['parts'])} shots fill a phone. “{e['says']}”" for e in talk), ""]
-    if len(kept)+sum(len(e["parts"]) for e in talk) < 16 or seconds < 85:
-        lines += ["This may be too little for a 70 second cut. Start another run with a wider idea if Crafter runs short.", ""]
+    if seconds < THIN:
+        lines += ["**Thin.** A video takes 65 to 90 s, so Crafter would have to use nearly all of this. Take a wider idea or another scene.", ""]
     if dropped:
         lines += ["**Left out**", "", *(f"- {d['id']}: {d['reason']}" for d in dropped), ""]
     if notes or note:
@@ -1197,9 +1216,7 @@ def main():
             meta = read_json(run/"run.json")
             folder = run/meta["status"]
             print(folder, flush=True)
-            reply = agent.ask((folder/"prompt.md").read_text(encoding="utf-8"), folder, [folder/name for name in meta["images"]])
-            (folder/"answer.md").write_text(reply+"\n", encoding="utf-8")
-            finish(run)
+            agent.settle(folder, lambda go: finish(run, picky=go == 1), [folder/name for name in meta["images"]])
         handed(run)
     except (ValueError, TypeError, AttributeError, KeyError, OSError, subprocess.TimeoutExpired) as exc:
         parser.error(str(exc))

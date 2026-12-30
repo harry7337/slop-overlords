@@ -19,7 +19,7 @@ import threading
 import unicodedata
 
 from scout.storage import now, save
-from . import animate, shots, sources, story, toon
+from . import agent, animate, shots, sources, story, toon
 from .store import Conflict
 from .vertical import _digest
 
@@ -172,7 +172,7 @@ def _look(spec, folder):
             for problem in shots.crowding(animate.Scene(row["scene"], row["captions"], row["frames"])):
                 crowded.append(f"Scene {number}{'' if len(platforms) > 1 else f', {cut}'}: {problem}")
     if wrong:
-        raise ValueError("\n".join(wrong))
+        raise agent.Unusable("\n".join(wrong))
     return seconds, crowded
 
 
