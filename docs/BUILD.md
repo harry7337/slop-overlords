@@ -21,14 +21,14 @@ Build a private local workflow for **up to five new stories per batch, four batc
 
 | *Prisoner of Azkaban* story | QA | TikTok | YouTube |
 | --- | --- | --- | --- |
-| The Weasley Twins vs One Rat | Both cuts passed in full, version one | [Live](https://tiktok.com/@cloudxbye5e/video/7725101165494553895) | Made, waiting for the creator |
-| Snape's Pettiest Lesson | Both cuts passed in full, version three | [Live](https://tiktok.com/@cloudxbye5e/video/7725108715216555297) | Made, waiting for the creator |
+| The Weasley Twins vs One Rat | Both cuts passed in full, version one | [Live](https://tiktok.com/@cloudxbye5e/video/7725101165494553895) | [Live](https://www.youtube.com/shorts/Is9uYxYAF2A) |
+| Snape's Pettiest Lesson | Both cuts passed in full, version three | [Live](https://tiktok.com/@cloudxbye5e/video/7725108715216555297) | [Live](https://www.youtube.com/shorts/L8PeR_AnziM) |
 
 - **Widescreen film needs tighter crops.** A full frame from this film fills under a quarter of the phone screen. Reviewers twice lost track of who was on screen. The spotter had dropped some usable crops over wording or a brief clip at the edge, so crops were checked by eye and added to a corrected copy of the shot list. That fixed the ending.
 - **Say it for someone new.** The other fixes were lines that made sense only to fans.
 - **Limits in the brief.** One script came back with 28 scenes because the brief never gave the limit of 24. It does now. Timing lines in the real voice before rendering also saved a round.
 - **Unverified.** Nobody has watched or listened to either story in full, and no native speaker has read the translations. A copyright claim may still come later.
-- **Next.** The creator decides whether the two YouTube cuts go out. The channel's daily cap applies, and six other cuts are already waiting.
+- **YouTube.** The creator then asked for both there too. They uploaded first time at 14:56, so the channel's daily cap had cleared. Six other cuts are still waiting for later batches.
 
 **The 10:00 batch on 30 December 2026, finished by hand.** The creator asked in a Claude chat for that day's missed videos to be made and published. The 10:00 slot was still open, so the work ran inside it with fresh Claude agents through the handoff route. The picker ranked eight film and TV ideas with no footage ready, so all five stories were original animation.
 
