@@ -129,8 +129,14 @@ def speech_starts(samples, at):
     return power(at, at+250) > 10 * power(at-150, at-20)
 
 
+def within(cue, beats):
+    middle = (cue["start_ms"]+cue["end_ms"])/2
+    return any(a <= middle < b for a, b in beats)
+
+
 def compare(subtitles, heard, beats, end, samples=()):
-    """Match the subtitles to the voice. Small slips by the transcriber become notes, not fixes."""
+    """Match the subtitles to the voice. Small slips by the transcriber become notes, not fixes. So do slips inside the
+    show's own dialogue, because a film's music and shouting mislead it far more often than Heart does."""
     said = [(w, i) for i, cue in enumerate(subtitles) for w in words(cue["text"])]
     voice = [(w, h) for h in heard for w in words(h["text"])]
     match = SequenceMatcher(None, [w for w, _ in said], [w for w, _ in voice], autojunk=False)
@@ -148,15 +154,17 @@ def compare(subtitles, heard, beats, end, samples=()):
         if lost:
             at = [subtitles[i] for _, i in said[a:b]]
             span = at[0]["start_ms"], min(end, at[-1]["end_ms"])
-            text = " ".join(lost)
+            text, show = " ".join(lost), all(within(cue, beats) for cue in at)
             if not extra:
                 if not set(lost) <= SMALL:
-                    out.append(finding("narration", "fix" if len(lost) > 2 else "note", *span,
+                    out.append(finding("narration", "fix" if len(lost) > 2 and not show else "note", *span,
                                        f"“{text}” is in the subtitles, but the voice wasn't heard saying it.",
+                                       "Listen here. Correct the subtitle if it is wrong." if show else
                                        "Listen here. Speak the line again if the words are missing."))
             elif alike(lost, extra) < .5 and not set(lost) <= SMALL:
-                out.append(finding("narration", "fix" if len(lost) > 3 else "note", *span,
+                out.append(finding("narration", "fix" if len(lost) > 3 and not show else "note", *span,
                                    f"The subtitles say “{text}”. It was heard as “{' '.join(extra)}”.",
+                                   "Listen here. Correct the subtitle if it is wrong." if show else
                                    "Listen here. Respell the word for the voice if it is wrong."))
         else:
             loose = [(w, h) for w, h in voice[c:d] if not any(s-300 <= h["start_ms"] < e+300 for s, e in beats)]
@@ -254,8 +262,11 @@ def _log(power):
 
 
 def loudness_of(beats, samples, subtitles):
-    """A beat of original sound must be heard without jumping out of the narration."""
-    voice = sorted(level(samples, c["start_ms"], c["end_ms"]) for c in subtitles)
+    """A beat of original sound must be heard without jumping out of the narration. The show's own lines have
+    subtitles too, but they aren't the narration."""
+    voice = sorted(level(samples, c["start_ms"], c["end_ms"]) for c in subtitles if not within(c, beats))
+    if not voice:
+        return []
     usual, out = voice[len(voice)//2], []
     for a, b in beats:
         gap = level(samples, a, b) - usual
@@ -280,6 +291,17 @@ def music_under(render, end):
         return []
     return [finding("narration", "fix", 0, end, f"The music is {-under:.0f} dB under the narration on a phone speaker, too "
                     + ("quiet to hear." if under < -20 else "loud to talk over."), "Bring it to about 12 dB under and render again.")]
+
+
+def takes(scenes):
+    """Each stretch of original sound. An exchange plays over several scenes, and one of them may be a silent look."""
+    out = []
+    for s in scenes:
+        if s["original"] and s.get("joined"):
+            out[-1][1] = s["end_ms"]
+        elif s["original"]:
+            out.append([s["start_ms"], s["end_ms"]])
+    return out
 
 
 def pauses(subtitles):
@@ -406,7 +428,7 @@ def prepare(video, frames=False, instructions=INSTRUCTIONS, root=RUNS):
     samples = array("h", (folder / "voice.wav").read_bytes()[-(end*RATE//1000)*2:])
     if sys.byteorder != "little":
         samples.byteswap()
-    beats = [[s["start_ms"], s["end_ms"]] for s in scenes if s["original"]] if scenes else pauses(subtitles)
+    beats = takes(scenes) if scenes else pauses(subtitles)
 
     limits = ["No person has listened to this cut. The Mac transcribed the voice, which can miss an odd tone or stress."]
     if not scenes:
@@ -440,7 +462,7 @@ def prepare(video, frames=False, instructions=INSTRUCTIONS, root=RUNS):
                 subtitles=[dict(c, text=" ".join(c["text"].split())) for c in subtitles],
                 original_sound=beats, notes_from_this_mac=found)
     if scenes:
-        task["scenes"] = [dict({k: s[k] for k in ("start_ms", "end_ms", "line", "shot", "marks") if s[k]}, original_sound=s["original"])
+        task["scenes"] = [dict({k: s[k] for k in ("start_ms", "end_ms", "line", "says", "label", "shot", "marks") if s.get(k)}, original_sound=s["original"])
                           for s in scenes]
     if frames:
         pics = (f"{len(sheets)} image files: " + ", ".join(p.name for p in sheets) + f". sheet files hold one frame every {step/1000:.2f} s, "

@@ -30,4 +30,4 @@ The videos are for people all over the world, India especially. Many read Englis
 
 ## Keep it true
 
-Only say what the video says. No new facts, numbers, names or quotes. Never suggest the show, its makers or its actors are involved. No links, no @ names, no emoji walls, no calls to like, follow or subscribe.
+Only say what the video says. `line` is the narrator and `says` is the show's own dialogue. Quote the show only with words from `says`, and say who is speaking only if the video makes it clear. No new facts, numbers, names or quotes. Never suggest the show, its makers or its actors are involved. No links, no @ names, no emoji walls, no calls to like, follow or subscribe.

@@ -75,6 +75,30 @@ class ListeningTests(unittest.TestCase):
         self.assertEqual(qa.compare(CUES, early, [], 5000, music_then_voice), [])
         self.assertEqual(len(qa.compare(CUES, early, [], 5000, already_talking)), 1)
 
+    def test_the_shows_own_dialogue_is_compared_more_gently(self):
+        garbled = dict(locks="ferry", it="boat", twice="harbour")
+        words = [cue(0, 1500, "He locks it twice again."), CUES[1], CUES[2]]
+        self.assertEqual(self.compare(spoken(words, swap=dict(garbled, **{"again.": "sea"})), cues=words), [("narration", "fix")])
+        self.assertEqual(self.compare(spoken(words, swap=dict(garbled, **{"again.": "sea"})), [[0, 1500]], words), [("narration", "note")])
+        self.assertEqual(self.compare(spoken(words[1:]), [[0, 1500]], words), [("narration", "note")])
+        self.assertEqual(self.compare(spoken(CUES, shift=-900), [[0, 5000]]), [("subtitles", "fix")]*3)  # A late subtitle is still a fault.
+
+    def test_dialogue_is_not_taken_for_the_narration_or_judged_shot_by_shot(self):
+        def scene(a, b, original, joined=False):
+            return dict(start_ms=a, end_ms=b, original=original, joined=joined)
+        scenes = [scene(0, 1000, False), scene(1000, 2000, True), scene(2000, 3000, True, True), scene(3000, 4000, True), scene(4000, 5000, False)]
+        self.assertEqual(qa.takes(scenes), [[1000, 3000], [3000, 4000]])
+        self.assertEqual(qa.takes([{k: v for k, v in s.items() if k != "joined"} for s in scenes[:2]]), [[1000, 2000]])  # From an older cut.
+
+        def tone(volume, ms):
+            return [int(volume*sin(2*pi*440*i/qa.RATE)) for i in range(qa.RATE*ms//1000)]
+        # Loud dialogue with subtitles, then a silent look, beside a quiet narrator.
+        samples = array("h", tone(3000, 1000) + tone(20000, 1000) + tone(0, 1000) + tone(3000, 2000))
+        subtitles = [cue(0, 1000, "Watch this."), cue(1000, 1400, "Get out!"), cue(1400, 1700, "Now!"), cue(1700, 2000, "Go!")]
+        fault, = qa.loudness_of([[1000, 3000]], samples, subtitles)
+        self.assertIn("louder than the narration", fault["problem"])
+        self.assertEqual(qa.loudness_of([[0, 5000]], samples, subtitles), [])  # Nobody narrates, so there is nothing to compare.
+
     def test_original_sound_must_sit_near_the_narration(self):
         def tone(volume, ms):
             return [int(volume*sin(2*pi*440*i/qa.RATE)) for i in range(qa.RATE*ms//1000)]

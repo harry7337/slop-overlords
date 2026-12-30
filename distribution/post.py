@@ -30,7 +30,7 @@ JUDGED = ("picture", "story")  # A reviewer's opinion, which the creator can ove
 
 
 def prepare(path, home=deliver.HOME, instructions=INSTRUCTIONS, again=None):
-    """Write the brief. The agent gets lines, shot notes and times. The video stays here.
+    """Write the brief. The agent gets the words, shot notes and times. The video stays here.
     With again, it also gets its last post and what the post check wants fixed."""
     cuts, task = {}, {}
     for video in qa.find(path):
@@ -41,9 +41,9 @@ def prepare(path, home=deliver.HOME, instructions=INSTRUCTIONS, again=None):
             raise ValueError(f"{video.name} has no matching scene list beside it. Use the folder the cut was rendered to.")
         cuts[platform] = dict({k: render[k] for k in ("episode_id", "revision", "render_id", "render_sha256", "duration_ms")},
                               story=render["title"], private_ref=str(video.resolve()),
-                              lines=[s["line"] for s in render["scenes"] if s["line"]])
+                              lines=[words for s in render["scenes"] if (words := s["line"] or s.get("says"))])
         task[platform] = dict(title=render["title"].split(" · ")[0], duration_ms=render["duration_ms"],
-                              scenes=[{k: s[k] for k in ("start_ms", "end_ms", "line", "shot") if s.get(k) not in (None, "")}
+                              scenes=[{k: s[k] for k in ("start_ms", "end_ms", "line", "says", "label", "shot") if s.get(k) not in (None, "")}
                                       for s in render["scenes"]])
     folder = home / "runs" / (datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ-") + uuid4().hex[:8])
     folder.mkdir(mode=0o700, parents=True)

@@ -206,6 +206,20 @@ class WritingTests(Case):
             with self.subTest(bad), self.assertRaises(ValueError):
                 post.checked(json.loads(json.dumps(bad)), cuts)
 
+    def test_the_post_may_use_words_the_show_says(self):
+        path = self.cuts/"youtube.json"
+        cut = json.loads(path.read_text())
+        cut["scenes"].append(dict(cut["scenes"][0], scene_id="b", line="", says="Turn to page 394.", label="2004 film", original=True))
+        path.write_text(json.dumps(cut))
+        folder = post.prepare(self.cuts, self.home)
+        task = json.loads((folder/"prompt.md").read_text().split("## Cuts\n")[1])["youtube"]["scenes"][-1]
+        self.assertEqual((task["says"], task["label"], "line" in task), ("Turn to page 394.", "2004 film", False))
+        cuts = deliver.read(folder/"run.json")["cuts"]
+        self.assertEqual(cuts["youtube"]["lines"], [LINES["youtube"], "Turn to page 394."])
+        post.checked(dict(ANSWER, youtube=dict(ANSWER["youtube"], title="Why page 394?")), cuts)
+        with self.assertRaisesRegex(ValueError, "says 394"):
+            post.checked(dict(ANSWER, tiktok=dict(ANSWER["tiktok"], caption="Why page 394?")), cuts)
+
     def test_translations_hold_the_same_limits_and_numbers(self):
         cuts = deliver.read(post.prepare(self.cuts, self.home)/"run.json")["cuts"]
         cuts["youtube"]["lines"].append("There were 20,000 emus.")

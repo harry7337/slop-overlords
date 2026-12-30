@@ -8,8 +8,10 @@ Start with the frames alone, as if scrolling on a phone. Write down the first th
 
 - **Picture.** Does each shot show what its line points at, at the moment the line says it? Does a ring or arrow sit on its target from start to end? Is a face, hand or clue hidden, cropped away or too small to see? Does anything look like a mistake?
 - **Story.** Would the first two seconds stop a scroll? Does each scene change something? Does the ending pay off the opening? Can a viewer tell a theory from a fact? Does any line claim more than its shot note supports?
-- **Original sound.** When narration stops, is there a visible action worth hearing? Does the next line land after it?
-- **Subtitles and voice.** This Mac has already compared the subtitles with the voice and the screen. Its transcription makes mistakes with names, jokes and shouting. Decide which of its notes a viewer would really notice.
+- **Original sound.** When narration stops, is there a visible action worth hearing, or dialogue worth listening to? Does the next line land after it?
+- **Dialogue.** Some cuts are mostly the show's own scenes, with the words under `says`. Would someone who has never seen the show follow who is talking and why it matters? Does the screen show the speaker, or a reaction worth more? Does each exchange start and stop at a natural point, and does the narrator add something instead of repeating it? The narrator speaking little is the plan, not a fault.
+- **Comparisons.** Is it always clear which version is on screen?
+- **Subtitles and voice.** This Mac has already compared the subtitles with the voice and the screen. Its transcription makes mistakes with names, jokes, shouting and music. Decide which of its notes a viewer would really notice.
 
 ## How to report
 
