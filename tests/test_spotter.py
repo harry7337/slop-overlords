@@ -9,6 +9,7 @@ import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
+import wave
 
 from scout.model import DiscoveryError
 from scout.storage import ffmpeg
@@ -345,6 +346,22 @@ class SpotterTests(unittest.TestCase):
         spotter.raised(CHAT, [dict(parts=[alone])])  # Without Apple's tools they stay where they are.
         self.assertNotIn("position", alone)
 
+    def test_a_crop_slides_a_little_to_clear_the_face_beside_it(self):
+        main, beside = dict(x=300, y=300, w=60, h=140), dict(x=420, y=280, w=60, h=150)  # The crop runs from 137 to 453, so it slices the second.
+        shots = [dict(start=8, original_ms=2000, pan=.2, room=room) for room in ([5, 26], [5, 26], [5, 26], [13, 14], [5, 26], [5, 14])]
+        stills = [[main, beside]]*3 + [[main, dict(beside, h=90)]]*3 + [[beside]]*3 + [[main, beside]]*3 + [[main]]*3 + [[main, beside]]*3
+        with patch.object(qa, "faces", return_value=stills) as faces:
+            spotter.framed(EPISODE, [dict(parts=shots)], 16/9)
+        self.assertEqual(len(faces.call_args.args[0]), 18)
+        # Someone small in the background, a main face the Mac can't see, or no room to move all leave it alone.
+        self.assertEqual([p["pan"] for p in shots[1:5]], [.2]*4)
+        both, alone = (shots[n]["pan"]*(1000-316) for n in (0, 5))
+        self.assertTrue(both+316 >= 475 and both < 180, both)
+        self.assertTrue(alone+316 <= 425 and alone > 90, alone)  # With room on the other side only, it leaves the second face out.
+        self.assertFalse(any("room" in p for p in shots))
+        with patch.object(qa, "faces", return_value=None):  # Without Apple's tools.
+            spotter.framed(EPISODE, [dict(parts=[dict(shots[1], room=[5, 26])])], 16/9)
+
     def test_no_still_shows_the_shot_after(self):
         taken = []
         with patch.object(spotter, "_sheet", side_effect=lambda images, *a, **k: taken.extend(map(self.pixels, images))):
@@ -390,6 +407,32 @@ class SpotterTests(unittest.TestCase):
         # Sounding alike counts over a pause. A different word there belongs to someone else.
         for other, kept in (("Ridiculous!", 7), ("Wonderful!", 6)):
             self.assertEqual(len(spotter.timed(said_so, [*heard[:-3], *said([(8000, 8300, "Ha!"), (9000, 9600, other)])])[0]), kept)
+
+    def test_a_last_word_the_mac_missed_stays_out_of_the_next_line(self):
+        line, heard = "As long as you see it, we'll see it.", said([(0, 2000, "As long as you see it, we'll see"), (2600, 3400, "Now, when I")])
+        listed = spotter._spread_words([dict(text=line, start_ms=0, end_ms=2900), dict(text="Now, when I", start_ms=2700, end_ms=3400)], 0, 4000)
+        words, _, after = spotter.timed(line, heard, listed)
+        self.assertEqual((words[-1], after), (dict(text="it.", start_ms=2000, end_ms=2260), 2600))
+        # With something else heard before it, the subtitle is the better guide.
+        later = spotter._spread_words([dict(text="As long as you see it, we'll see", start_ms=0, end_ms=2000), dict(text="it.", start_ms=3300, end_ms=3600)], 0, 4000)
+        self.assertEqual(spotter.timed(line, heard, later)[0][-1], dict(text="it.", start_ms=3300, end_ms=3600))
+        # Its subtitle can also outlast the sound. The word still gets shown.
+        self.assertEqual(spotter.timed(line, heard[:-3], listed, 2200)[0][-1], dict(text="it.", start_ms=2000, end_ms=2200))
+
+    def test_the_sound_stops_once_the_last_word_is_heard_whole(self):
+        # The word is timed as ending at 2.6 s. It really runs on to 2.95 s, and the next line starts at 3.4 s.
+        samples = array("h", [(8000 if n//40 % 2 else -8000) if n < 2950*16 or n > 3400*16 else 0 for n in range(5000*16)])
+
+        def hear(wav):
+            with wave.open(str(wav)) as sound:
+                ms = sound.getnframes()//16-1000  # Half a second of silence is added at each end.
+            return said([(0, 2600, "He has the wrist "+("rock" if ms < 2900 else "rocket" if ms < 3500 else "rocket You're"))])
+        with tempfile.TemporaryDirectory() as tmp, patch.object(qa, "hear", side_effect=hear):
+            for cuts, low, high in (([], 2950, 3400), ([3100], 2950, 3100), ([2700], 3200, 3400)):  # Never under half a second of another shot.
+                with self.subTest(cuts=cuts):
+                    self.assertTrue(low <= spotter.stop(samples, 2600, 3250 if not cuts else 3400, cuts, "He has the wrist rocket.", Path(tmp)) <= high)
+            self.assertEqual(list(Path(tmp).iterdir()), [])
+        self.assertLessEqual(spotter.stop(samples, 2600, 2700, [], "He has the wrist rocket."), 2715)  # Without Apple's tools.
 
     def test_a_shortened_subtitle_can_be_put_right_from_what_was_heard(self):
         heard = said([(0, 2400, "And I believe you live with your grandmother?"), (2600, 5000, "Yes, but I don't want that boggart to turn into her.")])

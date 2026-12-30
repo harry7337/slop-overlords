@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 from uuid import uuid4
+import wave
 
 from . import agent, crafter, qa, roughcut, series, vertical
 from .crafter import read_json, save
@@ -35,6 +36,7 @@ HEART_DB = -19  # The loudest 0.4 s of a usual Heart line, in dBFS. QA likes a b
 TEXT = ("subrip", "ass", "ssa", "mov_text", "webvtt")
 TALK = (1500, 24000)  # The shortest and longest exchange that may play with its own sound, in ms.
 ROOM = 4000  # Sound to hear either side of the shots an exchange was picked from. Its first word may start before them.
+SLIVER = 500  # Less of another shot than this, at either end of an exchange, looks like a mistake.
 VIEW_MS = 1200  # The shortest time a conversation stays on one person before the crop moves to the other.
 LOW, HIGH = (730, 825), (50, 150)  # Where two lines of subtitles sit at the bottom or the top, in thousandths of the height.
 NEAR_MS = 180000  # How far either side of a quote to look when a story is about one scene.
@@ -302,10 +304,11 @@ def around(index, numbered, quotes):
     return {n: (a, b) for n, (a, b) in numbered.items() if any(low <= a <= high for low, high in windows)}
 
 
-def timed(text, heard, listed=()):
+def timed(text, heard, listed=(), until=None):
     """When each agreed word is spoken. The words may correct what this Mac misheard, but not add a line nobody says
     or skip one in the middle. listed holds rougher times from the subtitles. They place a word this Mac missed, and a
-    first or last one found in neither is left off. Also gives the end of the word before and the start of the word after."""
+    first or last one found in neither is left off. Also gives the end of the word before and the start of the word after.
+    until is where the sound stops, if that is known."""
     shown = text.split()
     want = [(w, i) for i, word in enumerate(shown) for w in qa.words(word)]
     got = [(w, h) for h in heard for w in qa.words(h["text"])]
@@ -355,6 +358,15 @@ def timed(text, heard, listed=()):
         i = want[n][1]
         if i not in sure and all(h["start_ms"] >= sure[k][1]-100 if k < i else h["end_ms"] <= sure[k][0]+100 for k in sure):
             at.setdefault(i, []).append(h)
+    late = sorted(i for i in at if i > max(sure))
+    ahead = got[last+1][1]["start_ms"] if last+1 < len(got) else until
+    if late and ahead is not None and at[late[-1]][-1]["end_ms"] > ahead+100 and (last+1 == len(got) or ahead > at[late[0]][0]["start_ms"]-200):
+        # Subtitles linger, which would put an unheard last word into the next line or past the end. It follows straight on instead,
+        # unless something else is heard first.
+        done = sure[max(sure)][1]
+        step = max(0, min(260, (ahead-done)//len(late)))
+        for k, i in enumerate(late):
+            at[i] = [dict(start_ms=done+k*step, end_ms=done+(k+1)*step)]
     known = [(i, min(h["start_ms"] for h in at[i]), max(h["end_ms"] for h in at[i])) for i in sorted(at)]
     words = []
     for (i, a, b), (j, c, _) in zip(known, [*known[1:], (known[-1][0]+1, known[-1][2], None)]):
@@ -389,6 +401,33 @@ def quietest(samples, low, high, near):
             level = 10*math.log10(max(1, sum(map(mul, part, part))/size)) + abs(t-near)*.02
             best = min(best or (level, t), (level, t))
     return best[1]+15 if best else round(near)
+
+
+def stop(samples, b, high, cuts, said, folder=None):
+    """Where the sound should stop after the last word, which this Mac puts at b. Its times can be a third of a second early, and stopping
+    there clips the word. So try each quiet moment up to high, and the camera's cuts, and listen to the talk as it would sound with each."""
+    near, low = b+150, max(0, b-20)
+    def loud(t):
+        part = samples[max(0, t-15)*qa.RATE//1000:(t+15)*qa.RATE//1000]
+        return 10*math.log10(max(1, sum(map(mul, part, part))/max(1, len(part))))
+    spots = {quietest(samples, t, min(t+100, high), near) for t in range(low, high+1, 120)} | {c for c in cuts if b-60 <= c <= high}
+    spots = [t for t in sorted(spots) if not any(0 < t-c < SLIVER for c in cuts)] or [high]
+    first = max(0, b-5000)
+    talk = sorted(map(loud, range(first, b, 30))) or [0]
+    said = "".join(qa.words(said))[-12:]
+    def score(t):
+        found = ""
+        if folder:
+            wav = folder/f"stop-{t}.wav"
+            with wave.open(str(wav), "wb") as out:
+                out.setparams((1, 2, qa.RATE, 0, "NONE", None))
+                out.writeframes(bytes(qa.RATE)+samples[first*qa.RATE//1000:t*qa.RATE//1000].tobytes()+bytes(qa.RATE))
+            found = "".join(qa.words(" ".join(h["text"] for h in qa.hear(wav) or [])))[-12:]
+            wav.unlink()
+        # The whole word counts most, then stopping in a pause, then stopping soon.
+        return SequenceMatcher(None, said, found).ratio() - max(0, loud(t)-talk[len(talk)*9//10]+18)*.02 - abs(t-near)*.0002
+    with ThreadPoolExecutor(4) as pool:
+        return max(zip(pool.map(score, spots), spots))[1]
 
 
 def lay_out(begin, end, cuts):
@@ -444,7 +483,7 @@ def shared(cues, start, length):
 
 def subtitled(made, text):
     """Time these words against the sound of an exchange and share them out among its shots."""
-    words, *_ = timed(text, made["heard"], made["listed"])
+    words, *_ = timed(text, made["heard"], made["listed"], made["length_ms"])
     cues, f = written(words, 0, made["length_ms"]), 0
     for p in made["parts"]:
         a, b = f*FRAME, (f+p["frames"])*FRAME
@@ -467,7 +506,8 @@ def exchange(path, row, index, numbered, folder):
     if sys.byteorder != "little":
         samples.byteswap()
     listed = _spread_words(index.get("script") or index["lines"], origin, last+ROOM)
-    heard = qa.hear(wav) or listed
+    found = qa.hear(wav)
+    heard = found or listed
     wav.unlink()
     text = _plain(row["words"])
     words, before, after = timed(text, heard, listed)
@@ -475,24 +515,22 @@ def exchange(path, row, index, numbered, folder):
         words[n].update(zip(("start_ms", "end_ms"), voiced(samples, words[n]["start_ms"], words[n]["end_ms"])))
     a, b = words[0]["start_ms"], words[-1]["end_ms"]
     before, after = -500 if before is None else before, b+1500 if after is None else after
+    inside = [round(t-origin) for t in index["cuts"]]
     start = quietest(samples, max(before-20, a-350), a+20, a-60)
-    end = quietest(samples, b-20, max(b, min(after+20, b+500)), b+150)
-    inside = [t-origin for t in index["cuts"]]
-    # A sliver of another shot at either end looks like a mistake, so begin on the cut or a little before it.
     for t in inside:
-        if 0 < t-start < 400:
-            start = t if a >= t-40 else max(before-20, t-400, 0)
-        elif 0 < end-t < 400:
-            end = t if b <= t+60 else min(after+20, t+500)
+        if 0 < t-start < SLIVER:
+            start = t if a >= t-40 else max(before-20, t-SLIVER, 0)
+    end = stop(samples, b, max(b, min(after+(300 if found else 20), b+650)), inside, " ".join(w["text"] for w in words), folder if found else None)
     if not TALK[0] <= end-start <= TALK[1]:
         raise ValueError(f"It lasts {(end-start)/1000:.1f} s. Keep an exchange between {TALK[0]/1000:g} and {TALK[1]/1000:g} s.")
     laid = lay_out(start, end, inside)
     total = round(laid[-1][1]*FRAME)
     made = dict(id=row["id"], length_ms=total, parts=[
         dict(id=f"{row['id']}-{n}", start=round((origin+start+f*FRAME)/1000, 4), frames=g-f, original_ms=math.ceil((g-f)*FRAME)) for n, (f, g) in enumerate(laid, 1)])
-    for key, found in (("heard", heard), ("listed", listed)):
-        made[key] = [dict(text=h["text"], start_ms=max(0, round(h["start_ms"]-start)), end_ms=min(total, round(h["end_ms"]-start)))
-                     for h in found if h["end_ms"] > start+50 and h["start_ms"] < start+total-50]
+    # The subtitles may time the last word after the sound stops, so keep a second more of those.
+    for key, source, limit in (("heard", heard, min(start+total-50, after)), ("listed", listed, start+total+1000)):
+        made[key] = [dict(text=h["text"], start_ms=max(0, round(h["start_ms"]-start)), end_ms=round(min(limit+50, h["end_ms"])-start))
+                     for h in source if h["end_ms"] > start+50 and h["start_ms"] < limit]
     cues = subtitled(made, " ".join(w["text"] for w in words))
     # Match the usual line to Heart, but don't let one shout tower over the rest.
     levels = sorted(qa.level(samples, start+c["start_ms"], start+c["end_ms"])-90.3 for c in cues)
@@ -821,12 +859,43 @@ def pictured(rows, talk, dar, notes):
                 text = row["description"]
                 if not usable(text):
                     raise ValueError(f"The description of {p['id']} is missing, too long or not usable.")
-                pan = pan_for(seen(row["keep"], text), f*FRAME, g*FRAME, dar)
+                keep = seen(row["keep"], text)
+                pan = pan_for(keep, f*FRAME, g*FRAME, dar)
+                edges = [(a, b) if b-a <= crop_width(dar)/2 else (a+(b-a)/3, b-(b-a)/3) for _, a, b in positions(keep, f*FRAME, g*FRAME)]
                 parts.append(dict(start=round(p["start"]+f*FRAME/1000, 4), frames=g-f, original_ms=math.ceil((g-f)*FRAME),
-                                  description=" ".join(text.split()), **({} if pan is None else dict(pan=pan))))
+                                  description=" ".join(text.split()), 
+                                  **({} if pan is None else dict(pan=pan, room=[max(b for _, b in edges)-crop_width(dar), min(a for a, _ in edges)]))))
         e["parts"] = [dict(p, id=f"{e['id']}-{n}") for n, p in enumerate(parts, 1)]
         subtitled(e, e["says"])  # Share the subtitles out again, because a view may have split a line.
     return talk
+
+
+def framed(path, talk, dar):
+    """The agent marks who a crop is for, so its edge can still slice the face beside them. Slide it a little where that clears a large
+    face, within the room the marked things leave. The face it was placed for has to stay whole, so this needs to see that face."""
+    shots, width = [p for e in talk for p in e["parts"] if "pan" in p], 10*crop_width(dar)
+    with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(3) as pool:
+        def one(n, p):
+            count = max(3, min(9, p["original_ms"]//600))
+            return _frames(path, round(p["start"]*1000), [p["original_ms"]*(k+.5)/count for k in range(count)], ["scale=960:-2"], Path(tmp), f"f{n}")[0][0]
+        stills = list(pool.map(one, range(len(shots)), shots))
+        found = iter(qa.faces([still for some in stills for still in some]) or [])
+    for p, some in zip(shots, stills):
+        frames, left, (low, high) = [next(found, []) for _ in some], p["pan"]*(1000-width), p.pop("room")
+
+        def part(face, x):
+            return max(0, min(face["x"]+face["w"], x+width)-max(face["x"], x))/face["w"]
+        pairs = [(faces, max(whole, key=lambda f: f["h"])) for faces in frames if (whole := [f for f in faces if part(f, left) > .9])]
+
+        def sliced(x):
+            """How much the edges cut into faces about as large as the main one, over all the stills. Losing one altogether is a lesser fault."""
+            parts = [(part(f, x), part(f, left)) for faces, main in pairs for f in faces if f["h"] > .75*main["h"]]
+            return sum(max(.25, min(now, 1-now)) if .08 < now < .92 else .15*(now <= .08 < was) for now, was in parts)
+        low = max([10*low, left-width/4, 0, *(main["x"]+1.15*main["w"]-width for _, main in pairs)])
+        high = min([10*high, left+width/4, 1000-width, *(main["x"]-.15*main["w"] for _, main in pairs)])
+        x = min([left, *range(math.ceil(low), int(high)+1, 4)], key=lambda x: sliced(x)+abs(x-left)*.002)
+        if len(pairs) >= .7*len(frames) and sliced(left) > .1*len(frames) and sliced(x) < sliced(left)/2:
+            p["pan"] = round(x/(1000-width), 3)
 
 
 def describe(folder, path, numbered, code, index, talk=()):
@@ -834,6 +903,7 @@ def describe(folder, path, numbered, code, index, talk=()):
     made, dropped, notes = [], [], []
     data = answer(folder, shots={"shot", "id", "from_ms", "to_ms", "description", "keep", "sound_ms"}, parts={"id", "from_ms", "description", "keep"}, exchanges={"id", "words"})
     rows, talk = data["shots"], pictured(data["parts"], talk, index["dar"], notes)
+    framed(path, talk, index["dar"])
     exact = {row["id"]: row["words"] for row in data["exchanges"] if usable(row["words"])}
     if len(data["exchanges"]) != len(exact) or exact.keys() != {e["id"] for e in talk}:
         raise ValueError("Give the exact words of every exchange once.")
