@@ -168,10 +168,12 @@ def overview(facts, posts=5):
     """What is working and what is popular, in the platforms' own numbers."""
     at, wiki, out = facts["at"], facts["popular"].get("wikipedia"), ["## What's working"]
     for name, rows in facts["week"].items():
-        known = [p for p in rows if p["views"] is not None][:posts]
+        known = [p for p in rows if p["views"] is not None]
+        known, below = known[:posts], len(known[posts:])
         out += ["", f"**{deliver.NAMES[name]}, last seven days, most watched first**" if known else
                 f"**{deliver.NAMES[name]}** has no results for the last seven days."]
         out += ["", *(f"{n}. {_post(p)}" for n, p in enumerate(known, 1))] if known else []
+        out += ["", f"{below} more {'is' if below == 1 else 'are'} below these."] if below else []
         seen = max((p["seen"] for p in known), default=None)
         out += ["", f"These numbers are from {results.ago(seen, at)}."] if seen and at - seen > timedelta(hours=1) else []
         if late := sum(p["status"] == "pending" for p in rows):

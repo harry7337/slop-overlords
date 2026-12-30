@@ -131,6 +131,8 @@ class IdeasTests(unittest.TestCase):
         shown = "\n".join(ideas.overview(self.facts(notes=["Wikipedia didn't answer."])))
         self.assertNotIn("Kites old", shown)
         self.assertIn("1 newer post hasn't been counted yet. Buffer updates TikTok's numbers about once a day.", shown)
+        self.assertIn("1 more is below these.", shown)
+        self.assertNotIn("below these", "\n".join(ideas.overview(self.facts(), posts=6)))
         self.assertIn("- Wikipedia didn't answer.", shown)
         self.assertIn("has no results", "\n".join(ideas.overview(self.facts(week=dict(youtube=[], tiktok=[]), popular={}))))
 
