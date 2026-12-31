@@ -75,6 +75,19 @@ class ListeningTests(unittest.TestCase):
         self.assertEqual(qa.compare(CUES, early, [], 5000, music_then_voice), [])
         self.assertEqual(len(qa.compare(CUES, early, [], 5000, already_talking)), 1)
 
+    def test_an_actor_who_pauses_after_a_word_has_no_early_subtitle(self):
+        def tone(volume, ms):
+            return [int(volume*sin(2*pi*440*i/qa.RATE)) for i in range(qa.RATE*ms//1000)]
+        line = [CUES[0], cue(2000, 4500, "I am sorry, dear.")]
+        heard = spoken(CUES[:1]) + [dict(text=w, start_ms=3200+i*300, end_ms=3500+i*300, confidence=1) for i, w in enumerate("I am sorry, dear.".split())]
+        opening = tone(8000, 1500) + tone(0, 500)
+        paused, silent = (array("h", opening + first + tone(8000, 1800)) for first in (tone(8000, 250) + tone(0, 950), tone(0, 1200)))
+        self.assertEqual(qa.compare(line, heard, [[1900, 5000]], 5000, paused), [])
+        for beats, words, samples in (([[1900, 5000]], heard, silent),  # Nobody speaks when the subtitle appears.
+                                      ([], heard, paused),  # Heart's lines are timed from Heart's own voice.
+                                      ([[1900, 5000]], [*heard[:-4], dict(text="Hmm", start_ms=2000, end_ms=2250, confidence=1), *heard[-4:]], paused)):
+            self.assertIn("“I am sorry, dear.” appears 1.2 s before it is spoken.", [f["problem"] for f in qa.compare(line, words, beats, 5000, samples)])
+
     def test_the_shows_own_dialogue_is_compared_more_gently(self):
         garbled = dict(locks="ferry", it="boat", twice="harbour")
         words = [cue(0, 1500, "He locks it twice again."), CUES[1], CUES[2]]

@@ -186,6 +186,9 @@ def compare(subtitles, heard, beats, end, samples=()):
         cue, at = subtitles[i], starts[i]["start_ms"]
         if 0 < late < 1000 and speech_starts(samples, cue["start_ms"]):
             continue  # Over music, the transcriber can put a word in the pause before it.
+        if (late < 0 and within(cue, beats) and speech_starts(samples, cue["start_ms"])
+                and not any(cue["start_ms"]-100 <= h["start_ms"] < at for _, h in voice)):
+            continue  # "I… am sorry." An actor pauses after a word, and the transcriber puts it after the pause.
         out.append(finding("subtitles", "fix", min(at, cue["start_ms"]), min(end, cue["end_ms"]),
                            f"“{' '.join(cue['text'].split())}” appears {abs(late)/1000:.1f} s {'after' if late > 0 else 'before'} it is spoken.",
                            "Move the subtitle to the words."))
