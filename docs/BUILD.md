@@ -15,6 +15,14 @@ Build a private local workflow for **up to five new stories per batch, four batc
 
 ## Current progress
 
+**When Buffer is used up, on 31 December 2026.** Buffer's free plan allows 1,000 requests per channel in 30 days, and they ran out that afternoon, mostly on repeated status checks. Without a change, each batch would have stopped after one YouTube upload until 28 January.
+
+- **Batches carry on.** YouTube still gets each story, and the TikTok cut is `held`. Once Buffer has room, each new TikTok post brings the oldest held one with it. If both platforms are full, the batch stops.
+- **Fewer requests.** A status check asked about all 25 TikTok posts. It now asks only about unconfirmed ones, and the first real run made one request. A new post takes about four, down from as many as fifteen.
+- **Checked.** All 414 tests passed, six of them new. They cover a Buffer that is full before the upload, between the file and the post, and while waiting.
+- **Not checked.** No real batch has held a TikTok cut or sent one late. The free plan covers about eight TikTok posts a day, so four full batches need more. Held cuts keep their working files, and the Mac had about 8 GB free.
+- **Next.** The creator decides whether to buy requests or a bigger Buffer plan.
+
 **Film and TV videos in the daily batches, on 31 December 2026.** The creator allowed this the evening before. [The run guide](local-schedule.md) now hands every step to fresh agents, as every batch so far has done. One private story then went through Codex's command line, from finding the scenes to QA, to see what breaks with nobody there.
 
 | What broke | Now |
