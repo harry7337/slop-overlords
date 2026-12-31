@@ -125,6 +125,8 @@ Buffer's pages disagree about personal TikTok accounts. Its [current page](https
 | `manual_required` | YouTube rejected or couldn't process the file. Open YouTube Studio. |
 | `cancelled` | The post is gone from the platform, so a new version can go out. |
 
+**Buffer counts every request.** Its [free plan](https://developers.buffer.com/guides/api-limits.html) allows 150 in 15 minutes, 600 in 24 hours and 1,000 per channel in 30 days, across all keys. `status` asks once for each TikTok post ever sent, live ones included, so one run cost 25 requests on 31 December 2026. Don't repeat it to wait for a post. That day the 30-day limit ran out, and Buffer said to try again on 28 January 2027. Until it resets, `send` can't reach TikTok. The answer to look for is "Buffer's limit is used up". To see whether a post went live, open the account's public TikTok page.
+
 `status` also reports a video blocked in some countries, which usually means a copyright claim. YouTube blocks a Short over one minute [worldwide](https://support.google.com/youtube/answer/15424877?hl=en) if it has a claim. Film and TV cuts for YouTube stay under 60 seconds, so that rule doesn't reach them. An [animated story](02-studio.md#fully-animated-episodes) runs over a minute on YouTube too. If one ever gets a claim, even a mistaken one on its music, YouTube blocks it until the claim is settled. `./publisher status` shows that.
 
 ## Files
