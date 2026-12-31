@@ -199,11 +199,12 @@ def main(argv=None):
     step.add_argument("--platform", action="append", choices=deliver.ROUTES)
     step.add_argument("--live", action="store_true", help="Really upload")
     step.add_argument("--resend", action="store_true", help="Creator only: send again after checking the platform by hand")
-    steps.add_parser("status", help="Check every upload on its platform")
+    step = steps.add_parser("status", help="Check every upload on its platform, except TikTok posts already confirmed live")
+    step.add_argument("--all", action="store_true", help="Check those too. Each one uses up a Buffer request")
     args = parser.parse_args(argv)
     try:
         if args.step == "status":
-            found = deliver.refresh(args.home)
+            found = deliver.refresh(args.home, again=args.all)
             for record in found:
                 told(record)
             if not found:

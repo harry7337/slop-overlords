@@ -87,7 +87,7 @@ def send(manifest, approval, home=HOME, resend=False):
         if record and record["state"] not in AGAIN and not resume and not (resend and record["state"] == "uncertain"):
             if record["subject_sha256"] != sealed(manifest):
                 raise wire.Refused(f"This story already has a {NAMES[manifest['destination']]} post, marked {record['state']}: {record['permalink'] or 'no link yet'}. "
-                                   "To replace it, delete that post, then run ./publisher status before sending this version.")
+                                   "To replace it, delete that post, then run ./publisher status --all before sending this version.")
             return record
         held = check(manifest, approval)
         if held:
@@ -139,8 +139,9 @@ def settled(manifest, home=HOME):
     return None if record["state"] in (*AGAIN, "uncertain") else record
 
 
-def refresh(home=HOME, only=None, *, pending_only=False, target=None):
-    """Read every open delivery back from its platform. Nothing is sent."""
+def refresh(home=HOME, only=None, *, pending_only=False, target=None, again=False):
+    """Read every open delivery back from its platform. Nothing is sent.
+    Buffer counts each look, so a TikTok post it has confirmed is only read once more with again."""
     out = []
     paths = [path_for(target, home)] if target else sorted((home / "deliveries").glob("*.json"))
     for where in paths:
@@ -152,7 +153,8 @@ def refresh(home=HOME, only=None, *, pending_only=False, target=None):
                 raise ValueError("The delivery changed during the status check.")
             if pending_only and (record["state"] not in ("sending", "queued") or not record.get("provider_post_id")):
                 continue
-            if record["state"] not in AGAIN:
+            live = record["destination"] == "tiktok" and record["state"] == "published" and not again
+            if record["state"] not in AGAIN and not live:
                 started = datetime.strptime(record["attempts"][-1]["started_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
                 if record["state"] == "sending" and not record.get("provider_post_id") and (datetime.now(timezone.utc)-started).total_seconds() < 1800:
                     out.append(dict(record, note="Another window is uploading this now."))

@@ -10,12 +10,23 @@ API = "https://api.buffer.com"
 UPLOADS = "https://uploads.buffer.com/uploads"
 LIMIT = 100 * 1024 * 1024
 CLOCK = "%Y-%m-%dT%H:%M:%SZ"
+FULL = "Buffer's limit is used up."
 POST = "id status dueAt sentAt externalLink channelId text error { message } assets { id }"
 MISSING = "Buffer shows no such post. Check TikTok too. If it isn't there either, send it again with --resend."
 
 
 class Missing(wire.Refused):
     pass
+
+
+class Full(wire.Refused):
+    """Buffer takes no more requests for now. It counts every one, over 15 minutes, a day and 30 days."""
+
+
+def _wait(seconds):
+    if not (seconds or "").isdigit():
+        return "Try again later."
+    return f"Try again after {datetime.now().astimezone() + timedelta(seconds=int(seconds)):%d %B %Y, %H:%M}."
 
 
 def _ask(key, query, **variables):
@@ -25,7 +36,7 @@ def _ask(key, query, **variables):
     if status >= 500:
         raise wire.Lost("Buffer is not answering properly.")
     if status == 429:
-        raise wire.Refused(f"Buffer's limit is used up. Try again in {headers.get('Retry-After', 'a few')} seconds.")
+        raise Full(f"{FULL} {_wait(headers.get('Retry-After'))}")
     if status != 200 or data.get("errors") or not isinstance(data.get("data"), dict):
         error = (data.get("errors") or [{}])[0]
         code = (error.get("extensions") or {}).get("code")
@@ -38,12 +49,13 @@ def _ask(key, query, **variables):
 def channels(key):
     """Every TikTok account connected to this Buffer key."""
     found = _ask(key, "query { account { organizations { id } } }")["account"]["organizations"]
-    out = []
-    for org in found:
-        rows = _ask(key, "query($input: ChannelsInput!) { channels(input: $input) { id name service isDisconnected isLocked isQueuePaused } }",
-                    input=dict(organizationId=org["id"]))["channels"]
-        out += [dict(row, organization_id=org["id"]) for row in rows if row["service"] == "tiktok"]
-    return out
+    return [row for org in found for row in _channels(key, org["id"])]
+
+
+def _channels(key, organization):
+    rows = _ask(key, "query($input: ChannelsInput!) { channels(input: $input) { id name service isDisconnected isLocked isQueuePaused } }",
+                input=dict(organizationId=organization))["channels"]
+    return [dict(row, organization_id=organization) for row in rows if row["service"] == "tiktok"]
 
 
 def account(key, name=None):
@@ -69,7 +81,7 @@ def request(post, release, account, asset="<uploaded video>"):
 
 def ready(manifest):
     key, want = accounts.fetch("tiktok"), manifest["account"]
-    found = next((c for c in channels(key) if c["id"] == want["id"]), None)
+    found = next((c for c in _channels(key, want["organization_id"]) if c["id"] == want["id"]), None)
     if not found:
         raise wire.Refused(f"The TikTok account you approved, {want['name']}, is no longer in Buffer.")
     if found["isDisconnected"] or found["isLocked"]:

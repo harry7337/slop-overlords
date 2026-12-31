@@ -178,6 +178,56 @@ class BatchTests(Case):
         self.assertEqual(self.go(slot, "Story five")["late"], [])
         self.assertEqual((self.results(first), self.google.starts, len(self.buffer.posts)), (["published"]*2, 5, 5))
 
+    def test_a_full_buffer_still_posts_to_youtube_and_a_later_batch_sends_the_rest(self):
+        first = batch.start(self.home)
+        for trouble, story in (("full", "Story one"), ("full-post", "Story two")):  # Full before the upload, then between the file and the post.
+            self.buffer.trouble = trouble
+            with self.subTest(trouble):
+                self.assertEqual(self.go(first, story)["results"], dict(youtube="published", tiktok="held"))
+        self.assertEqual((self.google.starts, self.buffer.posts), (2, []))
+        self.now += timedelta(hours=5)
+        batch.clock.return_value = self.now
+        slot, self.buffer.trouble = batch.start(self.home), "sharing"
+        for story, sent in (("Story three", ["story-one"]), ("Story four", ["story-two"]), ("Story five", [])):  # Oldest first, one at a time.
+            with self.subTest(story):
+                self.assertEqual([(c["platform"], c["story"], c["state"], c["link"]) for c in self.go(slot, story)["late"]],
+                                 [("tiktok", s, "published", "https://tiktok.com/@test/video/7") for s in sent])
+        self.assertEqual([job["results"] for job in deliver.read(self.home/"batches"/first/"batch.json")["jobs"]], [dict(youtube="published", tiktok="published")]*2)
+        self.assertEqual((self.google.starts, len(self.buffer.posts)), (5, 5))
+
+    def test_a_held_tiktok_cut_waits_when_buffer_fills_up_again(self):
+        slot, self.buffer.trouble = batch.start(self.home), "full"
+        self.go(slot, "Story one")
+        self.buffer.trouble = "sharing"
+        send = deliver.send
+        def fills_up(manifest, *args, **kwargs):  # Room for the new story and no more.
+            if manifest["destination"] == "tiktok" and self.buffer.posts:
+                self.buffer.trouble = "full"
+            return send(manifest, *args, **kwargs)
+        with patch.object(deliver, "send", side_effect=fills_up):
+            job = self.go(slot, "Story two")
+        self.assertEqual([(c["story"], c["state"]) for c in job["late"]], [("story-one", "held")])
+        self.assertIn("limit is used up", job["late"][0]["note"])
+        self.assertEqual((job["results"]["tiktok"], len(self.buffer.posts)), ("published", 1))
+        self.assertEqual(batch.current(self.home, slot)[3], 3)
+
+    def test_the_batch_stops_when_both_platforms_are_full(self):
+        slot = batch.start(self.home)
+        self.google.trouble, self.buffer.trouble = ["full"], "full"
+        job = self.go(slot, "Story one")
+        self.assertEqual((job["results"], job["late"]), (dict(youtube="held", tiktok="held"), []))
+        with self.assertRaisesRegex(ValueError, "both full"):
+            batch.current(self.home, slot)
+        self.now += timedelta(hours=5)
+        batch.clock.return_value, self.buffer.trouble = self.now, "sharing"
+        self.assertEqual([(c["platform"], c["story"]) for c in self.go(batch.start(self.home), "Story two")["late"]], [("youtube", "story-one"), ("tiktok", "story-one")])
+
+    def test_waiting_for_tiktok_stops_when_buffer_fills_up(self):
+        slot, self.buffer.trouble = batch.start(self.home), "full-look"
+        job = batch.publish(slot, self.pair(), self.home, self.runs, live=True)
+        self.assertEqual((job["results"]["tiktok"], self.buffer.asked, len(self.buffer.posts)), ("sending", 3, 1))  # The post is with Buffer, so never send it again.
+        self.assertEqual(batch.current(self.home, slot)[3], 4)
+
     def test_a_held_cut_waits_while_youtube_is_full(self):
         slot = self.held("Story one")
         self.google.trouble = [None, None, "full"]  # Room for the new story and no more.
@@ -285,5 +335,6 @@ class BatchTests(Case):
         self.buffer.trouble = "sharing"
         with patch.object(batch.time, "sleep"), patch.object(batch.tiktok, "look", side_effect=OSError("No answer.")) as look:
             job = batch.publish(slot, self.pair(), self.home, self.runs, live=True)
-        self.assertEqual((job["results"]["tiktok"], look.call_count, len(self.buffer.posts)), ("sending", 12, 1))
+        self.assertEqual((job["results"]["tiktok"], look.call_count, len(self.buffer.posts)), ("sending", 5, 1))
+        self.assertEqual(sum(batch.WAITS), 180)
         self.assertEqual(batch.current(self.home, slot)[3], 4)

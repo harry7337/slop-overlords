@@ -14,7 +14,9 @@ from . import cleanup, deliver, post, review, tiktok, youtube
 
 HOURS = (0, 5, 10, 15)
 PLATFORMS = ("youtube", "tiktok")
-DONE = ("published", "queued", "sending", "held")  # Held means YouTube was full, so only TikTok got the story.
+DONE = ("published", "queued", "sending", "held")  # Held means that platform took no more for now, so only the other got the story.
+FULL = dict(youtube=youtube.FULL, tiktok=tiktok.FULL)
+WAITS = (60, 30, 30, 30, 30)  # TikTok takes over a minute, and Buffer counts every look.
 
 
 def clock():
@@ -96,6 +98,8 @@ def current(home, slot):
     if any(result not in DONE for job in state["jobs"]
            for result in (*(job["results"].get(p) for p in PLATFORMS), *(cut["state"] for cut in job.get("late", [])))):
         raise ValueError("A previous delivery needs review. Stop this batch.")
+    if state["jobs"] and all(state["jobs"][-1]["results"].get(p) == "held" for p in PLATFORMS):
+        raise ValueError("YouTube and TikTok are both full. Stop this batch. A later one sends the held cuts.")
     return config, path, state, left
 
 
@@ -125,14 +129,26 @@ def verify(folder, home, runs, state):
     return story
 
 
+def full(platform, record):
+    return (record.get("note") or "").startswith(FULL[platform])
+
+
+def attempt(platform, folder, home):
+    """Buffer can be full before there is anything to record, because even checking the account is a request."""
+    try:
+        return deliver.send(*post.approved(folder, platform), home=home)
+    except tiktok.Full as exc:
+        return dict(state="failed", note=str(exc))
+
+
 def outcome(platform, record, home):
     """How a delivery ended. Buffer takes a minute or two to hand a post to TikTok, so wait up to three for its answer."""
-    if platform == "youtube" and record["state"] == "failed" and (record.get("note") or "").startswith(youtube.FULL):
+    if record["state"] == "failed" and full(platform, record):
         return "held"
-    for _ in range(12):
-        if platform != "tiktok" or record["state"] != "sending":
+    for wait in WAITS:
+        if platform != "tiktok" or record["state"] != "sending" or full(platform, record):
             break
-        time.sleep(15)
+        time.sleep(wait)
         try:
             # Persist Buffer's confirmation so cleanup and later batches see the same result.
             record, = deliver.refresh(home, target=record["manifest"])
@@ -141,8 +157,8 @@ def outcome(platform, record, home):
     return record["state"]
 
 
-def late(slot, config, state, home, runs):
-    """YouTube just took a new story, so offer it the oldest cut it was too full for. At most one goes out.
+def late(platform, slot, config, state, home, runs):
+    """This platform just took a new story, so offer it the oldest cut it was too full for. At most one goes out.
     The rest of today's new stories keep their places in the daily limit."""
     later = sum(h > int(slot[-2:]) for h in HOURS)
     spare = config["daily_limit"] - config["per_batch"]*(later+1) + len(state["jobs"])
@@ -150,31 +166,33 @@ def late(slot, config, state, home, runs):
     for path in sorted((home / "batches").glob("*/batch.json")):
         batch = state if path.parent.name == slot else deliver.read(path)
         for job in batch["jobs"]:
-            if job["results"].get("youtube") != "held":
+            if job["results"].get(platform) != "held":
                 continue
-            where = deliver.path_for(dict(story=job["story"], destination="youtube"), home)
+            about = dict(story=job["story"], platform=platform)
+            where = deliver.path_for(dict(story=job["story"], destination=platform), home)
             record = deliver.read(where) if where.is_file() else dict(state="failed")
-            sent = record["state"] == "failed"  # Nothing is on YouTube yet. Otherwise somebody has already sent or removed it.
+            sent = record["state"] == "failed"  # Nothing is there yet. Otherwise somebody has already sent or removed it.
             if sent:
-                used, folder = post.used_today("youtube", home), home / "runs" / job["publisher_run"]
+                used, folder = post.used_today(platform, home), home / "runs" / job["publisher_run"]
                 if job["story"] not in used and len(used) >= spare:
                     continue
                 try:
-                    post.approve(folder, ["youtube"], dict(mode="now"), None, home, runs, permission=grant(config, slot))
-                    why = " ".join(post.holds(folder, "youtube", home, runs))
+                    post.approve(folder, [platform], dict(mode="now"), None, home, runs, permission=grant(config, slot))
+                    why = " ".join(post.holds(folder, platform, home, runs))
                 except (ValueError, KeyError, TypeError, OSError) as exc:
                     why = str(exc)
                 if why:  # A missing or changed cut never blocks the ones behind it.
-                    out.append(dict(story=job["story"], state="held", note=why))
+                    out.append(dict(about, state="held", note=why))
                     continue
                 try:
-                    record = deliver.send(*post.approved(folder, "youtube"), home=home)
+                    record = attempt(platform, folder, home)
                 except (ValueError, OSError) as exc:  # Refused before anything was uploaded.
-                    return out + [dict(story=job["story"], state="held", note=str(exc))]
-            job["results"]["youtube"] = outcome("youtube", record, home)
+                    return out + [dict(about, state="held", note=str(exc))]
+            job["results"][platform] = outcome(platform, record, home)
             deliver.save(path, batch)
             if sent:
-                return out + [dict(story=job["story"], state=job["results"]["youtube"], link=record.get("permalink"), note=record.get("note"))]
+                record = deliver.read(where) if where.is_file() else record  # The link arrives while waiting.
+                return out + [dict(about, state=job["results"][platform], link=record.get("permalink"), note=record.get("note"))]
     return out
 
 
@@ -196,19 +214,21 @@ def publish(slot, folder, home, runs, live=False):
         for p in PLATFORMS:
             if post.holds(folder, p, home, runs):
                 raise ValueError("Approval, evidence or permission changed. Stop delivery.")
-            record = deliver.send(*post.approved(folder, p), home=home)
+            record = attempt(p, folder, home)
             job["results"][p] = record["state"]
             deliver.save(path, state)
             job["results"][p] = outcome(p, record, home)
             deliver.save(path, state)
             if job["results"][p] not in DONE:
                 raise ValueError(f"{p} returned {job['results'][p]}. Stop and check delivery.")
-        if job["results"]["youtube"] == "published":
-            job["late"] = late(slot, config, state, home, runs)
-            deliver.save(path, state)
+        job["late"] = []
+        for p in PLATFORMS:
+            if job["results"][p] == "published":
+                job["late"] += late(p, slot, config, state, home, runs)
+                deliver.save(path, state)
             for cut in job["late"]:
                 if cut["state"] not in DONE:
-                    raise ValueError(f"{story} is out. The held YouTube cut of {cut['story']} returned {cut['state']}. Stop and check delivery.")
+                    raise ValueError(f"{story} is out. The held {deliver.NAMES[cut['platform']]} cut of {cut['story']} returned {cut['state']}. Stop and check delivery.")
         cleanup.automatic(home)
         return job
 

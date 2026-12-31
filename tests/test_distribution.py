@@ -81,7 +81,7 @@ class Buffer:
     def __init__(self):
         self.posts, self.files, self.trouble, self.row = [], [], None, dict(id="ch-1", name="test.tok", service="tiktok", isDisconnected=False,
                                                                             isLocked=False, isQueuePaused=False)
-        self.looks = 0
+        self.looks = self.asked = 0
 
     def call(self, method, url, headers=None, body=None, timeout=60):
         assert headers["Authorization"] == "Bearer key"
@@ -94,6 +94,9 @@ class Buffer:
             return 201, {}, json.dumps(dict(id=f"file-{len(self.files)}", status="ready")).encode()
         ask = json.loads(body)
         query, given = ask["query"], ask["variables"].get("input", {})
+        self.asked += 1  # Buffer counts all of these. Files have a limit of their own.
+        if self.trouble == "full" or self.trouble == "full-post" and "createPost" in query or self.trouble == "full-look" and "post(" in query:
+            return 429, {"Retry-After": "2407043"}, b"{}"
         if "organizations" in query:
             return self.data(account=dict(organizations=[dict(id="org-1")]))
         if "channels(" in query:
@@ -104,7 +107,7 @@ class Buffer:
             made = dict(id=f"post-{len(self.posts)+1}", status="draft" if given["saveToDraft"] else "scheduled", dueAt=given.get("dueAt"), sentAt=None,
                         externalLink=None, channelId=given["channelId"], text=given["text"], error=None,
                         assets=[dict(id=given["assets"][0]["video"]["id"])])
-            if self.trouble in ("sharing", "bounced"):  # What Buffer really answers when it shares a post straight away.
+            if self.trouble in ("sharing", "bounced", "full-look"):  # What Buffer really answers when it shares a post straight away.
                 made["status"] = "sending"
             if self.trouble != "vanish":
                 self.posts.append(made)
@@ -580,10 +583,30 @@ class TikTokTests(Case):
         record, = deliver.refresh(self.home)
         self.assertEqual((record["state"], record["platform_post_id"], record["published_at"]), ("published", "123", "2027-01-01T00:00:00Z"))
         self.buffer.posts[0].update(status="error", error=dict(message="TikTok is down."))
-        self.assertIn("TikTok is down.", deliver.refresh(self.home)[0]["note"])
+        self.assertIn("TikTok is down.", deliver.refresh(self.home, again=True)[0]["note"])
         deliver.save(next((self.home/"deliveries").glob("*.json")), record)
         self.buffer.posts.clear()
-        self.assertEqual(deliver.refresh(self.home)[0]["state"], "cancelled")
+        self.assertEqual(deliver.refresh(self.home, again=True)[0]["state"], "cancelled")
+
+    def test_a_post_confirmed_live_costs_no_more_buffer_requests(self):
+        self.send("tiktok", dict(mode="now"))
+        self.assertEqual(self.buffer.asked, 2)  # One for the account and one for the post.
+        self.buffer.posts[0].update(status="sent", sentAt="2027-01-01T00:00:00Z", externalLink="https://www.tiktok.com/@test.tok/video/123")
+        for step, state, asked in ((["status"], "Live", 3), (["status"], "Live", 3), (["status", "--all"], "Live", 4)):
+            out = io.StringIO()
+            with self.subTest(asked), patch.object(deliver, "HOME", self.home), redirect_stdout(out):
+                self.assertEqual(cli.main(step), 0)
+                self.assertIn(f"TikTok: {state}. The Emu War\n  https://www.tiktok.com/@test.tok/video/123", out.getvalue())
+                self.assertEqual(self.buffer.asked, asked)
+
+    def test_a_full_buffer_says_when_to_try_again_and_leaves_nothing_behind(self):
+        self.buffer.trouble = "full"
+        with self.assertRaisesRegex(tiktok.Full, r"limit is used up\. Try again after \d\d \w+ \d{4}, \d\d:\d\d\."):
+            self.send("tiktok")
+        self.assertEqual((self.buffer.files, list((self.home/"deliveries").glob("*.json"))), ([], []))
+        self.assertEqual(tiktok._wait(None), "Try again later.")
+        self.buffer.trouble = None
+        self.assertEqual(self.send("tiktok")["state"], "draft")
 
 
 class OnceTests(Case):
