@@ -2,7 +2,7 @@
 
 function verticalSummary(v) {
   if (!v) return '<p>Vertical · Full shot · Automatic subtitles</p>';
-  const framing = v.framing === "fill" ? `Portrait crop (${v.pan_x/10}%, ${v.pan_y/10}%)` : "Full shot";
+  const framing = v.framing === "fit" ? "Full shot" : `${v.framing === "fill" ? "Portrait" : "Square"} crop (${v.pan_x/10}%, ${v.pan_y/10}%)`;
   const captions = v.captions === null ? "Automatic subtitles" : `${v.captions.length} custom subtitles`;
   const time = c => `${seconds(c.start_ms)}–${seconds(c.end_ms)} s`;
   return `<details><summary>Vertical · ${framing} · ${captions} · ${v.marks.length} marks${v.diagram ? " · Diagram" : ""}</summary>
@@ -265,19 +265,22 @@ function openVertical(ep, selected, tab, done) {
     }
     else if (source.readyState >= 2 && source.videoWidth && source.videoHeight) {
       const sw = source.videoWidth, sh = source.videoHeight;
-      const fill = fields.framing === "fill";
+      const fill = fields.framing === "fill", side = Math.min(sw,sh);
       const scale = fill ? Math.max(w/sw,h/sh) : Math.min(w/sw,w/sh);
       const x = (w-sw*scale)*(fill ? fields.pan_x/1000 : .5);
       const y = fill ? (h-sh*scale)*fields.pan_y/1000 : 405-sh*scale/2;
-      ctx.drawImage(source,x,y,sw*scale,sh*scale);
+      if (fields.framing === "square") {
+        ctx.drawImage(source,(sw-side)*fields.pan_x/1000,(sh-side)*fields.pan_y/1000,side,side,0,405-w/2,w,w);
+      } else ctx.drawImage(source,x,y,sw*scale,sh*scale);
     } else ctx.fillText("Loading clip…",w/2,h*.42);
-    if (fields.label && fields.framing === "fill") {
+    if (fields.label && fields.framing !== "fit") {
+      const y = fields.framing === "square" ? 173 : 144;
       ctx.font = "bold 28px Arial, sans-serif";
       ctx.lineWidth = 5;
       ctx.strokeStyle = "#101413";
       ctx.fillStyle = "#fff8ef";
-      ctx.strokeText(fields.label,w/2,144,w*.8);
-      ctx.fillText(fields.label,w/2,144,w*.8);
+      ctx.strokeText(fields.label,w/2,y,w*.8);
+      ctx.fillText(fields.label,w/2,y,w*.8);
     }
     const active = c => c && c.start_ms <= current && current < c.end_ms;
     const mark = fields.marks.find(active);
@@ -386,7 +389,7 @@ function openVertical(ep, selected, tab, done) {
     const limit = marks ? timing.shot_ms : duration(), cues = marks ? fields.marks : captions;
     if (tab === "Framing") {
       tools.innerHTML = `<h3>Picture</h3>
-        ${choice("framing",{fit:"Full shot",fill:"Portrait crop"})}
+        ${choice("framing",{fit:"Full shot",square:"Square crop",fill:"Portrait crop"})}
         ${fields.framing === "fit" ? "<p>Keep the entire frame visible in a centered panel.</p>" :
           `<p>Pan along the cropped edges and check the whole shot for lost detail.</p>
           ${["x","y"].map(k => `<label>${k === "x" ? "Horizontal" : "Vertical"} pan

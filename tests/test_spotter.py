@@ -75,6 +75,10 @@ def verdict(name, **changes):
 STILL = [[0, 71, 78], [1500, 71, 78], [2900, 71, 78]]
 
 
+def shape(piece):
+    return "full" if piece.get("pan") is None else "square" if piece.get("square") else "phone"
+
+
 class SpotterTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -199,14 +203,14 @@ class SpotterTests(unittest.TestCase):
                                     verdict("a-guess", description="wrong", crop="loses", problem="There is no man."),
                                     verdict("no-name", description="wrong", problem="Nothing can be seen.")]))
         made = spotter.read_json(run/"shots.json")
-        self.assertEqual([(s["id"], round(s["start"], 1), s["available_ms"], "pan" in s) for s in made["shots"]],
-                         [("box-drifts", 0, 2900, True), ("box-still", 8, 2900, False), ("box-bangs", 8.4, 2500, True), ("box-crosses", 11, 2900, False)])
+        self.assertEqual([(s["id"], round(s["start"], 1), s["available_ms"], shape(s)) for s in made["shots"]],
+                         [("box-drifts", 0, 2900, "phone"), ("box-still", 8, 2900, "square"), ("box-bangs", 8.4, 2500, "phone"), ("box-crosses", 11, 2900, "full")])
         bang, = [s for s in made["shots"] if "original_ms" in s]
         self.assertEqual(bang["original_ms"], 900)
         self.assertAlmostEqual(bang["gain_db"], -7, delta=1)  # The bang fills most of 0.4 s at about -15 dBFS.
         self.assertEqual(made["shots"][0]["description"], "A pale box drifts.")
         report = (run/"report.md").read_text()
-        for text in ("a-guess: There is no man.", "box-still: full frame only. Too near the edge.", "no-name", "box-drifts: description corrected. It is grey.",
+        for text in ("a-guess: There is no man.", "box-still: a square, not a phone crop. Too near the edge.", "2 fill a phone and 1 plays as a square. The rest", "no-name", "box-drifts: description corrected. It is grey.",
                      "# 4 checked shots, 9 s of footage", "**Thin.**"):
             self.assertIn(text, report)
 
@@ -222,20 +226,25 @@ class SpotterTests(unittest.TestCase):
 
     def test_crop_holds_what_is_named_through_the_real_cutter_filter(self):
         crop = 100*9/16/(16/9)
-        self.assertEqual(spotter.pan_for([dict(what="wide", at=[[0, 5, 80], [1500, 5, 80], [2900, 5, 80]])], 0, 2900, 16/9), None)
-        self.assertEqual(spotter.pan_for([dict(what="gone", at=[[0, 71, 78], [900, 71, 78]])], 0, 2900, 16/9), None)
-        face = spotter.pan_for([dict(what="face", at=[[0, 48, 80], [1500, 50, 84], [2900, 52, 85]])], 0, 2900, 16/9)
-        self.assertTrue(48 < face*(100-crop) < 56, face)  # Wider than the crop, so its outer edges may go.
-        self.assertIsNone(spotter.pan_for([dict(what="face", at=[[0, 48, 80], [1500, 50, 84], [2900, 52, 85]]), dict(what="fly", at=[[0, 86, 89]])], 0, 2900, 16/9))
+
+        def found_for(*keep, end=2900, dar=16/9):
+            return spotter.crop_for([dict(what=str(n), at=at) for n, at in enumerate(keep)], 0, end, dar)
+        self.assertEqual(found_for([[0, 1, 99], [1500, 1, 99], [2900, 1, 99]]), {})
+        self.assertEqual(found_for([[0, 71, 78], [900, 71, 78]]), {})  # Nobody knows where it went.
+        big = [[0, 48, 80], [1500, 50, 84], [2900, 52, 85]]
+        face = found_for(big)
+        self.assertEqual(shape(face), "phone")
+        self.assertTrue(48 < face["pan"]*(100-crop) < 56, face)  # Wider than the crop, so its outer edges may go.
+        self.assertEqual(shape(found_for(big, [[0, 86, 89]])), "square")
         for at in (STILL, [[0, 0, 7], [1500, 5, 9], [2900, 10, 15]], [[0, 90, 100], [1500, 85, 95], [2900, 80, 90]]):
-            pan = spotter.pan_for([dict(what="box", at=at)], 0, 2900, 16/9)
-            left = pan*(100-crop)
-            self.assertTrue(left <= min(a for _, a, _ in at) and max(b for _, _, b in at) <= left+crop+.1, (at, pan))
-        pan = spotter.pan_for([dict(what="box", at=STILL)], 0, 2900, 16/9)
-        for where, found in ((pan, True), (.48, False)):  # The hand-made crop that lost the fly sat at 0.48.
-            (files,), _ = spotter._frames(EPISODE, 8000, [0, 1500, 2900], [f"{spotter._crop(where)},scale=36:64,format=gray"], self.root, f"t{found}")
+            left = found_for(at)["pan"]*(100-crop)
+            self.assertTrue(left <= min(a for _, a, _ in at) and max(b for _, _, b in at) <= left+crop+.1, (at, left))
+        # The hand-made crop that lost the fly sat at 0.48.
+        for n, (piece, found) in enumerate(((found_for(STILL), True), (dict(pan=.48), False), (dict(pan=.6, square=True), True), (dict(pan=0, square=True), False))):
+            size = "64:64" if piece.get("square") else "36:64"
+            (files,), _ = spotter._frames(EPISODE, 8000, [0, 1500, 2900], [f"{spotter._crop(piece)},scale={size},format=gray"], self.root, f"t{n}")
             for file in files:
-                self.assertEqual(sum(v > 200 for v in self.pixels(file)) > 40, found, (where, file.name))
+                self.assertEqual(sum(v > 200 for v in self.pixels(file)) > 40, found, (piece, file.name))
 
     def test_a_widescreen_film_keeps_its_close_crops(self):
         film = 2.4
@@ -245,41 +254,59 @@ class SpotterTests(unittest.TestCase):
             self.assertEqual(spotter.named(what, text), found, what)
         teacher, girl, boy = (dict(what=w, at=[[0, *a], [340, *b], [688, *c]]) for w, a, b, c in (
             ("teacher", (69, 76), (67, 73), (67, 73)), ("girl", (54, 63), (54, 62), (50, 60)), ("boy", (64, 69), (64, 69), (61, 66))))
-        self.assertIsNone(spotter.pan_for([teacher, boy, girl], 0, 688, film))
-        pan, end = spotter.tighten([teacher, boy, girl], 0, 688, film)  # The girl at the edge is let go. The teacher and boy fill the phone.
-        self.assertEqual(end, 688)
-        self.assertTrue(pan*(100-23.4) <= 61 and pan*(100-23.4)+23.4 >= 76, pan)
+        self.assertEqual(shape(spotter.crop_for([teacher, boy, girl], 0, 688, film)), "square")  # All three fit one.
+        crop, end = spotter.tighten([teacher, boy, girl], 0, 688, film)  # The girl at the edge is let go. The teacher and boy fill the phone.
+        self.assertEqual((end, shape(crop)), (688, "phone"))
+        self.assertTrue(crop["pan"]*(100-23.4) <= 61 and crop["pan"]*(100-23.4)+23.4 >= 76, crop)
+        crop, end = spotter.tighten([teacher, boy, girl], 0, 688, film, (True,))  # A version meant as a square keeps all three.
+        self.assertEqual((end, shape(crop)), (688, "square"))
+        self.assertTrue(crop["pan"]*(100-41.7) <= 50 and crop["pan"]*(100-41.7)+41.7 >= 76, crop)
         drifts = [dict(what="wolf", at=[[0, 42, 52], [2000, 44, 54], [3000, 60, 70], [4000, 80, 90]])]
-        self.assertIsNone(spotter.pan_for(drifts, 0, 4000, film))
-        pan, end = spotter.tighten(drifts, 0, 4000, film)  # The first part holds, so only the end goes.
-        self.assertTrue(2000 <= end <= 3000 and pan is not None, end)
-        self.assertEqual(spotter.tighten([dict(what="car", at=[[0, 0, 10], [500, 45, 55], [1000, 90, 100]])], 0, 1000, film), (None, 1000))
+        self.assertEqual(spotter.crop_for(drifts, 0, 4000, film), {})
+        crop, end = spotter.tighten(drifts, 0, 4000, film)  # The first part holds, so only the end goes.
+        self.assertTrue(2000 <= end <= 3000 and shape(crop) == "phone", end)
+        self.assertEqual(spotter.tighten([dict(what="car", at=[[0, 0, 10], [500, 45, 55], [1000, 90, 100]])], 0, 1000, film), ({}, 1000))
+
+    def test_a_square_takes_over_when_a_phone_crop_loses_something(self):
+        for dar in (2.4, 16/9):
+            phone, square = spotter.crop_width(dar), spotter.crop_width(dar, True)
+            for pan in (0, .05, .5, .93, 1):
+                left, wide = pan*(100-phone), spotter.wider(dict(pan=pan), dar)
+                start = wide["pan"]*(100-square)
+                self.assertTrue(wide["square"] and start <= left+.1 and left+phone <= start+square+.1, (dar, pan, wide))
+        self.assertEqual(spotter.wider(dict(pan=.5, square=True), 2.4), {})  # Only the full frame is left.
+        self.assertEqual(spotter.wider(dict(pan=.5), 1), {})
 
     def test_tight_versions_and_crops_that_hold_in_part_become_their_own_entries(self):
         run = self.begin()
         self.reply(run, dict(picks=[dict(shot=n, why="Needed.") for n in (4, 1, 5)]))
-        self.assertIn('"phone_width": 32', (run/"describe"/"prompt.md").read_text())
+        for width in ('"phone_width": 32', '"square_width": 56'):
+            self.assertIn(width, (run/"describe"/"prompt.md").read_text())
         still, crossing = [dict(what="white box", at=STILL)], [dict(what="white box", at=[[0, 0, 7], [1500, 42, 49], [2900, 81, 88]])]
         self.reply(run, dict(shots=[
             described(4, "box-still", "A white box sits still.", still),
             described(1, "box-drifts", "A white box drifts right.", [dict(what="white box", at=[[0, 18, 26], [1500, 28, 35], [2900, 37, 44]])]),
             described(5, "box-crosses", "A white box crosses the room.", crossing),
-            described(5, "box-crosses-close", "A white box.", crossing),
+            described(5, "box-crosses-square", "A white box.", crossing),
+            described(5, "box-lost-close", "A white box.", [dict(what="white box", at=[[0, 0, 7], [500, 50, 57], [2900, 81, 88]])]),
             described(4, "box-still-close", "A white box.", still)]))
         middle = spotter.read_json(run/"described.json")
-        self.assertEqual([d["id"] for d in middle["dropped"]], ["box-crosses-close"])  # Too fast to hold for a second, and listed in full.
+        self.assertEqual([d["id"] for d in middle["dropped"]], ["box-lost-close"])  # Too fast to hold for a second, and listed in full.
+        square, = [s for s in middle["shots"] if s["id"] == "box-crosses-square"]
+        self.assertTrue(shape(square) == "square" and 1500 <= square["available_ms"] < 2900, square)
         with self.assertRaisesRegex(ValueError, "box-drifts doesn't match"):
-            self.reply(run, dict(shots=[verdict("box-still", crop="keeps"), verdict("box-still-close", crop="keeps"),
+            self.reply(run, dict(shots=[verdict("box-still", crop="keeps"), verdict("box-still-close", crop="keeps"), verdict("box-crosses-square", crop="keeps"),
                                         verdict("box-drifts", crop=[1800, 0]), verdict("box-crosses")]))
         self.reply(run, dict(shots=[
             verdict("box-still", crop="keeps"),
             verdict("box-still-close", crop=[400, 2920], problem="It starts cut off.", correction="A white box, whole."),
+            verdict("box-crosses-square", crop=[0, 1200], problem="It runs off.", correction="A white box sets off."),
             verdict("box-drifts", crop=[0, 1800], problem="It drifts out.", correction="A box begins to drift."), verdict("box-crosses")]))
         made = {s["id"]: s for s in spotter.read_json(run/"shots.json")["shots"]}
-        self.assertEqual({k: (round(s["start"], 1), s["available_ms"], "pan" in s, s["description"]) for k, s in made.items()}, {
-            "box-drifts-close": (0, 1800, True, "A box begins to drift."), "box-drifts": (0, 2900, False, "A white box drifts right."),
-            "box-still": (8, 2900, True, "A white box sits still."), "box-still-close": (8.4, 2500, True, "A white box, whole."),
-            "box-crosses": (11, 2900, False, "A white box crosses the room.")})
+        self.assertEqual({k: (round(s["start"], 1), s["available_ms"], shape(s), s["description"]) for k, s in made.items()}, {
+            "box-drifts-close": (0, 1800, "phone", "A box begins to drift."), "box-drifts": (0, 2900, "square", "A white box drifts right."),
+            "box-still": (8, 2900, "phone", "A white box sits still."), "box-still-close": (8.4, 2500, "phone", "A white box, whole."),
+            "box-crosses-square": (11, 1200, "square", "A white box sets off."), "box-crosses": (11, 2900, "full", "A white box crosses the room.")})
         self.assertIn("box-drifts-close: phone crop for 1.8 s of the shot. It drifts out.", (run/"report.md").read_text())
 
     @patch.object(qa, "hear", return_value=None)
@@ -296,7 +323,7 @@ class SpotterTests(unittest.TestCase):
         shots = [described(1, "box-left", "A white box.", [dict(what="white box", at=[[0, 12, 20], [1000, 12, 20], [1900, 12, 20]])], to_ms=1900),
                  described(3, "box-runs", "A white box runs.", [dict(what="white box", at=[[0, 0, 7], [1900, 41, 48], [3800, 83, 90]])], to_ms=3800)]
         parts = [dict(id=f"who-ate-it-{n}", from_ms=0, description="A white box waits.", keep=[dict(what="white box", at=[[0, *at], [800, *at], [1700, *at]])])
-                 for n, at in ((1, (12, 20)), (2, (71, 78)), (3, (0, 90)))]
+                 for n, at in ((1, (12, 20)), (2, (71, 78)), (3, (0, 99)))]
         with self.assertRaisesRegex(ValueError, "every part of every exchange, and no others"):
             self.reply(run, dict(shots=shots, parts=parts[:2]))
         with self.assertRaisesRegex(ValueError, "exact words of every exchange once"):
@@ -306,7 +333,7 @@ class SpotterTests(unittest.TestCase):
             self.reply(run, dict(shots=[*shots, dict(shots[0], id="who-ate-it-2")], parts=parts, exchanges=words))
         self.reply(run, dict(shots=shots, parts=parts, exchanges=words))
         middle = spotter.read_json(run/"described.json")["exchanges"][0]["parts"]
-        self.assertEqual(["pan" in p for p in middle], [True, True, False])  # The last box is wider than a phone crop.
+        self.assertEqual([shape(p) for p in middle], ["phone", "phone", "full"])  # The last box is wider than any crop.
         verdicts = [verdict("box-left", crop="keeps"), verdict("box-runs"), verdict("who-ate-it-1", crop="keeps"), verdict("who-ate-it-3")]
         with self.assertRaisesRegex(ValueError, "corrected description for who-ate-it-2"):  # It can't be dropped, so it needs true words.
             self.reply(run, dict(shots=[*verdicts, verdict("who-ate-it-2", crop="keeps", description="wrong", problem="It is a dog.")]))
@@ -314,7 +341,7 @@ class SpotterTests(unittest.TestCase):
         made = spotter.read_json(run/"shots.json")["shots"]
         whole, = [s for s in made if "parts" in s]
         self.assertEqual((whole["id"], whole["says"]), ("who-ate-it", talk["words"]))
-        self.assertEqual([("pan" in p, p["description"]) for p in whole["parts"]], [(True, "A white box waits."), (False, "A box moves."), (False, "A white box waits.")])
+        self.assertEqual([(shape(p), p["description"]) for p in whole["parts"]], [("phone", "A white box waits."), ("square", "A box moves."), ("full", "A white box waits.")])
         self.assertTrue(.2 < whole["start"] < .5 and 5600 < whole["start"]*1000+whole["original_ms"] < 6200, whole["start"])
         for p, cut in zip(whole["parts"][1:], (2, 4)):  # Each part starts on its own first frame, never on the shot before.
             self.assertTrue(0 <= p["start"]-cut < 2/24, (p["start"], cut))
@@ -322,7 +349,7 @@ class SpotterTests(unittest.TestCase):
                          [["Who ate my pie?", "It was the dog."], ["It was the dog.", "I saw him."], ["We don't have a dog."]])
         self.assertEqual(" ".join(p["words"] for p in whole["parts"]), talk["words"])
         report = (run/"report.md").read_text()
-        for text in ("2 checked shots and 1 exchange, 8 s of footage", "who-ate-it: ", "1 of 3 shots fill a phone", "made-up: Its words don't match", "who-ate-it-2: full frame only."):
+        for text in ("2 checked shots and 1 exchange, 8 s of footage", "who-ate-it: ", "3 shots. 1 fills a phone and 1 plays as a square.", "made-up: Its words don't match", "who-ate-it-2: a square, not a phone crop."):
             self.assertIn(text, report)
         for step in spotter.STEPS:
             for private in ("S01E03", str(EPISODE.parent), ".mkv", "gain_db"):
@@ -332,6 +359,7 @@ class SpotterTests(unittest.TestCase):
         choices = crafter.shot_choices(spotter.read_json(run/"shots.json"))
         script = crafter.tv_script(plan, "Test show", choices)
         self.assertEqual([s.get("joined") for s in script["scenes"]], [None, False, True, True, None])
+        self.assertEqual([shape(s) for s in script["scenes"][1:4]], ["phone", "square", "full"])
 
     def test_one_long_shot_can_move_its_crop_from_one_speaker_to_the_other(self):
         lines = [(0, 1500, "Who ate my pie?"), (2000, 3400, "It was the dog.")]
@@ -361,11 +389,11 @@ class SpotterTests(unittest.TestCase):
         part = lambda **changes: dict(dict(start=.2, original_ms=1700, pan=.2, captions=lines), **changes)
         usual, low = dict(x=200, y=200, w=500, h=350), dict(x=50, y=430, w=780, h=440)
         above, aside, tall = dict(x=300, y=140, w=200, h=150), dict(low, x=720, w=200), dict(x=100, y=180, w=700, h=700)
-        parts = [part(), part(), part(captions=[]), part(captions=lines[:1]), part(), part(), part()]
-        del parts[-1]["pan"]  # On a full frame they sit below the picture.
+        parts = [part(), part(), part(captions=[]), part(captions=lines[:1]), part(), part(), part(square=True), part()]
+        del parts[-1]["pan"]  # On a square or a full frame they sit below the picture.
         with patch.object(qa, "faces", return_value=[[], [low], [usual], [usual], [tall], [low], [above], [aside], []]) as faces:
             spotter.raised(CHAT, [dict(parts=parts[:3]), dict(parts=parts[3:])])
-        self.assertEqual([p.get("position") for p in parts], ["top", None, None, "top", None, None, None])  # A forehead may be crossed.
+        self.assertEqual([p.get("position") for p in parts], ["top", None, None, "top", None, None, None, None])  # A forehead may be crossed.
         self.assertEqual(len(faces.call_args.args[0]), 9)  # One still in the middle of each line.
         alone = part()
         spotter.raised(CHAT, [dict(parts=[alone])])  # Without Apple's tools they stay where they are.
@@ -383,6 +411,10 @@ class SpotterTests(unittest.TestCase):
         both, alone = (shots[n]["pan"]*(1000-316) for n in (0, 5))
         self.assertTrue(both+316 >= 475 and both < 180, both)
         self.assertTrue(alone+316 <= 425 and alone > 90, alone)  # With room on the other side only, it leaves the second face out.
+        square = dict(start=8, original_ms=2000, pan=.2, square=True, room=[0, 30])  # From 87 to 650, so both faces are in it already.
+        with patch.object(qa, "faces", return_value=[[main, beside]]*3):
+            spotter.framed(EPISODE, [dict(parts=[square])], 16/9)
+        self.assertEqual(square["pan"], .2)
         self.assertFalse(any("room" in p for p in shots))
         with patch.object(qa, "faces", return_value=None):  # Without Apple's tools.
             spotter.framed(EPISODE, [dict(parts=[dict(shots[1], room=[5, 26])])], 16/9)
@@ -546,13 +578,19 @@ class SpotterTests(unittest.TestCase):
         self.assertIn("Hello?", text)
         self.assertIn("the film's own subtitles", text)
 
-    def test_a_stretch_too_short_to_use_leaves_the_full_frame(self):
+    def test_a_stretch_too_short_to_use_leaves_the_whole_shot(self):
         shot = dict(id="box", episode="S01E02", start=8, available_ms=2900, description="A box.", pan=.5)
         for name, changes in (("short", dict(crop=[0, 900], correction="A box.")), ("unsaid", dict(crop=[0, 2000]))):
             folder = self.folder(name)
             (folder/"answer.md").write_text(json.dumps(dict(shots=[verdict("box", problem="It leaves.", **changes)])))
             (kept,), dropped, notes = spotter.judge(folder, [shot])
+            self.assertEqual((kept, dropped, notes), (dict(shot, square=True), [], ["box: a square, not a phone crop. It leaves."]))
+            (kept,), dropped, notes = spotter.judge(folder, [dict(shot, square=True)])
             self.assertEqual((kept, dropped, notes), ({k: v for k, v in shot.items() if k != "pan"}, [], ["box: full frame only. It leaves."]))
+        folder = self.folder("other")  # The new words describe the full picture, so a square might not show all of it.
+        (folder/"answer.md").write_text(json.dumps(dict(shots=[verdict("box", crop="loses", description="wrong", problem="Two boxes.", correction="Two boxes, far apart.")])))
+        (kept,), _, _ = spotter.judge(folder, [shot])
+        self.assertEqual((shape(kept), kept["description"]), ("full", "Two boxes, far apart."))
 
     def test_original_sound_needs_a_bang_whole_words_and_enough_level(self):
         shot, line = dict(start=8.4, available_ms=2500), dict(text="Hey", start_ms=9100, end_ms=9500)

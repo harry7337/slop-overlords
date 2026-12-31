@@ -32,13 +32,18 @@ class SeriesTests(unittest.TestCase):
 
     def test_reject_paths_unsafe_values_and_empty_variants(self):
         for change in (dict(episode="../file"), dict(start=-1), dict(start=float("nan")),
-                       dict(start=True), dict(pan=1.25), dict(line=" "), dict(extra=True)):
+                       dict(start=True), dict(pan=1.25), dict(square=1), dict(square=True, pan=None), dict(line=" "), dict(extra=True)):
             with patch.dict(self.rows[0], change), self.assertRaises(ValueError):
                 series.validate(self.spec)
         with self.assertRaisesRegex(ValueError, "Unknown music “polka”. Choose from sneak"):
             series.validate(dict(self.spec, music="polka"))
         with self.assertRaises(ValueError):
             series.settings(dict(self.rows[0], mark=dict(ring(), end_ms=1001)), 24)
+
+    def test_a_crop_is_a_phone_or_a_square(self):
+        for changes, framing in ((dict(pan=None), ("fit", 500)), (dict(), ("fill", 300)), (dict(square=True), ("square", 300)), (dict(square=False), ("fill", 300))):
+            made = series.settings(dict(self.rows[0], **changes), 24)
+            self.assertEqual((made["framing"], made["pan_x"]), framing, changes)
 
     def test_unique_episode_in_show_folder_only(self):
         outside = self.root / "Show S01E01.mkv"

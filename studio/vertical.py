@@ -37,7 +37,7 @@ def _point(n):
 def validate(settings, duration_ms, shot_ms):
     """Check the complete edit before saving. All times are local to the scene."""
     if (not isinstance(settings, dict) or settings.keys() != DEFAULT.keys()
-            or settings["framing"] not in ("fit", "fill") or settings["position"] not in ("top", "bottom")
+            or settings["framing"] not in ("fit", "square", "fill") or settings["position"] not in ("top", "bottom")
             or not _point(settings["pan_x"]) or not _point(settings["pan_y"])):
         raise ValueError("Choose a framing, valid crop position and subtitle position.")
     for name, limit, bound in (("captions", 100, duration_ms), ("marks", 12, shot_ms)):
@@ -321,8 +321,9 @@ def _overlays(episode, timeline):
         settings = settings_for(scene)
         t, end = row["start_ms"], row["end_ms"]
         bottom = settings["position"] == "bottom"
-        if settings["label"] and settings["framing"] == "fill":  # On the picture itself, so it needs the subtitles' outline.
-            add(1, "Caption", t, end, rf"{{\pos(540,{TABS+32})\fs{_size(settings['label'],64)}}}" + _literal(settings["label"]))
+        if settings["label"] and settings["framing"] != "fit":  # On the picture itself, so it needs the subtitles' outline.
+            top = TABS + (90 if settings["framing"] == "square" else 32)
+            add(1, "Caption", t, end, rf"{{\pos(540,{top})\fs{_size(settings['label'],64)}}}" + _literal(settings["label"]))
         elif settings["framing"] == "fit" and bottom:
             title = settings["label"] or work
             add(0, "Title", t, end, rf"{{\pos(540,{TABS+32})\fs{_size(title,52)}}}" + _literal(title))
@@ -367,6 +368,9 @@ def _layout(settings, matrix):
         return (f"scale='2*round(540*min(1,dar))':'2*round(540*min(1,1/dar))':{colour},"
                 f"setsar=1,pad=1080:1920:(ow-iw)/2:270+(1080-ih)/2:color={INK}")
     x, y = settings["pan_x"], settings["pan_y"]
+    if settings["framing"] == "square":  # Fills the panel that a full shot only crosses.
+        return (f"crop='iw*min(1,1/dar)':'ih*min(1,dar)':(iw-ow)*{x}/1000:(ih-oh)*{y}/1000,"
+                f"scale=1080:1080:{colour},setsar=1,pad=1080:1920:0:270:color={INK}")
     return ("crop='iw*min(1,9/16/dar)':'ih*min(1,dar*16/9)':"
             f"(iw-ow)*{x}/1000:(ih-oh)*{y}/1000,scale=1080:1920:{colour},setsar=1")
 

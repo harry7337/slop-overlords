@@ -25,7 +25,9 @@ An entry with "says" is an exchange. It is always original, plays whole for its 
 subtitles and framing, so give it no line, pan or marks. It can have a label. Its subtitles are already placed
 clear of faces, so give it a position only to overrule that.
 Set "extra":true on the scenes added only for TikTok. All others play on both platforms.
-An optional pan is null for full frame, or 0..1 for the horizontal crop. Leave it out to use the supplied one.
+A shot with a supplied pan is cropped to fill the phone, or to a square over half the screen's height if it says "square":true.
+Without one it plays full frame, which is only a strip across the phone, and a thin one for a film. Leave pan out to use
+what is supplied. Set it to null for full frame, or to 0..1 to place the crop yourself, with "square":true for a square.
 Optional position for the subtitles is top, or bottom if you leave it out. Optional label is up to 24 characters
 at the top of the picture, such as "2004 film", with the subtitles at the bottom. Only with known coordinates, add
 marks like [{"kind":"ring","start_ms":200,"end_ms":900,"x":500,"y":400,"to_x":500,"to_y":400}]
@@ -97,11 +99,12 @@ def room(shot):
 
 def shown(shot, choices):
     """What Crafter may know about one entry, including what else shows the same moment."""
-    entry = {k: shot[k] for k in ("id", "source", "description", "says", "available_ms", "original_ms", "pan") if k in shot}
+    entry = {k: shot[k] for k in ("id", "source", "description", "says", "available_ms", "original_ms", "pan", "square") if k in shot}
     if "parts" not in shot:
         entry["line_fits"] = room(shot)
     if "parts" in shot:
-        entry["fills_phone"] = f"{sum('pan' in p for p in shot['parts'])} of {len(shot['parts'])} shots"
+        square = sum(bool(p.get("square")) for p in shot["parts"])
+        entry["fills_phone"] = f"{sum('pan' in p for p in shot['parts'])-square} of {len(shot['parts'])} shots" + f", and {square} as a square"*(square > 0)
         same = [s["id"] for s in choices.values() if s is not shot and s["episode"] == shot["episode"]
                 and min(s["start"]+s["available_ms"]/1000, shot["start"]+shot["available_ms"]/1000) - max(s["start"], shot["start"]) > .3]
         if same:
@@ -111,14 +114,14 @@ def shown(shot, choices):
 
 def expanded(pick, decision):
     """An exchange becomes one scene for each camera shot, over a single unbroken take of its sound."""
-    if decision.get("original") is not True or decision.keys() & {"line", "pan", "marks"}:
+    if decision.get("original") is not True or decision.keys() & {"line", "pan", "square", "marks"}:
         raise ValueError(f"{pick['id']} is an exchange. It only plays with its own sound and framing.")
     asked, rows, seen = {k: decision[k] for k in ("position", "label") if k in decision}, [], 0
     for n, part in enumerate(pick["parts"]):
         # A label and raised subtitles both need the top. So the label goes first, and once it has been read, a clear mouth matters more.
         raised = "position" in part and "position" not in asked and ("label" not in asked or seen >= LABEL_MS)
         seen += 0 if raised else part["original_ms"]
-        rows.append(dict(episode=pick["episode"], start=part["start"], shot=part["description"], pan=part.get("pan"), extra=decision.get("extra", False),
+        rows.append(dict(episode=pick["episode"], start=part["start"], shot=part["description"], pan=part.get("pan"), square=part.get("square", False), extra=decision.get("extra", False),
                          original_ms=part["original_ms"], gain_db=pick.get("gain_db", 0), speech=True, joined=n > 0,
                          captions=part["captions"], says=part["words"], **(dict(position=part["position"]) if raised else asked)))
     return rows
@@ -137,8 +140,8 @@ def tv_script(plan, work, choices):
         raise ValueError(f"Use at most {MOST} scenes.")
     rows = []
     for decision in plan["scenes"]:
-        if (not isinstance(decision, dict) or type(decision.get("original", False)) is not bool
-                or decision.keys() - {"id", "line", "original", "extra", "pan", "position", "marks", "label"}):
+        if (not isinstance(decision, dict) or any(type(decision.get(k, False)) is not bool for k in ("original", "square"))
+                or decision.keys() - {"id", "line", "original", "extra", "pan", "square", "position", "marks", "label"}):
             raise ValueError("Unknown shot decision.")
         if not isinstance(decision.get("id"), str) or decision["id"] not in choices:
             raise ValueError("Choose a shot ID from the supplied list.")
@@ -146,8 +149,9 @@ def tv_script(plan, work, choices):
         if "parts" in pick:
             rows += expanded(pick, decision)
             continue
-        row = dict(episode=pick["episode"], start=pick["start"], shot=pick["description"], pan=decision.get("pan", pick.get("pan")),
-                   extra=decision.get("extra", False))
+        pan = decision.get("pan", pick.get("pan"))
+        row = dict(episode=pick["episode"], start=pick["start"], shot=pick["description"], pan=pan, extra=decision.get("extra", False),
+                   square=decision.get("square", pan is not None and pick.get("square", False)))
         row.update({k: decision[k] for k in ("position", "marks", "label") if k in decision})
         if decision.get("original") is True:
             if "line" in decision or "original_ms" not in pick or pick["original_ms"] > pick["available_ms"]:

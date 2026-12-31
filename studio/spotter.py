@@ -30,7 +30,8 @@ FRAME = 1000 / vertical.FPS
 THUMB = 32*18  # Pixels in the thumbnail used to compare one frame with the next.
 PART_MS = 120000  # An episode is decoded in up to four parts, none shorter than this.
 SHORTEST, LONGEST = 600, 12000  # A usable shot in ms, and the most one entry may offer.
-CLOSE, CLOSE_MS = "-close", 1000  # The ending of a tight version's id, and the shortest stretch worth cropping on its own.
+CLOSE, SQUARE = "-close", "-square"  # The endings of a tight version's id, for a phone crop and a square one.
+CLOSE_MS = 1000  # The shortest stretch worth cropping on its own.
 LITTLE = {"a", "an", "the", "of", "and", "his", "her", "their"}
 HEART_DB = -19  # The loudest 0.4 s of a usual Heart line, in dBFS. QA likes a beat about 3 dB under it.
 TEXT = ("subrip", "ass", "ssa", "mov_text", "webvtt")
@@ -596,8 +597,8 @@ def _spread(length, count):
     return [length*n/(count-1) for n in range(count)]
 
 
-def _crop(pan):
-    return vertical._layout(dict(vertical.DEFAULT, framing="fill", pan_x=round(1000*pan)), "auto").split(",scale=")[0]
+def _crop(piece):
+    return vertical._layout(dict(vertical.DEFAULT, framing="square" if piece.get("square") else "fill", pan_x=round(1000*piece["pan"])), "auto").split(",scale=")[0]
 
 
 def overview(home, index, numbered, folder):
@@ -638,12 +639,12 @@ def strips(path, stretches, folder):
 
 
 def proofs(path, entries, folder):
-    """Nine moments from each shot. With a crop, five show exactly what a phone would and four the full picture between them."""
+    """Nine moments from each shot. With a crop, five show exactly what it holds and four the full picture between them."""
     def one(entry):
         output, length = folder/f"{entry['id']}.jpg", entry["available_ms"]
         with tempfile.TemporaryDirectory(dir=folder) as tmp:
             tmp = Path(tmp)
-            chains = ["scale=500:-2"] + ([f"{_crop(entry['pan'])},scale=300:534"] if "pan" in entry else [])
+            chains = ["scale=500:-2"] + ([f"{_crop(entry)},scale=300:{300 if entry.get('square') else 534}"] if "pan" in entry else [])
             made, at = _frames(path, round(entry["start"]*1000), _spread(length-FRAME, 9), chains, tmp, "f")
             stamps = [f"{entry['id']}  {t/1000:.1f}s" for t in at]
             if "pan" not in entry:
@@ -719,9 +720,9 @@ def named(what, text):
     return words(what) <= words(text)
 
 
-def crop_width(dar):
-    """How much of the picture's width a phone crop holds, out of 100."""
-    return 100*min(1, 9/16/dar)
+def crop_width(dar, square=False):
+    """How much of the picture's width a phone crop holds, out of 100. A square holds nearly twice as much."""
+    return 100*min(1, (1 if square else 9/16)/dar)
 
 
 def positions(keep, start, end):
@@ -747,10 +748,10 @@ def followed(at, start, end):
             and times[1]-start <= length*.3 and end-times[-2] <= length*.3)
 
 
-def fit(at, dar, margin=1.5):
+def fit(at, dar, margin=1.5, square=False):
     """The crop that holds every position, or None. Anything wider than half the crop may lose a fifth of its width on
     either side. Anything smaller has to stay whole, with a little room beside it."""
-    width = crop_width(dar)
+    width = crop_width(dar, square)
     edges = [(a+(b-a)/5, b-(b-a)/5) if b-a > width/2 else (a-margin, b+margin) for _, a, b in at]
     left, right = min(a for a, _ in edges), max(b for _, b in edges)
     if width > 99 or min(right, 100)-max(left, 0) > width:
@@ -759,22 +760,41 @@ def fit(at, dar, margin=1.5):
     return round(x/(100-width), 3)
 
 
-def pan_for(keep, start, end, dar):
-    """The crop position that holds everything named, or None when only the full frame does."""
+def placed(pan, square):
+    return dict(pan=pan, square=True) if square else dict(pan=pan)
+
+
+def crop_for(keep, start, end, dar):
+    """The crop that holds everything named, one that fills a phone if it can and otherwise a square. Empty when only the full frame does."""
     at = positions(keep, start, end)
-    return fit(at, dar) if followed(at, start, end) else None
+    for square in (False, True) if followed(at, start, end) else ():
+        pan = fit(at, dar, square=square)
+        if pan is not None:
+            return placed(pan, square)
+    return {}
 
 
-def tighten(keep, start, end, dar):
+def tighten(keep, start, end, dar, shapes=(False, True)):
     """The crop for a tight version of a shot, and where it stops holding. The full version is listed too, so this one may
     let go of lesser things first, then of its last moments."""
     choices = [keep[:n] for n in range(len(keep), 0, -1) if followed(positions(keep[:n], start, end), start, end)]
-    for stop in (end, *range(end-250, start+CLOSE_MS-1, -250)):
-        for some in choices:
-            pan = fit(positions(some, start, stop), dar, margin=0)
-            if pan is not None:
-                return pan, stop
-    return None, end
+    for square in shapes:
+        for stop in (end, *range(end-250, start+CLOSE_MS-1, -250)):
+            for some in choices:
+                pan = fit(positions(some, start, stop), dar, margin=0, square=square)
+                if pan is not None:
+                    return placed(pan, square), stop
+    return {}, end
+
+
+def wider(piece, dar):
+    """A square around the same middle, for when a phone crop loses something. It holds all of that crop and much more
+    beside it. Empty when the crop was a square already, or the picture is no wider than one."""
+    phone, square = crop_width(dar), crop_width(dar, True)
+    if piece.get("square") or square > 99:
+        return {}
+    left = piece["pan"]*(100-phone) - (square-phone)/2
+    return placed(round(max(0, min(1, left/(100-square))), 3), True)
 
 
 def usable(text):
@@ -805,13 +825,12 @@ def entry(row, numbered, code, index, spare=False):
     if not usable(text):
         raise ValueError("Its description is missing, too long or not usable.")
     keep = seen(row["keep"], text)
-    pan, end = tighten(keep, begin, end, index["dar"]) if spare else (pan_for(keep, begin, end, index["dar"]), end)
-    if spare and pan is None:
-        raise ValueError("No phone crop holds it, and its full version is already listed.")
-    made = dict(id=row["id"], episode=code, start=(a+begin)/1000, available_ms=end-begin, description=" ".join(text.split()))
-    if pan is not None:
-        made["pan"] = pan
-    return made
+    crop = crop_for(keep, begin, end, index["dar"])
+    if spare:
+        crop, end = tighten(keep, begin, end, index["dar"], (True,) if row["id"].endswith(SQUARE) else (False, True))
+        if not crop:
+            raise ValueError("No crop holds it, and its full version is already listed.")
+    return dict(id=row["id"], episode=code, start=(a+begin)/1000, available_ms=end-begin, description=" ".join(text.split()), **crop)
 
 
 def beat(path, shot, wanted, index):
@@ -843,7 +862,7 @@ def beat(path, shot, wanted, index):
 
 def pictured(rows, talk, dar, notes):
     """Fill in what each part of an exchange shows. The sound runs on underneath, so no part may be missing.
-    A phone crop can't hold two people standing apart, so one long shot may come back as several views, each a part of its own."""
+    A crop can't hold two people standing far apart, so one long shot may come back as several views, each a part of its own."""
     views = {}
     for row in rows:
         views.setdefault(str(row["id"]), []).append(row)
@@ -867,11 +886,12 @@ def pictured(rows, talk, dar, notes):
                 if not usable(text):
                     raise agent.Unusable(f"The description of {p['id']} is missing, too long or not usable.")
                 keep = seen(row["keep"], text)
-                pan = pan_for(keep, f*FRAME, g*FRAME, dar)
-                edges = [(a, b) if b-a <= crop_width(dar)/2 else (a+(b-a)/3, b-(b-a)/3) for _, a, b in positions(keep, f*FRAME, g*FRAME)]
+                crop = crop_for(keep, f*FRAME, g*FRAME, dar)
+                width = crop_width(dar, crop.get("square"))
+                edges = [(a, b) if b-a <= width/2 else (a+(b-a)/3, b-(b-a)/3) for _, a, b in positions(keep, f*FRAME, g*FRAME)]
                 parts.append(dict(start=round(p["start"]+f*FRAME/1000, 4), frames=g-f, original_ms=math.ceil((g-f)*FRAME),
-                                  description=" ".join(text.split()), 
-                                  **({} if pan is None else dict(pan=pan, room=[max(b for _, b in edges)-crop_width(dar), min(a for a, _ in edges)]))))
+                                  description=" ".join(text.split()), **crop,
+                                  **(dict(room=[max(b for _, b in edges)-width, min(a for a, _ in edges)]) if crop else {})))
         e["parts"] = [dict(p, id=f"{e['id']}-{n}") for n, p in enumerate(parts, 1)]
         subtitled(e, e["says"])  # Share the subtitles out again, because a view may have split a line.
     return talk
@@ -880,7 +900,7 @@ def pictured(rows, talk, dar, notes):
 def framed(path, talk, dar):
     """The agent marks who a crop is for, so its edge can still slice the face beside them. Slide it a little where that clears a large
     face, within the room the marked things leave. The face it was placed for has to stay whole, so this needs to see that face."""
-    shots, width = [p for e in talk for p in e["parts"] if "pan" in p], 10*crop_width(dar)
+    shots = [p for e in talk for p in e["parts"] if "pan" in p]
     with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(3) as pool:
         def one(n, p):
             count = max(3, min(9, p["original_ms"]//600))
@@ -888,6 +908,7 @@ def framed(path, talk, dar):
         stills = list(pool.map(one, range(len(shots)), shots))
         found = iter(qa.faces([still for some in stills for still in some]) or [])
     for p, some in zip(shots, stills):
+        width = 10*crop_width(dar, p.get("square"))
         frames, left, (low, high) = [next(found, []) for _ in some], p["pan"]*(1000-width), p.pop("room")
 
         def part(face, x):
@@ -920,12 +941,12 @@ def describe(folder, path, numbered, code, index, talk=()):
         except ValueError as exc:
             notes.append(f"{e['id']}: kept the first version of its words. {exc}")
     taken = {name for e in talk for name in (e["id"], *(p["id"] for p in e["parts"]))}
-    full = [row["shot"] for row in rows if not str(row["id"]).endswith(CLOSE)]
+    full = [row["shot"] for row in rows if not str(row["id"]).endswith((CLOSE, SQUARE))]
     for row in rows:
         name = row["id"]
         fresh(name, taken | {s["id"] for s in made})
         try:
-            shot = entry(row, numbered, code, index, name.endswith(CLOSE) and row["shot"] in full)
+            shot = entry(row, numbered, code, index, name.endswith((CLOSE, SQUARE)) and row["shot"] in full)
         except ValueError as exc:
             dropped.append(dict(id=name, reason=str(exc)))
             continue
@@ -944,22 +965,31 @@ def part(shot, verdict, taken):
     """The stretch where the checker says a crop holds, as a tight entry of its own. The correction describes only that stretch."""
     begin, end = verdict["crop"]
     end = min(end, shot["available_ms"])
-    name = shot["id"] if shot["id"].endswith(CLOSE) else shot["id"][:40-len(CLOSE)].rstrip("-") + CLOSE
+    name = shot["id"] if shot["id"].endswith((CLOSE, SQUARE)) else shot["id"][:40-len(CLOSE)].rstrip("-") + CLOSE
     if end-begin < CLOSE_MS or not usable(verdict["correction"]) or (name != shot["id"] and name in taken):
         return None
     return dict(id=name, episode=shot["episode"], start=round(shot["start"]+begin/1000, 3), available_ms=end-begin,
-                description=" ".join(verdict["correction"].split()), pan=shot["pan"])
+                description=" ".join(verdict["correction"].split()), **{k: shot[k] for k in ("pan", "square") if k in shot})
 
 
-def judge(folder, entries, talk=()):
-    """Apply the second pair of eyes. A wrong description is replaced or left out, and a bad crop becomes the full frame.
-    A crop that holds for part of the shot is kept for that part. Nothing is cut out of the middle of an exchange."""
+def judge(folder, entries, talk=(), dar=16/9):
+    """Apply the second pair of eyes. A wrong description is replaced or left out. A phone crop that loses something becomes
+    a square, and a bad square becomes the full frame. A crop that holds for part of the shot is kept for that part.
+    Nothing is cut out of the middle of an exchange."""
     verdicts = {row["id"]: row for row in answer(folder, shots={"id", "description", "crop", "sound", "problem", "correction"})["shots"]
                 if isinstance(row["id"], str)}
     parts = {p["id"]: p for e in talk for p in e["parts"]}
     if verdicts.keys() != {s["id"] for s in entries} | parts.keys():
         raise agent.Unusable("Check every id in the assignment once, and no others.")
     kept, dropped, notes = [], [], []
+
+    def uncropped(name, piece, why, full=False):
+        crop = {} if full else wider(piece, dar)
+        for key in ("pan", "square"):
+            piece.pop(key, None)
+        piece.update(crop)
+        notes.append(f"{name}: {'a square, not a phone crop' if crop else 'full frame only'}. {why}")
+
     for name, piece in parts.items():
         v = verdicts[name]
         if (v["description"] not in ("right", "wrong") or not isinstance(v["problem"], str)
@@ -971,8 +1001,7 @@ def judge(folder, entries, talk=()):
             piece["description"] = " ".join(v["correction"].split())
             notes.append(f"{name}: description corrected. {v['problem']}")
         if v["crop"] not in ("keeps", "none"):
-            del piece["pan"]
-            notes.append(f"{name}: full frame only. {v['problem']}")
+            uncropped(name, piece, v["problem"])
     for shot in entries:
         v, shot = verdicts[shot["id"]], dict(shot)
         some = "pan" in shot and isinstance(v["crop"], list) and len(v["crop"]) == 2 and all(type(t) is int for t in v["crop"]) and 0 <= v["crop"][0] < v["crop"][1]
@@ -993,9 +1022,8 @@ def judge(folder, entries, talk=()):
                 continue
             shot["description"] = " ".join(v["correction"].split())
             notes.append(f"{shot['id']}: description corrected. {v['problem']}")
-        if v["crop"] == "loses":
-            del shot["pan"]
-            notes.append(f"{shot['id']}: full frame only. {v['problem']}")
+        if v["crop"] == "loses":  # A new description covers the full picture, so a square might not show all of it.
+            uncropped(shot["id"], shot, v["problem"], full=v["description"] == "wrong")
         if v["sound"] == "no":
             del shot["original_ms"], shot["gain_db"]
             notes.append(f"{shot['id']}: no original sound. {v['problem']}")
@@ -1076,11 +1104,11 @@ def _under(face, band, top=0, low=1):
 
 def raised(path, talk):
     """Where a phone crop would put the subtitles over a mouth, that shot gets them at the top, if that hides no more than a forehead."""
-    shots = [p for e in talk for p in e["parts"] if "pan" in p and p["captions"]]
+    shots = [p for e in talk for p in e["parts"] if "pan" in p and not p.get("square") and p["captions"]]  # A square has them below it.
     with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(3) as pool:
         def one(n, p):
             middles = [min((c["start_ms"]+c["end_ms"])/2, p["original_ms"]-2*FRAME) for c in p["captions"]]
-            return _frames(path, round(p["start"]*1000), middles, [f"{_crop(p['pan'])},scale=540:960"], Path(tmp), f"s{n}")[0][0]
+            return _frames(path, round(p["start"]*1000), middles, [f"{_crop(p)},scale=540:960"], Path(tmp), f"s{n}")[0][0]
         stills = list(pool.map(one, range(len(shots)), shots))
         seen = iter(qa.faces([still for some in stills for still in some]) or [])
     for p, some in zip(shots, stills):
@@ -1135,7 +1163,8 @@ def finish(run):
         images = strips(path, {(f"shot-{n:04}", f"shot {n}"): span for n, span in chosen.items()}
                         | {(p["id"], p["id"]): (round(p["start"]*1000), round(p["start"]*1000)+p["original_ms"]) for e in talk for p in e["parts"]}, run/"describe")
         save(run/"picks.json", dict(shots=list(chosen), exchanges=talk, dropped=dropped, notes=notes))
-        brief(run, "describe", json.dumps(dict(show=meta["work"], story_idea=meta["idea"], phone_width=round(crop_width(index["dar"])), shots=table,
+        brief(run, "describe", json.dumps(dict(show=meta["work"], story_idea=meta["idea"], phone_width=round(crop_width(index["dar"])),
+                                               square_width=round(crop_width(index["dar"], True)), shots=table,
                                                exchanges=said), ensure_ascii=False), images)
     elif step == "describe":
         chosen = read_json(run/"picks.json")
@@ -1149,7 +1178,7 @@ def finish(run):
             ensure_ascii=False), images)
     else:
         earlier = read_json(run/"described.json")
-        kept, dropped, notes = judge(run/"check", earlier["shots"], earlier["exchanges"])
+        kept, dropped, notes = judge(run/"check", earlier["shots"], earlier["exchanges"], index["dar"])
         raised(path, earlier["exchanges"])
         talk = listing(earlier["exchanges"], meta)
         result = dict(work=meta["work"], shots=sorted(kept+talk, key=lambda s: s["start"]))
@@ -1162,13 +1191,18 @@ def finish(run):
     return run
 
 
+def filled(pieces):
+    phone, square = (sum("pan" in p and bool(p.get("square")) is shape for p in pieces) for shape in (False, True))
+    return f"{phone} fill{'s'*(phone == 1)} a phone" + f" and {square} play{'s'*(square == 1)} as a square"*(square > 0)
+
+
 def report(run, kept, talk, dropped, notes, note):
     seconds = held(kept, talk)
     lines = [f"# {len(kept)} checked shots" + (f" and {len(talk)} exchange{'s'*(len(talk) > 1)}" if talk else "") + f", {seconds} s of footage", "",
-             f"{sum('pan' in s for s in kept)} fit a phone crop, the rest need the full frame. {sum('original_ms' in s for s in kept)} can play the show's own sound.", ""]
+             f"{filled(kept)}. The rest need the full frame. {sum('original_ms' in s for s in kept)} can play the show's own sound.", ""]
     if talk:
         lines += ["**Exchanges that play with their own sound**", "",
-                  *(f"- {e['id']}: {e['original_ms']/1000:.1f} s, {sum('pan' in p for p in e['parts'])} of {len(e['parts'])} shots fill a phone. “{e['says']}”" for e in talk), ""]
+                  *(f"- {e['id']}: {e['original_ms']/1000:.1f} s, {len(e['parts'])} shot{'s'*(len(e['parts']) > 1)}. {filled(e['parts'])}. “{e['says']}”" for e in talk), ""]
     if seconds < THIN:
         lines += ["**Thin.** A video takes 65 to 90 s, so Crafter would have to use nearly all of this. Take a wider idea or another scene.", ""]
     if dropped:

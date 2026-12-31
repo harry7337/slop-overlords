@@ -52,7 +52,8 @@ def validate(spec):
                 or not re.fullmatch(r"S\d{2}E\d{2}", row["episode"])
                 or not number(row.get("start"), 0, 86400)
                 or (row.get("pan") is not None and not number(row["pan"], 0, 1))
-                or any(type(row.get(k, False)) is not bool for k in ("extra", "joined", "speech"))):
+                or any(type(row.get(k, False)) is not bool for k in ("extra", "joined", "speech", "square"))
+                or (row.get("square") and row.get("pan") is None)):
             raise ValueError("Check the episode code, start time, crop and extra flag.")
         if "original_ms" in row:
             longest = excerpts.SOUND_MS if row.get("speech") else BEAT_MS
@@ -135,7 +136,7 @@ def settings(row, frames):
         drawing = diagram.fit(drawing, ms, ms)
         if not drawing:
             raise ValueError("The drawing doesn't fit this line.")
-    v = dict(vertical.DEFAULT, framing="fit" if pan is None else "fill",
+    v = dict(vertical.DEFAULT, framing="fit" if pan is None else "square" if row.get("square") else "fill",
              pan_x=500 if pan is None else round(1000*pan), diagram=drawing,
              position=row.get("position", "bottom"), captions=row.get("captions"), label=row.get("label"),
              marks=[row["mark"]] if "mark" in row else row.get("marks", []))

@@ -719,7 +719,7 @@ async function change(action, fields) {
     if (v.captions && (!fields || fields.narration.trim() !== scene.narration ||
         fields.source_out_ms-fields.source_in_ms !== scene.source_out_ms-scene.source_in_ms)) reset.push("custom subtitles");
     if (v.marks.length && (trim || swap)) reset.push("annotations");
-    if (v.framing === "fill" && swap) reset.push("portrait crop");
+    if (v.framing !== "fit" && swap) reset.push("crop");
     if (reset.length && !confirm("This change resets " + reset.join(", ") + " for this scene. Continue?")) return;
   }
   const data = {episode_id:episode.episode_id, revision:episode.revision,

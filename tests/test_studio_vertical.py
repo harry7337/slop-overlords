@@ -53,7 +53,8 @@ class CueTests(unittest.TestCase):
 
     def test_a_label_is_short_and_stays_clear_of_the_subtitles(self):
         self.check(label="2004 film")
-        self.check(label="2004 film", framing="fill")
+        for framing in ("square", "fill"):
+            self.check(label="2004 film", framing=framing)
         for bad in ("", " ", "x"*25, "two\nlines", 2004):
             with self.subTest(bad), self.assertRaises(ValueError):
                 self.check(label=bad)
@@ -61,10 +62,10 @@ class CueTests(unittest.TestCase):
             self.check(label="2004 film", position="top")
         scene = dict(duration_ms=1000, shot_ms=1000, diagram=None, captions=[])
         drawn = vertical._overlays(dict(work="Test show", scenes=[dict(vertical=dict(vertical.DEFAULT, **s)) for s in (
-            dict(label="2004 film", framing="fill"), dict(label="2026 series"), {})]),
-            dict(scenes=[dict(scene, start_ms=n*1000, end_ms=(n+1)*1000) for n in range(3)]))
+            dict(label="2004 film", framing="fill"), dict(label="2026 series"), {}, dict(framing="square"), dict(label="Look up", framing="square"))]),
+            dict(scenes=[dict(scene, start_ms=n*1000, end_ms=(n+1)*1000) for n in range(5)]))
         self.assertEqual([re.sub(r"\{.*?\}", "", line.split(",,", 1)[1].split(",", 4)[-1]) for line in drawn.splitlines() if ",Title," in line or ",Caption," in line],
-                         ["2004 film", "2026 series", "Test show"])
+                         ["2004 film", "2026 series", "Test show", "Look up"])  # A square leaves no room for the title.
 
     def test_nothing_sits_behind_the_apps_own_tabs(self):
         cue = dict(start_ms=0, end_ms=1000, text="Two lines\nup here")
@@ -72,7 +73,8 @@ class CueTests(unittest.TestCase):
         def heights(diagram=None, **changes):
             drawn = vertical._overlays(dict(work="Test show", scenes=[dict(vertical=dict(vertical.DEFAULT, **changes))]), dict(scenes=[dict(scene, diagram=diagram)]))
             return [(int(y), int(size)) for y, size in re.findall(r"\\pos\(\d+,(\d+)\)\\fs(\d+)", drawn)]
-        for changes, lines in ((dict(position="top", framing="fill"), 2), (dict(label="2004 film", framing="fill"), 1), ({}, 1)):
+        for changes, lines in ((dict(position="top", framing="fill"), 2), (dict(label="2004 film", framing="fill"), 1), ({}, 1),
+                               (dict(position="top", framing="square"), 2), (dict(label="2004 film", framing="square"), 1)):
             y, size = heights(**changes)[0]
             self.assertGreaterEqual(y - lines*size/2, vertical.TABS-1, changes)
         with patch.object(vertical.diagram, "events", return_value=[]):  # A diagram needs the room, so its subtitles stay above it.
@@ -226,7 +228,7 @@ class VerticalTests(unittest.TestCase):
     def test_untagged_sd_and_hd_footage_keep_their_colours(self, speak):
         red = (192, 48, 32)
         for size, matrix in (("320x180", "bt601"), ("1280x720", "bt709")):
-            for framing in ("fit", "fill"):
+            for framing in ("fit", "square", "fill"):
                 with self.subTest(size=size, framing=framing):
                     clip = self.root / f"{size}.mp4"
                     subprocess.run([self.binary, "-loglevel", "error", "-y", "-f", "lavfi", "-i",
@@ -241,6 +243,20 @@ class VerticalTests(unittest.TestCase):
                                             ":flags=accurate_rnd,format=rgb24", "-frames:v", "1", "-f", "rawvideo",
                                             "pipe:1"], capture_output=True, check=True, timeout=20).stdout[:3]
                     self.assertTrue(all(abs(a-b) <= 4 for a, b in zip(pixel, red)), tuple(pixel))
+
+    def test_a_square_fills_the_panel_and_leaves_room_for_the_subtitles(self, speak):
+        # A widescreen frame, black but for a white block from 60 to 70% of its width.
+        source = ["-f", "lavfi", "-i", "color=c=black:s=960x400:d=0.1,drawbox=x=576:y=0:w=96:h=400:color=white:t=fill"]
+        def rows(pan):
+            layout = vertical._layout(dict(vertical.DEFAULT, framing="square", pan_x=pan), "bt709")
+            data = subprocess.run([self.binary, "-loglevel", "error", *source, "-vf", layout + ",scale=54:96:flags=area,format=gray", "-frames:v", "1",
+                                   "-f", "rawvideo", "pipe:1"], capture_output=True, check=True, timeout=20).stdout
+            return [data[y*54:(y+1)*54] for y in range(96)]
+        middle = rows(500)  # The square runs from 29 to 71% of the width, so the block is near its right edge.
+        lit = [y for y, row in enumerate(middle) if max(row) > 200]
+        self.assertTrue(12 <= lit[0] <= 15 and 65 <= lit[-1] <= 68, (lit[0], lit[-1]))
+        self.assertEqual({x > 36 for x, v in enumerate(middle[40]) if v > 200}, {True})
+        self.assertFalse(any(max(row) > 200 for row in rows(0)))  # From 0 to 42% the block is out of the picture.
 
     def test_short_gap_holds_the_picture_and_long_gap_shows_commentary(self, speak):
         def picture(frame):  # The demo's navy backdrop is far bluer than the card.

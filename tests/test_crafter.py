@@ -120,6 +120,19 @@ class CrafterTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     crafter.tv_script(self.plan, self.catalog["work"], choices)
 
+    def test_a_square_shot_stays_square_until_the_plan_says_otherwise(self):
+        self.catalog["shots"][0]["square"] = True
+        choices = crafter.shot_choices(self.catalog)
+        self.assertTrue(crafter.shown(choices["a"], choices)["square"])
+        scene = next(s for s in self.plan["scenes"] if s["id"] == "a")
+        for change, expected in ((dict(), (.3, True)), (dict(pan=.6), (.6, True)), (dict(pan=.6, square=False), (.6, False)), (dict(pan=None), (None, False))):
+            with self.subTest(change=change), patch.dict(scene, change):
+                row = crafter.tv_script(self.plan, self.catalog["work"], choices)["scenes"][0]
+                self.assertEqual((row["pan"], row["square"]), expected)
+        for bad in (dict(pan=None, square=True), dict(square="yes")):
+            with self.subTest(bad=bad), patch.dict(scene, bad), self.assertRaises(ValueError):
+                crafter.tv_script(self.plan, self.catalog["work"], choices)
+
     def talk(self, **changes):
         def part(n, start, ms, **more):
             return dict(start=start, original_ms=ms, description=f"Speaker {n}.", words=f"Line {n}.", captions=[dict(start_ms=0, end_ms=500, text=f"Line {n}.")], **more)
@@ -142,6 +155,8 @@ class CrafterTests(unittest.TestCase):
         self.assertIn("The original dialogue carries this one.", prompt)
         for private in ("captions", "S02E03", "gain_db"):
             self.assertNotIn(private, prompt)
+        several = self.talk(parts=[dict(p, pan=.5, square=True) for p in self.talk()["parts"]])
+        self.assertEqual(crafter.shown(several, {})["fills_phone"], "0 of 2 shots, and 2 as a square")
         one, two = crafter.read_json(folder / "script.json")["scenes"][1:3]
         self.assertEqual((one["start"], one["pan"], one["joined"], two["start"], two["pan"], two["joined"]), (90, .2, False, 94, None, True))
         for row, line in ((one, "Line 1."), (two, "Line 2.")):
