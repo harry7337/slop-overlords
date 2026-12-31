@@ -6,7 +6,7 @@ Build a private local workflow for **up to five new stories per batch, four batc
 
 ## Where AI fits in the daily run
 
-1. **The [ideas picker](phases/02-studio.md#ideas-picker) finds the story.** It reads how our own posts did and which films and shows are popular, shares out the next five stories, and asks a fresh agent for different kinds of video with the exact scenes. The [local schedule](local-schedule.md) calls it once per batch, for animated ideas only until film stills and dialogue may go to hosted agents. The [earlier picker](phases/02-studio.md#ai-topic-picker) is the fallback.
+1. **The [ideas picker](phases/02-studio.md#ideas-picker) finds the story.** It reads how our own posts did and which films and shows are popular, shares out the next five stories, and asks a fresh agent for different kinds of video with the exact scenes. The [local schedule](local-schedule.md) calls it once per batch, for film, TV and animated ideas. The [earlier picker](phases/02-studio.md#ai-topic-picker) is the fallback.
 2. **Scout checks the footage.** Keep the most interesting pitch visible even if a shot is missing. Start the narrated draft with the highest-ranked idea that has the required footage. Use cleared footage or source a new animated story.
 3. **The [spotter](phases/02-studio.md#spotter) finds the shots and the dialogue, and [Crafter](phases/02-studio.md#crafter) makes the cut.** It chooses the shots, writes the lines and decides when the original sound plays. Some film and TV videos are mostly original dialogue with subtitles, and some are narrated. The studio combines the clips, any animation, Heart narration and subtitles into a private export.
 4. **The [QA reviewer](phases/02-studio.md#ai-quality-assurance) checks it.** This Mac measures, listens and reads the subtitles, then a fresh agent judges the picture and story. It flags problems with timestamps and suggests fixes. Check the corrected cut again. Hold either version if a check is missing or a fix remains open.
@@ -14,6 +14,21 @@ Build a private local workflow for **up to five new stories per batch, four batc
 5. **The [publisher](phases/03-distribution.md) writes the post and uploads it.** An agent writes the title, caption, hashtags and translations for viewers all over the world, and a fresh one [checks them](phases/03-distribution.md#the-post-check). With the applicable approval, plain code uploads to YouTube, and to TikTok through Buffer.
 
 ## Current progress
+
+**Film and TV videos in the daily batches, on 31 December 2026.** The creator allowed this the evening before. [The run guide](local-schedule.md) now hands every step to fresh agents, as every batch so far has done. One private story then went through Codex's command line, from finding the scenes to QA, to see what breaks with nobody there.
+
+| What broke | Now |
+| --- | --- |
+| An answer one second too short ended the run | The checks list everything wrong, with measurements, and a fresh session tries again, up to three goes |
+| The spotter found 71 seconds of footage and counted some moments twice | Each moment counts once, and a first choice under 100 seconds is turned down. The next run found 113 |
+| A line had to fit a shot too short for any line | Those shots stay out of the brief, and the rest say how long a line can be |
+| QA turned down both versions, mostly for wide shots shrunk to a strip | [A square crop](phases/02-studio.md#spotter) takes over when a phone crop loses something. It fills 56% of the screen's height, where a widescreen strip fills under a quarter |
+| QA called a right subtitle 1.2 seconds early, because an actor paused after the first word | QA allows for that pause in original dialogue |
+
+- **Why a square.** QA had asked for a fix in 17 of 36 film and TV reviews, and in 14 of them something was too small. Of those 19 fixes, 17 were about a full frame.
+- **Checked.** All 408 tests passed. The same script rendered again shows both professors on the staircase QA had turned down. The change to subtitles was tried on eight finished cuts and removed only the false alarm.
+- **Not checked.** No batch had finished a film story when this was written, and no agent had yet described shots with the square in its instructions.
+- **Missed slots.** On 31 December the Mac was asleep at midnight, and for most of the 05:00 batch, which ran out of time with nothing made. A batch needs the lid open and the Mac awake for its four hours.
 
 **Backblaze extension on 30 December 2026.** One additional episode passed beyond the free allowance before the remaining 56 were copied. The private bucket held 62 complete episodes totalling 128.98 GB with zero pending uploads. All 57 new transfers passed local container checks, part checksum comparisons, version and size checks and three sample reads each. All remaining originals stayed in place. All 323 offline tests passed. A full restore and picker integration remain untested. Verify one restore against its saved SHA-256 before changing production.
 
@@ -38,7 +53,7 @@ Build a private local workflow for **up to five new stories per batch, four batc
 - **Older formats.** One of that day's animations came out identical when rendered again, byte for byte. The narrated Snape video kept the same sound, and its picture now starts each shot on the exact first frame. That removed a one-frame flash of the next shot, which the published version has.
 - **Trial video.** A private *Prisoner of Azkaban* pair about Neville's worst fear is 72% original sound, at 48 and 70 seconds. Everything posted before holds 0 to 9%. The first version had a sliced face, subtitles over Neville's mouth, a flash of the wrong shot and a dim handbag. After one correction, fresh reviewers passed both cuts in full, and two more did so again after the last two subtitle changes above. Neither has been posted, and nobody has listened to them yet.
 - **No blocks so far.** YouTube blocks none of our videos in any country. They hold at most 9% original sound, so a dialogue video is a new test. [`./publisher status`](phases/03-distribution.md) shows any block.
-- **Limits.** The scheduled batches still make animated stories only, because film stills and dialogue may not go to hosted agents without the creator's permission. There is no footage of the new Harry Potter series, so a true old against new needs the creator to supply it. A crop stays still during a shot, except in dialogue, where it can move to the other speaker. The picker was tested through Codex, the spotter only through a handoff.
+- **Limits.** There is no footage of the new Harry Potter series, so a true old against new needs the creator to supply it. A crop stays still during a shot, except in dialogue, where it can move to the other speaker.
 - **Next.** Post a few of each kind, then compare them. An old against new *Harry Potter* idea is ready to continue. Both films are measured, and the spotter's first brief for each is waiting in `.studio/spotter-runs/`.
 
 **Closer crops from widescreen films, on 30 December 2026.** The creator asked for the [spotter](phases/02-studio.md#spotter) to stop dropping usable close crops, after several had to be added by hand for a Harry Potter video. Four things caused it.
