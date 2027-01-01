@@ -70,6 +70,8 @@ The preview checks the exact publisher folder locally. With `--live`, the guard 
 
 ## Cleanup after both uploads
 
+If a creator has removed either local export, cleanup skips the pair and leaves its caches in place. The creator requested a one-time removal of published final exports on 1 January 2027. The scheduled job continues to keep final videos.
+
 The [cleanup agent](../../distribution/cleanup.py) runs locally without a model. The live publisher and batch commands call it after delivery. Each scheduled batch also checks pending posts before the disk check, so a slow Buffer confirmation or a later YouTube release can unlock cleanup. Standalone commands from the project root are `./cleanup` for a local preview and `./cleanup --apply` to remove eligible files. Neither command uploads or posts anything.
 
 Both platform records must confirm publication of the same pair. A draft, queue entry, held cut or unresolved delivery keeps the files. The agent checks the private [delivery and render records](../CONTRACTS.md#cleanup-receipts) and final MP4 bytes before deleting anything. It handles Crafter cut folders and the private campaign and music trial exports. It removes generated animation segments, stills, voice and sound caches, and review videos identical to retained final exports. It skips links, newer files, unknown names and earlier draft folders.

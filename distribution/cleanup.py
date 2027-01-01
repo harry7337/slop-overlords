@@ -36,7 +36,7 @@ def confirmed(path, home):
     if (video.name != m["destination"] + ".mp4" or not video.is_absolute()
             or home.parent not in video.parents
             or not ROOTS.fullmatch(video.parent.relative_to(home.parent).as_posix())
-            or video.resolve(strict=True) != video or not video.is_file()
+            or not video.is_file() or video.resolve(strict=True) != video
             or video.stat().st_size != row["size_bytes"]):
         return None
     sidecar = video.with_suffix(".json")

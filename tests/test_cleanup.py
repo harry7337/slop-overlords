@@ -73,6 +73,16 @@ class CleanupTests(unittest.TestCase):
                          {str(path.relative_to(self.cuts)) for path in disposable})
         self.assertEqual({path: path.read_bytes() for path in keep}, before)
 
+    def test_missing_final_skips_pair_without_cleanup_errors(self):
+        self.pair()
+        (self.cuts / "youtube.mp4").unlink()
+        for apply in (False, True):
+            result = cleanup.sweep(self.home, apply=apply)
+            self.assertEqual((result["files"], result["errors"]), (0, 0))
+        self.assertTrue(self.voice.exists())
+        self.assertTrue((self.cuts / "tiktok.mp4").exists())
+        self.assertFalse((self.home / "cleanup").exists())
+
     def test_preview_video_must_match_a_retained_export(self):
         vertical = self.cuts / "reviews" / "vertical"
         audio = self.file(vertical / ("c" * 64 + ".pcm"))

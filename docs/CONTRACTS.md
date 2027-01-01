@@ -187,6 +187,8 @@ A run in `.studio/publisher/runs/<run>/` holds `run.json` (`cuts` by destination
 
 ### Cleanup receipts
 
+If either final MP4 is absent, the pair is ineligible for cache removal. Preview and apply both skip it without an error or a cleanup receipt. This includes files the creator removed after publication.
+
 [Cleanup](../distribution/cleanup.py) reads delivery records under the delivery lock. Require both destinations for the same story and export directory, published status with provider ID and time and no outstanding note. The delivery manifest digest, each render ID, file size and SHA-256 must still match. Buffer polling updates the durable delivery record. A batch result alone cannot authorize removal.
 
 A private `.studio/publisher/cleanup/<digest>.json` receipt uses a digest of the ordered YouTube and TikTok render hashes. It records the time, delivery IDs, render hashes and each removed cache path relative to the cut directory and its byte count. An existing receipt skips repeat work. Cleanup never changes approvals, QA evidence or release files. A cleanup error never causes an upload retry.

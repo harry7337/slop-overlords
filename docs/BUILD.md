@@ -15,6 +15,10 @@ Build a private local workflow for **up to five new stories per batch, four batc
 
 ## Current progress
 
+**One-time export cleanup on 1 January 2027.** The creator asked to publish ready videos and remove local final videos already live on both platforms. The [Howler Short](https://www.youtube.com/shorts/laKoYEXyamY) passed exact YouTube QA and independent post review. The YouTube API confirmed publication. Four TikTok cuts await Buffer capacity. Two are held by scheduled batches and two have checked posts in private publisher runs. Keep the unresolved TikTok delivery separate and do not resend it.
+
+The private cleanup receipts cover 23 stories, 46 delivered MP4s and three identical final copies, totalling 917,565,389 bytes. YouTube status was refreshed. TikTok evidence came from earlier confirmed publications with post IDs, timestamps and links because Buffer was rate limited. The files matched the delivery hashes. Drafts, separate reviews, editable projects, source footage, subtitles and records remain. Scheduled cleanup still only removes caches. Checking whether the export exists before resolving its path stopped 22 missing-file errors in the preview. All 415 tests passed, and the final preview found no eligible files or errors.
+
 **When Buffer is used up, on 31 December 2026.** Buffer's free plan allows 1,000 requests per channel in 30 days, and they ran out that afternoon, mostly on repeated status checks. Without a change, each batch would have stopped after one YouTube upload until 28 January.
 
 - **Batches carry on.** YouTube still gets each story, and the TikTok cut is `held`. Once Buffer has room, each new TikTok post brings the oldest held one with it. If both platforms are full, the batch stops.
