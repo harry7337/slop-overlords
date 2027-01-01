@@ -21,13 +21,15 @@ Import an episode from a `ready` topic. Require an eligible `imported` source fo
 
 **Unit boundary.** Scout times are seconds relative to the source. Convert them to integer milliseconds once on import, rounding to the nearest millisecond. A missing start means zero and a missing end means the source duration. Source trim boundaries and final video timings are different fields.
 
-## Proposed cloud source lookup
+## Cloud source lookup
 
-The [B2 pilot](phases/01-media.md#backblaze-pilot) keeps a private transfer record for each verified file. It ties the source path, byte length, SHA-256 and ordered part checksums to the bucket, object name and file version ID. The copy-only extension keeps separate receipts under the same private directory. Resume only a matching unfinished version with verified part hashes. A completed copy never authorises local deletion. This is separate from shot coverage, usage decisions and the proposed picker lookup.
+[On-demand footage](phases/01-media.md#on-demand-footage) uses private records under `.studio/b2/`. Each `verified/*.json` identifies a title and code, display label, original file and optional subtitle, size, hashes, ordered part checksums, bucket, object name and immutable version. The pilot records retain their earlier verification evidence. New transfers also record the original filesystem identity and full `readback_sha256`. Keep the plan, version markers and verified receipts for recovery.
 
-After ranking, [on-demand retrieval](phases/01-media.md#on-demand-footage-proposal) would resolve a work, year, edition and episode to a single private catalogue entry. Record the source ID, remote reference, size in bytes, SHA-256 and usage evidence including storage constraints. Keep credentials and remote paths out of model prompts. A catalogue match alone grants no usage decision.
+The picker merges the catalogue into its existing private lists. Only names and codes reach the creative briefs. A managed media list resolves by title, code and source path. An ambiguous, changed or unverified source blocks the edit. A restored file is checked before use and never substitutes for a different edition. The archive is separate from shot coverage and usage decisions. A third-party excerpt still needs its own identity, timing and permission.
 
-Only a verified local copy would enter the existing episode cutter. A third-party excerpt needs its own identity, timing and use evidence. Missing, ambiguous or unverified sources leave a gap without changing the picker ranking. This proposal leaves current receipts and scheduled cleanup unchanged.
+`move.json` pins a single inventory. `move-status.json` reports the plan digest, worker PID, item number, phase, counts, bytes and any holds. The mover acquires the transfer lock and rechecks version, local identity and usage before removal. The temporary cache belongs to the source resolver. Scheduled cleanup continues to handle only render caches.
+
+The [B2 pilot](phases/01-media.md#backblaze-pilot) keeps a private transfer record for each verified file. It ties the source path, byte length, SHA-256 and ordered part checksums to the bucket, object name and file version ID. The copy-only extension keeps separate receipts under the same private directory. Resume only a matching unfinished version with verified part hashes. A completed copy never authorises local deletion. This is separate from shot coverage, usage decisions and the picker lookup.
 
 ## Studio records
 

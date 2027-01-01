@@ -17,6 +17,8 @@ Run from the existing project on the Mac at **00:00, 05:00, 10:00 and 15:00 Euro
 
 ## Limits and recovery
 
+The private library includes [verified B2 sources](phases/01-media.md#on-demand-footage). The picker needs no raw downloads. Use the reported media list for Spotter and Crafter, including revisions. Allow those commands access to the existing private B2 connection when required. A failed download, checksum mismatch or insufficient disk space leaves the footage unavailable. Use the normal alternate idea rule. Never run a migration, remove originals or change storage settings during a scheduled batch.
+
 If a slot is missed, record the London time of the refused claim. Check the Mac's sleep and wake history if scheduled work ran late. A new trigger must still claim once. If the creator explicitly requests a restart of an already claimed run, inspect its progress and jobs and run `distribution.batch check SLOT` first. Only resume an active, unambiguous run. Never claim it again or repeat a delivery.
 
 The ideas picker needs the network and the Keychain for fresh numbers. Run it in a context with both, using the host's command approval mechanism where required. Without them it works from the last saved numbers and says so under "Worth knowing". Leave out `--handoff` and the picker, spotter and Crafter ask Codex from the command line instead. That works from a terminal but is untested from inside the app, where it needs the network.

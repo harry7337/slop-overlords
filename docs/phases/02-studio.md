@@ -47,6 +47,8 @@ This slice runs with local files and no paid services. It supports Scout’s sil
 
 ## Scheduled production
 
+For [archived footage](01-media.md#on-demand-footage), keep the picker's media list on every Spotter and Crafter command. Local code retrieves only the selected versions and verifies each one. The last extraction releases the temporary download. The review cut, selected clips and project remain editable.
+
 [Four local runs](../local-schedule.md) use fresh contexts. The coordinator invokes Crafter and a separate reviewer for one pair at a time, checking the available budget before the next story. Send a pair to the scheduled publisher only when the latest report on each exact export passes all five checks. Preserve both manual approval paths. A scheduled run cannot accept a picture or story fix.
 
 ## Spotter

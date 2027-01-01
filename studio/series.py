@@ -1,6 +1,7 @@
 """Cut two private, editable drafts from an episode folder and a local shot list."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager, ExitStack
 import json
 import math
 import os
@@ -10,7 +11,7 @@ import shutil
 import tempfile
 
 from scout.storage import digest, prepare_preview, DiscoveryError
-from . import agent, diagram, editor, excerpts, heart, music, roughcut, story, vertical
+from . import agent, archive, diagram, editor, excerpts, heart, music, roughcut, story, vertical
 from .animate import CUTS as TARGETS
 from .picker import ADULT
 from .store import Store, now, uid
@@ -79,12 +80,20 @@ def listed(media):
     return json.loads(media.read_text(encoding="utf-8")) if media.suffix == ".json" else {}
 
 
-def locate(media, codes):
-    """Accept only regular, unambiguous local videos, from a show's folder or a media list. A comparison may need several."""
+def _matches(media, codes, records):
     matches, found = {code: [] for code in codes}, []
     for source in media if isinstance(media, (list, tuple)) else [media]:
         if source.suffix == ".json":
-            found += [(Path(path), {code}) for code, path in listed(source)["files"].items()]
+            data = listed(source)
+            for code, name in data["files"].items():
+                if code not in matches:
+                    continue
+                path = Path(name)
+                row = records.get((data.get("title"), code))
+                if row and row["path"] == name and not path.is_symlink():
+                    matches[code].append((path, row))
+                else:
+                    found.append((path, {code}))
         else:
             found += [(path, set(re.findall(r"(?<![A-Z0-9])S\d{2}E\d{2}(?!\d)", path.stem.upper(), re.ASCII)))
                       for path in source.rglob("*") if source.resolve() in path.resolve().parents]
@@ -93,11 +102,47 @@ def locate(media, codes):
             continue
         for code in coded:
             if code in matches:
-                matches[code].append(path.resolve())
+                matches[code].append((path.resolve(), None))
     for code, paths in matches.items():
         if len(paths) != 1:
             raise ValueError(f"Expected one local video for {code}, found {len(paths)}.")
-    return {code: (paths[0], digest(paths[0])) for code, paths in matches.items()}
+    return {code: paths[0] for code, paths in matches.items()}
+
+
+def locate(media, codes):
+    """Local-only lookup for callers that don't manage a download lifetime."""
+    return {code: (path, digest(path)) for code, (path, _) in _matches(media, codes, {}).items()}
+
+
+@contextmanager
+def sources(media, codes, *, handoff=False):
+    """Lease just the required files, sharing a verified copy across Spotter handoffs."""
+    from . import library
+    home = archive.HOME
+    inputs = media if isinstance(media, (list, tuple)) else [media]
+    managed = any(p.suffix == ".json" and p.resolve().parent == library.LISTS.resolve() for p in inputs)
+    if not managed:
+        yield locate(media, codes)
+        return
+    with ExitStack() as stack:
+        paths = {Path(path) for src in inputs if src.suffix == ".json"
+                 for code, path in listed(src)["files"].items() if code in codes}
+        for path in sorted(paths):
+            stack.enter_context(archive.lock(archive.source_lock(home, path)))
+        selected = _matches(media, codes, archive.catalog(home))
+        files, cached = {}, {}
+        for code, (path, row) in sorted(selected.items(), key=lambda item: (item[1][1] or {}).get("sha256", "")):
+            if row and not path.exists():
+                sha = row["sha256"]
+                if sha not in cached:
+                    cached[sha] = stack.enter_context(archive.restored(row, home, handoff=handoff))
+                files[code] = cached[sha]
+            else:
+                checksum = digest(path)
+                if row and row["sha256"] != checksum:
+                    raise ValueError("A local source differs from its archived version.")
+                files[code] = path, checksum
+        yield files
 
 
 def timing(spec, folder, limits=None):
@@ -285,11 +330,11 @@ def build(spec, media, output, *, limits=None):
         frames, chars = timing(spec, cache, limits)
         rows = spec["scenes"]
         edits = [settings(row, n) for row, n in zip(rows, frames)]
-        files = locate(media, {s["episode"] for s in rows})
-        heard = sounds(rows, frames, files, Path(tmp))
-        with ThreadPoolExecutor(3) as pool:  # A conversation can need forty shots, and each is a separate trip to the file.
-            made = pool.map(lambda job: select(root, files[job[0]["episode"]], job[0], job[1], spec["work"], job[2]), zip(rows, frames, heard))
-            clips = list(zip(made, edits, frames))
+        with sources(media, {s["episode"] for s in rows}) as files:
+            heard = sounds(rows, frames, files, Path(tmp))
+            with ThreadPoolExecutor(3) as pool:
+                made = pool.map(lambda job: select(root, files[job[0]["episode"]], job[0], job[1], spec["work"], job[2]), zip(rows, frames, heard))
+                clips = list(zip(made, edits, frames))
         report = root/"report.json"
         report.write_text(json.dumps(dict(generated_at=now(), offline=True, downloaded_bytes=0,
                                           destinations=list(LABELS.values()), topics=[])))

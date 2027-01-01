@@ -1073,8 +1073,9 @@ def begin(idea, work, code, media, root=RUNS, episodes=EPISODES, near=(), sound=
     idea, work = (idea or "").strip(), (work or "").strip()
     if not idea or not work or ADULT.search(idea) or not re.fullmatch(r"S\d{2}E\d{2}", code or ""):
         raise ValueError("Give a non-adult idea, the name of the show and an episode such as S01E03.")
-    path, checksum = series.locate(media, {code})[code]
-    home, index = study(path, checksum, episodes)
+    with series.sources(media, {code}, handoff=True) as files:
+        path, checksum = files[code]
+        home, index = study(path, checksum, episodes)
     known, script = series.listed(media), None
     if index["note"] and code in known.get("subtitles", {}):  # A transcript has mistakes, so prefer what people wrote.
         script = script_for(Path(known["subtitles"][code]), index["lines"])
@@ -1142,7 +1143,11 @@ def finish(run):
         raise ValueError(f"This run is finished. Its list is {run/'shots.json'}.")
     if not (run/step/"answer.md").is_file():
         raise ValueError(f"Save the answer as {run/step/'answer.md'} first.")
-    path, checksum = series.locate(Path(meta["media"]), {meta["episode"]})[meta["episode"]]
+    with series.sources(Path(meta["media"]), {meta["episode"]}, handoff=True) as files:
+        return _finish(run, meta, step, *files[meta["episode"]])
+
+
+def _finish(run, meta, step, path, checksum):
     if checksum != meta["episode_sha256"]:
         raise ValueError("The episode file changed after this run started. Start again.")
     index, numbered = opened(run, meta)

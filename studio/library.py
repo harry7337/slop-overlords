@@ -1,4 +1,4 @@
-"""What footage is on this Mac, by film or show. File paths stay in private lists under .studio."""
+"""Local and archived footage, by film or show. File paths stay in private lists under .studio."""
 from collections import Counter
 import json
 import os
@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 
 from scout.storage import save
+from . import archive
 
 PRIVATE = Path(__file__).resolve().parents[1] / ".studio"
 SETTINGS, LISTS = PRIVATE / "library.json", PRIVATE / "library"
@@ -38,9 +39,12 @@ def titled(name):
 def _videos(root):
     for path in sorted(root.rglob("*")):
         parts = path.relative_to(root).parts
-        if (path.suffix.lower() in (".mkv", ".mp4") and not path.is_symlink() and path.is_file() and path.stat().st_size >= LEAST
-                and not EXTRAS & {p.lower() for p in parts[:-1]} and "sample" not in words(path.stem)):
-            yield path, parts
+        try:
+            if (path.suffix.lower() in (".mkv", ".mp4") and not path.is_symlink() and path.is_file() and path.stat().st_size >= LEAST
+                    and not EXTRAS & {p.lower() for p in parts[:-1]} and "sample" not in words(path.stem)):
+                yield path, parts
+        except FileNotFoundError:  # A concurrent move registers the archived version before unlinking.
+            continue
 
 
 def whole(path):
@@ -89,7 +93,10 @@ def shelf(folders, lists=LISTS):
             codes = CODE.findall(path.stem.upper())
             before = CODE.split(path.stem.upper())[0]
             title = titled(parts[0] if len(parts) > 1 else path.stem)[0] or titled(path.stem[:len(before)])[0]
-            if not title or (not codes and path.stat().st_size < FILM):
+            try:
+                if not title or (not codes and path.stat().st_size < FILM):
+                    continue
+            except FileNotFoundError:
                 continue
             entry = found.setdefault(slug(title), dict(title=title, episodes=[], films=[], files=0, left=Counter()))
             entry["files"] += 1
@@ -140,7 +147,10 @@ def _numbered(films, known):
 def update(settings=SETTINGS, lists=LISTS):
     """Look through the saved folders again and write each title's private media list for the spotter and Crafter."""
     folders = [Path(p) for p in _saved(settings).get("folders", [])]
+    home = lists.parent / "b2"
+    archive.prune(home)
     titles, notes = shelf(folders, lists)
+    archive.merge(titles, archive.catalog(home))
     if not folders:
         notes.append("No footage folder is set. Add one with ./picker --footage FOLDER.")
     for title, made in titles.items():

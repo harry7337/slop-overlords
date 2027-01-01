@@ -12,9 +12,22 @@
 
 For each idea, name the exact moment to show and pass searches or reference links to Scout in the existing brief. Keep the picker’s editorial ranking separate from Scout’s footage coverage. For example, a theory about Walt’s reaction to Gus can lead the shortlist while the lab shot is still missing. Keep the idea for later, show the gap and offer the next ready topic. Once the clip is available, verify it and have the creator review its intended use before production.
 
-## On-demand footage proposal
+## On-demand footage
 
-The creator wants to keep the film and TV library off the Mac and fetch footage after the picker chooses a story. The scheduled workflow still uses local files.
+The picker merges the local media lists and verified private B2 records without fetching any video. Spotter and Crafter use the same list path and episode or film code. The first stage that actually needs a missing source pulls the pinned B2 version, checks the length and SHA-256, and keeps that one file across Spotter handoffs. Crafter removes the temporary source as soon as it has extracted the selected picture and audio, even if extraction fails. A correction can fetch it again. Abandoned downloads become eligible for removal on the next library refresh after four hours. The source and cache locks keep a transfer or active edit from removing a file in use. Local-only folders still work.
+
+### Background migration
+
+Run from the project root with the existing private B2 settings. The [Python worker](../../studio/migrate.py) and [client](../../studio/b2.py) make no model calls. A foreground spot check or an upload can incur provider charges. The move streams every uploaded version back for verification, so allow for both upload and download traffic. Never publish the private plan, receipts, object names or settings.
+
+- `.venv/bin/python -m studio.migrate --status` shows the active item, phase, retained items and totals. Local state lives under `.studio/b2/`.
+- `--import-existing` validates the earlier series receipts against the private bucket and registers those titles locally. This Mac has already done that.
+- `--plan` snapshots the configured library’s complete videos, including file identities, and prints the plan SHA-256. The existing plan is immutable. Keep it for recovery.
+- `.venv/bin/python -m studio.migrate --move PLAN_SHA256 --background` starts or resumes that specific authorised plan with the digest shown by the plan or status. Only one mover runs at a time. A detached process keeps the Mac awake while idle. A shutdown or loss of network may interrupt it. Check the private `move.log` and status before resuming.
+- Each move checks the video and audio container, hashes the original, uploads missing parts and verifies the resulting version. A full streamed SHA-256 readback and durable receipt precede another local checksum, remote check and open-file check. Only the planned, unchanged directory entry is unlinked. Other hard links, subtitles, projects, exports and unrelated files are untouched. Retry an interrupted transfer with the same plan. Never delete a partial upload or a receipt to force a restart.
+- `.venv/bin/python -m studio.migrate --release-held PLAN_SHA256` waits for the transfer lock and rechecks verified items previously held open. It makes no uploads. If another application is still using a file, the original stays. This run has one such recheck waiting in the background.
+
+Keep an independent backup of the private catalogue and recovery records. Removing a local original can leave the private bucket as its only copy. This transfer is separate from post-publication cleanup and grants no new publishing rights.
 
 ### Backblaze pilot
 
@@ -32,10 +45,10 @@ The initial pilot selected only complete, stable sources with no recorded produc
 
 At 20 stories a day, one fresh 2 GB file per story would mean 1.2 TB of downloads per 30 days. A 400 GB B2 library would just cover that traffic before retries. At one successful search and one download per story, the same workload would take 1,200 Find Scene credits. An excerpt service makes more sense for occasional gaps. No source reviewed guarantees any chosen scene with permission to publish on both platforms. [Sony's clip licensing process](https://www.sonypicturesstudios.com/filmclipandstilllicensing.php) offers a request route when needed. Scout sends no requests.
 
-### Pilot before migration
+### Original pilot plan (superseded by the verified migration)
 
 1. Test with one cleared source and a known checksum. Upload under a separate account with write access, then restore and compare the full file. Keep an independent backup. Preserve originals, including hard-linked files, during testing.
-2. Keep a private catalogue on the Mac. Resolve the chosen work, year, edition and episode to one [source record](../CONTRACTS.md#proposed-cloud-source-lookup). Check permission for cloud storage, processing, scheduled review and both destinations. Hold missing or ambiguous matches and try the next ready idea.
+2. Keep a private catalogue on the Mac. Resolve the chosen work, year, edition and episode to one [source record](../CONTRACTS.md#cloud-source-lookup). Check permission for cloud storage, processing, scheduled review and both destinations. Hold missing or ambiguous matches and try the next ready idea.
 3. Have local code fetch just that file once into a private folder. Reserve space for the file, the render and the batch's 2 GiB floor before downloading. Verify size and SHA-256 before making it visible to [Spotter](02-studio.md#spotter). Reuse it through every handoff, both cuts and corrections. A network mount can transfer the entire file repeatedly because the cutter hashes it on each lookup.
 4. Test interrupted transfers, wrong editions, corrupt files, low space and reusing a cached file. Keep held work. Only a verified temporary copy could become eligible for cleanup after both posts are confirmed public and the remote original is recoverable. Existing cleanup has no such rule. Removing local originals requires a separate migration decision.
 5. For a missing title, test discovery independently on known scenes. Check accuracy, credits, watermarks and evidence for the intended use. An excerpt has its own timeline and cannot silently replace a full episode. The [private importer](#private-clip-imports) accepts only documented silent excerpts within its limits. Unresolved material stays a lead.
