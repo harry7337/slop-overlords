@@ -18,6 +18,7 @@ from .store import Store, now, uid
 
 LABELS = {"youtube": "YouTube Shorts", "tiktok": "TikTok"}
 BEAT_MS = 6000  # The longest sound that may play without words. Dialogue has subtitles to hold it, so it may run longer.
+BLEND = 2  # Frames a scene's sound overlaps its neighbours, so it never drops out as the narrator starts or stops.
 PHONE_LEVEL = .17  # Average brightness, from 0 to 1, that a dark shot is lifted towards.
 # Dialogue sits in the centre of a surround mix, and a plain mono mix buries it under the score. A film also whispers
 # and shouts further apart than a phone speaker can follow, so bring those closer together.
@@ -213,6 +214,42 @@ def sounds(rows, frames, files, folder):
     return out
 
 
+def beds(rows, frames, files, folder):
+    """Where the narrator speaks, the scene we just heard runs on from the moment it stopped, as (first sample, sound) pairs for this cut.
+    Actors sit in the centre of a film's sound, so leaving that out keeps them from talking under the narrator."""
+    out, at, i = [], 0, 0
+    while i < len(rows):
+        j = i+1
+        while j < len(rows) and "line" in rows[j] and "line" in rows[i]:
+            j += 1
+        if "line" in rows[i]:
+            before = rows[i-1] if i else None
+            source, start = (before, before["start"] + frames[i-1]/vertical.FPS) if before else (rows[i], rows[i]["start"])
+            early, late = BLEND if i else 0, BLEND if j < len(rows) else 0
+            path, demux = files[source["episode"]][0], _demux(files[source["episode"]][0])
+            try:
+                _sound(path, demux, round((start - early/vertical.FPS)*1000), sum(frames[i:j])+early+late, 0, folder/"bed.pcm", _away(path, demux))
+                bed = music.samples((folder/"bed.pcm").read_bytes())
+                for n, ramp in ((early or 1, 1), (late or vertical.FPS//2, -1)):  # Ease in and out, slower at the very end.
+                    ramp_over = n*roughcut.SAMPLES_PER_FRAME
+                    for k in range(min(ramp_over, len(bed))):
+                        bed[k if ramp > 0 else -1-k] = round(bed[k if ramp > 0 else -1-k]*k/ramp_over)
+                out.append(((at-early)*roughcut.SAMPLES_PER_FRAME, bed))
+            except ValueError:
+                pass  # The film ends there or falls silent, so the narrator speaks alone.
+        at += sum(frames[i:j])
+        i = j
+    return out
+
+
+def _away(path, demux):
+    """A mix without the actors, as far as the film's sound allows."""
+    log = roughcut._run(["-protocol_whitelist", "file", "-f", demux, "-i", str(path), "-map", "0:a:0", "-t", "0.1", "-f", "null", "-"],
+                        "Couldn't read the film's sound.").stderr
+    kind = re.search(r"Audio: .*?\b(mono|stereo|[57]\.1)\b", log)
+    return {"mono": "", "stereo": "pan=mono|c0=0.7*FL-0.7*FR,"}.get(kind[1] if kind else "mono", "pan=mono|c0=0.7*FL+0.7*FR,")
+
+
 def _sound(path, demux, start, frames, gain, target, mix=""):
     """Extract only the requested beat. Never retain a whole episode audio track."""
     samples = frames * roughcut.SAMPLES_PER_FRAME
@@ -317,8 +354,9 @@ def _says(row):
     return row.get("says", " ".join(" ".join(c["text"].split()) for c in row.get("captions") or []))
 
 
-def build(spec, media, output, *, limits=None):
-    """Use a new private studio. Publish the pair locally only when both drafts decode."""
+def build(spec, media, output, *, limits=None, under=False):
+    """Use a new private studio. Publish the pair locally only when both drafts decode. under is a private trial that lets
+    the show's sound run on beneath the narrator."""
     validate(spec)
     if output.exists():
         raise ValueError("Use a fresh directory for the two cuts.")
@@ -332,6 +370,8 @@ def build(spec, media, output, *, limits=None):
         edits = [settings(row, n) for row, n in zip(rows, frames)]
         with sources(media, {s["episode"] for s in rows}) as files:
             heard = sounds(rows, frames, files, Path(tmp))
+            kept = {p: beds(*zip(*((r, f) for r, f in zip(rows, frames) if p == "tiktok" or not r.get("extra"))), files, Path(tmp))
+                    for p in TARGETS} if under else {}
             with ThreadPoolExecutor(3) as pool:
                 made = pool.map(lambda job: select(root, files[job[0]["episode"]], job[0], job[1], spec["work"], job[2]), zip(rows, frames, heard))
                 clips = list(zip(made, edits, frames))
@@ -346,7 +386,7 @@ def build(spec, media, output, *, limits=None):
             if editor.problems(episode, root, allow_pending=True):
                 raise ValueError("Check the local scene details.")
             plan, audio, _ = vertical.plan(root, episode, cache)
-            video = vertical.render(root, episode, plan, audio, cache)
+            video = vertical.render(root, episode, plan, audio, cache, kept.get(platform))
             shutil.copyfile(video, root/f"{platform}.mp4")
             (root/f"{platform}.srt").write_text(plan["srt"], encoding="utf-8")
             shown = [s for s in rows if platform == "tiktok" or not s.get("extra")]

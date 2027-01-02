@@ -305,7 +305,7 @@ def check(mode, media, render):
         raise ValueError("Use --media only with --shots and --render.")
 
 
-def finish(folder, media=None, render=False):
+def finish(folder, media=None, render=False, under=False):
     """Check the answer against the material saved with its brief, then cut the previews if asked."""
     meta = read_json(folder/"run.json")
     mode = meta["mode"]
@@ -329,7 +329,7 @@ def finish(folder, media=None, render=False):
                 raise agent.Unusable(str(exc) if isinstance(exc, ValueError) else f"It doesn't have the shape the brief asks for ({exc}).") from exc
             save(folder/"script.json", script)
             if render and mode == "tv":
-                meta["duration_ms"] = series.build(script, media, folder/"cuts", limits=limits(plan, choices))
+                meta["duration_ms"] = series.build(script, media, folder/"cuts", limits=limits(plan, choices), **(dict(under=True) if under else {}))
             elif render:
                 (folder/"cuts").mkdir(exist_ok=True)
                 save(folder/"cuts"/"sources.json", material)
@@ -347,7 +347,7 @@ def run(args, root=RUNS):
     folder = prepare(args, root)
     print(folder, flush=True)
     try:
-        return agent.settle(folder, lambda: finish(folder, args.media, args.render))
+        return agent.settle(folder, lambda: finish(folder, args.media, args.render, getattr(args, "under", False)))
     except BaseException:
         save(folder/"run.json", dict(read_json(folder/"run.json"), status="failed"))
         raise
@@ -370,6 +370,7 @@ def main():
     parser.add_argument("--kind", help="The kind of video, such as a comparison or a scene worth hearing")
     parser.add_argument("--sound", choices=SOUND, help="Whether the original dialogue carries the cut, which is the default, or Heart narrates after the opening")
     parser.add_argument("--render", action="store_true", help="Build the private previews after validation")
+    parser.add_argument("--under", action="store_true", help="Private trial: let the show's sound run on quietly under Heart. Needs --render and --media")
     step = parser.add_mutually_exclusive_group()
     step.add_argument("--handoff", action="store_true", help="Only write the brief, for a fresh agent to answer")
     step.add_argument("--revise", type=Path, metavar="RUN", help="Write a brief that answers the QA reviews of a finished run")
@@ -377,6 +378,8 @@ def main():
     parser.add_argument("--review", type=Path, action="append", default=[], metavar="QA_RUN", help="A QA run to answer. Repeat for both cuts")
     args = parser.parse_args()
     try:
+        if args.under and not (args.render and args.media):
+            raise ValueError("--under only changes how a film or TV cut is rendered, so add --render and --media.")
         if bool(args.revise) != bool(args.review):
             raise ValueError("Use --revise with at least one --review.")
         if args.revise:
@@ -387,7 +390,7 @@ def main():
         if args.finish:
             if args.topic or args.shots or args.sources or args.kind or args.sound:
                 raise ValueError("--finish uses the topic and material saved with the run.")
-            folder = finish(args.finish, args.media, args.render)
+            folder = finish(args.finish, args.media, args.render, args.under)
         elif args.handoff:
             if args.media or args.render:
                 raise ValueError("Pass --media and --render to --finish instead.")

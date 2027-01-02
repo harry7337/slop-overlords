@@ -383,8 +383,9 @@ def record(video, title, scenes, episode_id=None, revision=None, **sound):
     video.with_suffix(".json").write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-def _sound(episode, timeline, audio, mood, work):
-    """Join the narration and original sound on the picture's frames, with music that leaves the original sound alone."""
+def _sound(episode, timeline, audio, mood, work, beds=None):
+    """Join the narration and original sound on the picture's frames, with music that leaves the original sound alone.
+    Given beds, the show's own sound runs on under the narration instead, because two pieces of music at once would clash."""
     mix, quiet, start = array("h"), [], 0
     for scene, row, pcm in zip(episode["scenes"], timeline["scenes"], audio):
         start = len(mix)
@@ -392,18 +393,20 @@ def _sound(episode, timeline, audio, mood, work):
         mix.extend([0] * (start + row["frames"]*roughcut.SAMPLES_PER_FRAME - len(mix)))
         if roughcut.original(scene):
             quiet.append((start, len(mix)))
-    under = music.add(mix, mood, episode["title"], work, quiet, start)
+    levels = (dict(music=mood, music_db=music.add(mix, mood, episode["title"], work, quiet, start)) if beds is None
+              else dict(music=None, **music.carry(mix, beds, quiet, work)))
     (work / "sound.pcm").write_bytes(music.samples(mix.tobytes()).tobytes())
-    return under
+    return levels
 
 
-def render(root, episode, timeline, audio, folder):
+def render(root, episode, timeline, audio, folder, beds=None):
     """Only locally verified originals enter the filter graph. User text stays in a private file.
     The music and its level are saved beside the cut."""
     scenes, mood = episode["scenes"], music.choose(episode)
     key = _digest([VERSION, episode["episode_id"], episode["work"], episode["title"], mood, music.UNDER_DB, timeline,
                    [[s["visual"]["sha256"], s["source_in_ms"], s.get("vertical"), pcm.name]
-                    for s, pcm in zip(scenes, audio)]])
+                    for s, pcm in zip(scenes, audio)],
+                   *([[[at, hashlib.sha256(bed.tobytes()).hexdigest()] for at, bed in beds], music.CARRY_DB, music.ACTORS_DB] if beds is not None else [])])
     output = folder / (key + ".mp4")
     if output.is_symlink():
         raise ValueError("Unsafe review path.")
@@ -413,7 +416,7 @@ def render(root, episode, timeline, audio, folder):
         work = Path(tmp)
         (work / "edit.ass").write_text(_overlays(episode, timeline), encoding="utf-8")
         target = work / "cut.mp4"
-        under = _sound(episode, timeline, audio, mood, work)
+        levels = _sound(episode, timeline, audio, mood, work, beds)
         inputs, filters, merge = [], [], []
         for i, (s, row) in enumerate(zip(scenes, timeline["scenes"])):
             original = root / s["visual"]["private_ref"]
@@ -450,6 +453,6 @@ def render(root, episode, timeline, audio, folder):
         frames = re.findall(r"^frame=(\d+)", check.stdout, re.M)
         if not frames or int(frames[-1]) != sum(r["frames"] for r in timeline["scenes"]):
             raise ValueError("Missing vertical frames. Check the source trims.")
-        output.with_suffix(".json").write_text(json.dumps(dict(music=mood, music_db=under)), encoding="utf-8")
+        output.with_suffix(".json").write_text(json.dumps(levels), encoding="utf-8")
         target.replace(output)
     return output

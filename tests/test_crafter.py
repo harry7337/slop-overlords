@@ -245,6 +245,13 @@ class CrafterTests(unittest.TestCase):
         with patch.object(crafter, "OPENING_MS", 5000), self.assertRaisesRegex(ValueError, "has 1 s of original sound"):
             crafter.prepare(args, self.runs)
 
+    def test_the_sound_trial_only_runs_when_asked_for(self):
+        self.answer = json.dumps(self.plan)
+        for asked in (False, True):
+            with patch.object(series, "build", return_value={}) as build:
+                self.trial(shots=self.shots, media=self.root, render=True, under=asked)
+            self.assertEqual(build.call_args.kwargs.get("under", False), asked)
+
     def test_a_correction_keeps_the_rules_its_first_cut_had(self):
         args = SimpleNamespace(topic="Test brief", instructions=self.instructions, shots=self.shots, sources=None)
         folder = crafter.prepare(args, self.runs)

@@ -12,6 +12,9 @@ from .story import HEAVY, tone
 
 MOODS = tunes.MOODS
 UNDER_DB = -11.5  # Beside the narration on a phone. The creator could hear –16 and asked for more.
+CARRY_DB = -12  # The show's own sound under the narrator, in the trial that lets a scene run on.
+ACTORS_DB = -4  # The narrator beside the actors in that trial, so the scene stays in front.
+FAINT_DB = -65  # Nothing worth carrying on. Raising it would only bring up hiss.
 PEAK = 8192  # Never above –12 dBFS, however loud one hit is.
 REST = heart.RATE * 35 // 100  # The tune stops for a breath before the last line.
 SHORTEST = heart.RATE * 3 // 2  # Less than this between two beats of original sound isn't worth starting for.
@@ -114,6 +117,38 @@ def compose(mood, seed, length, plays, tail):
     if len(bed) != length or not any(bed):
         raise ValueError(SETUP_ERROR)
     return bed
+
+
+def carry(mix, beds, quiet, work):
+    """Lower the narrator a little under the actors and let each scene's sound run on beneath. beds holds (first sample, sound) pairs,
+    and quiet the stretches where the show plays alone. Return both levels on a phone, in dB, as None where there was nothing to set."""
+    talk, at = [], 0
+    for a, b in [*sorted(quiet), (len(mix), len(mix))]:
+        talk += [(at, a)] if a > at else []
+        at = max(at, b)
+    if not talk or not quiet:
+        return dict(voice_db=None, under_db=None)
+
+    def level(sound, stretches):
+        return on_a_phone(array("h", b"".join(sound[a:b].tobytes() for a, b in stretches)), work)
+    actors, voice = level(mix, quiet), level(mix, talk)
+    drop = max(-12, min(0, actors + ACTORS_DB - voice))
+    gain = 10**(drop/20)
+    for a, b in talk:
+        for i in range(a, b):
+            mix[i] = round(mix[i]*gain)
+    voice, under = voice + drop, []
+    for first, bed in beds:
+        heard = on_a_phone(bed, work)
+        if heard < FAINT_DB:
+            continue
+        lift = min(15, voice + CARRY_DB - heard)
+        under.append(heard + lift - voice)
+        gain = 10**(lift/20)
+        for i, v in enumerate(bed, first):
+            if 0 <= i < len(mix):
+                mix[i] = max(-32768, min(32767, mix[i] + max(-PEAK, min(PEAK, round(v*gain)))))
+    return dict(voice_db=round(voice-actors, 1), under_db=round(sum(under)/len(under), 1) if under else None)
 
 
 def add(mix, mood, title, work, quiet=(), turn=None):

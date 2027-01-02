@@ -225,7 +225,7 @@ class IdeasTests(unittest.TestCase):
         kept, _ = self.check(idea(1, sources=[dict(code=c, quote=q, moment="Look.") for c, q in (("S00E01", "It was only ever the wind"), ("S00E02", "I never said the wind"))]), drawn())
         with patch.object(spotter, "begin", lambda *a, **k: asked.append(k) or folder), patch.object(spotter, "handed", lambda run: None), \
                 patch.object(crafter, "run", lambda args: asked.append(vars(args)) or folder), patch.object(crafter, "prepare", lambda args: asked.append(vars(args)) or folder), \
-                patch.object(crafter, "finish", lambda run, media, render: asked.append((str(run), media, render)) or folder), \
+                patch.object(crafter, "finish", lambda run, media, render, under: asked.append((str(run), media, render)) or folder), \
                 patch.object(draft, "new", lambda topic, links: asked.append(topic) or "x"), \
                 patch.object(draft, "ROOT", self.root), redirect_stdout(io.StringIO()):
             (self.root/"x").mkdir()

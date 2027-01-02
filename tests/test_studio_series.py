@@ -211,6 +211,42 @@ class SeriesTests(unittest.TestCase):
         turns = [sum((a < 0) != (b < 0) for a, b in zip(x, x[1:])) for x in (memoryview(low).cast("h"), memoryview(high).cast("h"))]
         self.assertTrue(780 < turns[0] < 820 and 2350 < turns[1] < 2450, turns)  # Twice each tone's pitch.
 
+    def tones(self, sound):
+        """An episode whose actors are a 1000 Hz tone on both sides, over 400 Hz on the left that ends at 4 s."""
+        subprocess.run([ffmpeg(), "-loglevel", "error", "-f", "lavfi", "-i", "color=c=gray:size=64x36:r=24:d=6", "-f", "lavfi", "-i", f"aevalsrc='{sound}':d=6:s=48000",
+                        "-c:v", "libx264", "-c:a", "aac", "-b:a", "192k", str(self.file)], check=True, timeout=30)
+        return {"S01E01": (self.file, "")}
+
+    def pitch(self, samples):
+        return round(sum((a < 0) != (b < 0) for a, b in zip(samples, samples[1:]))/2 * 24000/len(samples))
+
+    def test_a_scene_runs_on_under_the_narrator_without_its_actors(self):
+        files = self.tones("0.2*sin(2*PI*1000*t)+0.1*sin(2*PI*400*t)*lt(t,4)|0.2*sin(2*PI*1000*t)")
+        heard = dict(episode="S01E01", start=1.0, original_ms=1000)
+        rows = [heard, dict(episode="S01E01", start=5.5, line="One."), dict(episode="S01E01", start=5.0, line="Two."), heard, dict(episode="S01E01", start=0.5, line="Three.")]
+        (at, bed), (last, end) = series.beds(rows, [24, 12, 12, 24, 24], files, self.root)
+        # Both lines share one take. It starts where the exchange stopped and overlaps its neighbours a little.
+        self.assertEqual((at, len(bed), last, len(end)), (22000, 28000, 70000, 26000))
+        self.assertAlmostEqual(self.pitch(bed[4000:24000]), 400, delta=8)
+        self.assertEqual((bed[0], bed[-1], end[-1]), (0, 0, 0))
+        # Past the end of the sound there is nothing to carry on, and that is no reason to fail.
+        self.assertEqual(series.beds([dict(heard, start=4.9), dict(heard, line="On.")], [24, 24], files, self.root), [])
+
+    @patch("studio.heart.synthesize", side_effect=fake_voice)
+    @patch.object(series, "TARGETS", {"youtube": (1900, 2100), "tiktok": (2900, 3100)})
+    def test_the_trial_mix_keeps_heart_under_the_actors_and_plays_no_tune(self, speak):
+        self.tones("0.2*sin(2*PI*1000*t)+0.1*sin(2*PI*400*t)|0.2*sin(2*PI*1000*t)")
+        self.rows[0].update(start=3.0)
+        self.rows.insert(0, dict(episode="S01E01", start=1.0, original_ms=1000))
+        series.build(self.spec, self.media, self.output, under=True)
+        self.compose.assert_not_called()
+        for cut in ("youtube", "tiktok"):
+            record = json.loads((self.output/f"{cut}.json").read_text())
+            self.assertIsNone(record["music"])
+            self.assertNotIn("music_db", record)
+            self.assertLessEqual(record["voice_db"], music.ACTORS_DB + .2)
+            self.assertAlmostEqual(record["under_db"], music.CARRY_DB, delta=.3)
+
     @patch.object(series, "TARGETS", {})
     @patch.object(series.vertical, "takes", return_value=([], 0))
     def test_original_sound_never_outlasts_its_shot(self, takes):
