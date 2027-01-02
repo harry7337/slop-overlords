@@ -75,6 +75,7 @@ class ResultsTests(unittest.TestCase):
         found = {p["platform_post_id"]: p for p in results.posts(SHELF, self.home)}
         self.assertEqual({k: p["title"] for k, p in found.items()}, dict(one="Paper Kites", two="Paper Kites", three="Animated stories", five="Somebody Else's Show"))
         self.assertEqual((found["one"]["original"], found["one"]["kind"], found["one"]["sound"], found["one"]["story"]), (25, "old-and-new", "dialogue", "one"))
+        self.assertEqual((found["one"]["opens"], found["three"]["opens"]), ("the show", None))
         self.assertEqual((found["two"]["kind"], found["three"]["original"]), (None, None))
         path = self.root/"runs"/"one"/"cuts"/"youtube.json"
         path.write_text(json.dumps(dict(json.loads(path.read_text()), render_sha256="a later edit")))

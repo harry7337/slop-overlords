@@ -33,6 +33,10 @@ class CrafterTests(unittest.TestCase):
         self.plan = dict(title="The door", tone="playful", scenes=[
             dict(id="a", line="All quiet.", position="top", marks=[ring()]),
             dict(id="c", line="For now.", extra=True), dict(id="b", original=True)])
+        # These shots last a second or two. The limits for a real cut have tests of their own.
+        limits = patch.multiple(crafter, OPENING_MS=0, SHOW_MS=0)
+        limits.start()
+        self.addCleanup(limits.stop)
         # Keep the CLI double local to Crafter so draft timing can still run FFmpeg.
         finder = patch.object(agent, "shutil")
         finder.start().which.return_value = "codex"
@@ -199,6 +203,69 @@ class CrafterTests(unittest.TestCase):
                 self.trial(**dict(dict(shots=self.shots), **change))
         self.cli.assert_not_called()
 
+    def test_the_show_speaks_first_and_heart_says_little(self):
+        kept = dict(opening_ms=5000, words=[6, 9])
+        choices = crafter.shot_choices(dict(shots=[*self.catalog["shots"], self.talk()]))
+        def refused(*scenes):
+            try:
+                crafter.tv_script(dict(self.plan, scenes=[dict(s) for s in scenes]), "Fixture", choices, kept)
+            except ValueError as exc:
+                return str(exc)
+        row, slam = dict(id="row", original=True), dict(id="b", original=True)
+        quiet, more = dict(id="a", line="All quiet."), dict(id="c", line="For now.", extra=True)
+        self.assertIsNone(refused(row, quiet, more))
+        self.assertIn("The YouTube cut plays 0.0 s of the show before Heart speaks. Open on at least 5 s", refused(quiet, row, more))
+        self.assertIn("The TikTok cut plays 1.0 s", refused(slam, quiet, row, more))  # A slam alone is still Heart's opening.
+        # An opening line added only for TikTok leaves YouTube's alone.
+        self.assertEqual(refused(more, row, quiet).count("before Heart speaks"), 1)
+        self.assertEqual(refused(row, dict(quiet, line="One two three four five six seven."), more), "Heart says 7 words in the YouTube cut. Use 6 at most and give the time to the show.")
+        self.assertIn("10 words in the TikTok cut. Use 9", refused(row, quiet, dict(more, line="One two three four five six seven eight.")))
+        # A narrated cut opens the same way and has no limit after that.
+        crafter.tv_script(dict(self.plan, scenes=[row, dict(quiet, line="Word " * 7), more]), "Fixture", choices, dict(opening_ms=5000))
+
+    def test_a_new_cut_is_led_by_its_dialogue_and_needs_enough_of_it(self):
+        crafter.save(self.shots, dict(self.catalog, shots=[*self.catalog["shots"], self.talk()]))
+        args = SimpleNamespace(topic="Test brief", instructions=self.instructions, shots=self.shots, sources=None)
+        with patch.multiple(crafter, OPENING_MS=5000, SHOW_MS=10000):
+            folder = crafter.prepare(args, self.runs)
+            meta = crafter.read_json(folder / "run.json")
+            self.assertEqual((meta["sound"], meta["rules"]), ("dialogue", dict(opening_ms=5000, words=list(crafter.WORDS))))
+            self.assertIn("never on Heart", (folder / "prompt.md").read_text())
+            self.plan["scenes"].insert(1, dict(id="row", original=True))
+            (folder / "answer.md").write_text(json.dumps(self.plan))
+            with self.assertRaisesRegex(agent.Unusable, "before Heart speaks"):
+                crafter.finish(folder)
+            self.plan["scenes"].insert(0, self.plan["scenes"].pop(1))
+            (folder / "answer.md").write_text(json.dumps(self.plan))
+            crafter.finish(folder)
+        with patch.object(crafter, "SHOW_MS", 10001), self.assertRaisesRegex(ValueError, "has 10 s of original sound"):
+            crafter.prepare(args, self.runs)
+        # A list with nothing to hear can't open on the show, whoever leads it.
+        crafter.save(self.shots, self.catalog)
+        with patch.object(crafter, "OPENING_MS", 5000), self.assertRaisesRegex(ValueError, "has 1 s of original sound"):
+            crafter.prepare(args, self.runs)
+
+    def test_a_correction_keeps_the_rules_its_first_cut_had(self):
+        args = SimpleNamespace(topic="Test brief", instructions=self.instructions, shots=self.shots, sources=None)
+        folder = crafter.prepare(args, self.runs)
+        meta = crafter.read_json(folder / "run.json")
+        del meta["rules"]  # As runs were saved before film and TV cuts had to open on the show.
+        crafter.save(folder / "run.json", dict(meta, status="rendered"))
+        (folder / "answer.md").write_text(json.dumps(self.plan))
+        (folder / "cuts").mkdir()
+        (folder / "cuts" / "youtube.mp4").write_bytes(b"cut")
+        review = self.root / "review"
+        review.mkdir()
+        fault = dict(check="story", severity="fix", start_ms=0, end_ms=900, scene_id="s1", problem="Too slow.", fix="Trim it.")
+        crafter.save(review / "run.json", dict(scenes=[]))
+        crafter.save(review / "report.json", dict(platform="youtube", render_sha256=crafter.digest(folder / "cuts" / "youtube.mp4"), findings=[fault]))
+        with patch.multiple(crafter, OPENING_MS=5000, SHOW_MS=50000, OPENS="A rule from later."):
+            second = crafter.revise(folder, [review], self.runs)
+            self.assertNotIn("rules", crafter.read_json(second / "run.json"))
+            self.assertNotIn("A rule from later.", (second / "prompt.md").read_text())
+            (second / "answer.md").write_text(json.dumps(self.plan))
+            crafter.finish(second)
+
     def test_a_comparison_takes_two_shot_lists_and_names_each_side(self):
         other = self.root / "new.json"
         crafter.save(other, dict(self.catalog, work="Remake", source="Fixture (2026)"))
@@ -326,6 +393,7 @@ class CrafterTests(unittest.TestCase):
         meta = crafter.read_json(second / "run.json")
         self.assertEqual((meta["status"], meta["revises"], meta["kind"], meta["sound"]), ("waiting", first.name, "One odd door", "narration"))
         self.assertIn("Heart carries this one.", prompt)
+        self.assertEqual((meta["rules"], prompt.count("## Output")), (dict(opening_ms=0), 1))
         self.assertEqual(crafter.read_json(second / "material.json"), self.catalog)
         self.assertEqual({p.name: p.read_bytes() for p in first.iterdir() if p.is_file()}, before)
         self.assertNotIn("was corrected", prompt)

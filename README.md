@@ -52,7 +52,7 @@ Give [the local cutter](docs/phases/02-studio.md#local-episode-cuts) a private s
 ./spotter --finish .studio/spotter-runs/<run>
 ```
 
-Add `--sound dialogue` for a video led by the original dialogue, and `--near "a line from the scene"` to look only around that scene. Each brief includes small stills from the episode. The list ends up in the run's folder as `shots.json`.
+The list suits a video that opens on the show and is led by its dialogue. Add `--near "a line from the scene"` to look only around that scene. Each brief includes small stills from the episode. The list ends up in the run's folder as `shots.json`.
 
 ### Let Crafter make the edit
 

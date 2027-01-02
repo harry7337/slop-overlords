@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import subprocess
 from datetime import datetime, timezone
+from itertools import takewhile
 from uuid import uuid4
 
 from scout.storage import digest
@@ -39,12 +40,18 @@ every 10 s of original sound.
 A line can't outlast its shot. line_fits is how many characters a shot has time for, spaces included, so stay inside it.
 Use at most 24 scenes in all, with at least one extra.
 No markdown fences. Never specify an episode path or invent timecodes."""
+OPENING_MS = 5000  # The show has a film or TV cut to itself for this long, because viewers leave when an AI voice speaks first.
+WORDS = (30, 45)  # The most Heart may say in the shared cut and in the whole one. About 11 and 17 seconds.
+SHOW_MS = 50000  # With so few words, the longer cut needs this much original sound to reach its length.
+OPENS = f"""Open both cuts on original sound, never on Heart. Play at least {OPENING_MS//1000} s of it before Heart's first line, so start with an exchange.
+Heart still needs at least one line in the shared scenes."""
 SOUND = dict(
-    narration="Heart carries this one. Let the show speak for itself once or twice, where its own words land harder than yours.",
-    dialogue="""The original dialogue carries this one. Play two or three exchanges for 60 to 80% of the shared cut, with room
-for one or two more on TikTok, and put the strongest line as early as you can. Heart only sets up what a stranger needs to
-know, links the exchanges and lands the ending.
-Keep each of those to one short line, or two at most. Never have Heart repeat or explain what the scene just said.""")
+    narration="After that opening, Heart carries this one. Let the show speak again once or twice, where its own words land harder than yours.",
+    dialogue=f"""The original dialogue carries this one. Play about 40 s of it in the shared cut and 57 s in all. Heart gets about 25
+words in the shared cut and never more than {WORDS[0]}, and never more than {WORDS[1]} in all. Heart comes in between exchanges, for a fact a
+stranger needs or an angle the scene can't give, and may land the ending.
+Never have Heart introduce a scene, repeat it or explain what it just said.""")
+OUTPUT, ASSIGNMENT = "\n\n## Output\n", "\n\n## Assignment\n"
 MOST = 24  # Decisions in one plan. An exchange is one of them, however many shots it has.
 LABEL_MS = 1500  # Long enough to read a label.
 SHORTEST = 8  # Characters. Even a one-word line needs about this much time.
@@ -133,7 +140,34 @@ def limits(plan, choices):
             for ms in ([p["original_ms"] for p in pick["parts"]] if "parts" in pick else [pick["available_ms"]])]
 
 
-def tv_script(plan, work, choices):
+def rules(sound):
+    """What a new film or TV cut has to keep to. They stay with the run, so a later change never breaks its corrections."""
+    return dict(opening_ms=OPENING_MS, **(dict(words=list(WORDS)) if sound == "dialogue" else {}))
+
+
+def supplied(choices, kept):
+    """Say so before an agent is asked, if the list can't give the show enough to do."""
+    heard, needed = sum(s.get("original_ms", 0) for s in choices.values()), SHOW_MS if "words" in kept else kept["opening_ms"]
+    if heard < needed:
+        raise ValueError(f"The shot list has {heard/1000:.0f} s of original sound, and this cut needs {needed/1000:.0f} s. "
+                         "Run ./spotter on a scene with more talk, or choose another idea.")
+
+
+def follow(rows, kept):
+    """The show speaks first in both cuts, and Heart stays brief."""
+    shared, wrong = [r for r in rows if not r.get("extra")], []
+    for n, (name, shown) in enumerate((("YouTube", shared), ("TikTok", rows))):
+        alone = sum(r["original_ms"] for r in takewhile(lambda r: "original_ms" in r, shown))
+        said = sum(len(r["line"].split()) for r in shown if "line" in r)
+        if alone < kept["opening_ms"]:
+            wrong.append(f"The {name} cut plays {alone/1000:.1f} s of the show before Heart speaks. Open on at least {kept['opening_ms']/1000:g} s of original sound.")
+        if "words" in kept and said > kept["words"][n]:
+            wrong.append(f"Heart says {said} words in the {name} cut. Use {kept['words'][n]} at most and give the time to the show.")
+    if wrong:
+        raise ValueError(" ".join(wrong))
+
+
+def tv_script(plan, work, choices, kept=None):
     if not isinstance(plan, dict) or set(plan) - {"music"} != {"title", "tone", "scenes"} or not isinstance(plan["scenes"], list):
         raise ValueError("Expected a title, tone, list of scene decisions and an optional music.")
     if len(plan["scenes"]) > MOST:
@@ -169,6 +203,8 @@ def tv_script(plan, work, choices):
     if plan.get("music") is not None:
         script["music"] = plan["music"]
     series.validate(script)
+    if kept:
+        follow(rows, kept)
     return script
 
 
@@ -185,8 +221,8 @@ def prepare(args, root=RUNS):
     return brief(mode, args.topic, args.instructions.read_text(encoding="utf-8"), material, root, **chosen)
 
 
-def brief(mode, topic, instructions, material, root, history="", **origin):
-    """Write one self-contained brief. Episode paths and clock times stay out of it."""
+def brief(mode, topic, instructions, material, root, history="", contract=None, **origin):
+    """Write one self-contained brief. Episode paths and clock times stay out of it. A revision passes on the contract it started with."""
     instructions = instructions.strip()
     if not instructions or not (topic or "").strip() or ADULT.search(topic):
         raise ValueError("Provide instructions and a non-adult topic.")
@@ -198,19 +234,23 @@ def brief(mode, topic, instructions, material, root, history="", **origin):
     task = dict(topic=topic, **({"kind_of_video": kind} if kind else {}))
     if mode == "tv":
         choices = shot_choices(material)
-        if origin.get("sound") == "dialogue" and not any("parts" in s for s in choices.values()):
+        talks = any("parts" in s for s in choices.values())
+        if origin.get("sound") == "dialogue" and not talks:
             raise ValueError("The shot list has no exchange to play. Run ./spotter with --sound dialogue first.")
+        if contract is None:
+            origin.update(**dict(sound="dialogue") if talks and not origin.get("sound") else {})
+            origin["rules"] = rules(origin.get("sound"))
+        if origin.get("rules"):
+            supplied(choices, origin["rules"])
         usable = [s for s in choices.values() if "original_ms" in s or room(s) >= SHORTEST]  # No line fits the rest.
         task.update({k: material[k] for k in ("work", "source") if material.get(k)}, shots=[shown(s, choices) for s in usable])
     if mode == "animation":
         guide = draft.brief(material)
         task["story_format_and_evidence"] = guide[guide.index("## The facts"):]
-    contract = dict(tv=TV, animation=ANIMATION, pitch=PITCH)[mode]
-    if origin.get("sound"):
-        contract += "\n" + SOUND[origin["sound"]]
-    if mode != "pitch":  # A revision answers its own earlier cut, so it may keep that tune.
-        contract += "\n" + music.menu(None if history else music.latest())
-    prompt = instructions + "\n\n## Output\n" + contract + "\n\n## Assignment\n" + json.dumps(task, ensure_ascii=False) + history
+    if contract is None:
+        contract = "\n".join([dict(tv=TV, animation=ANIMATION, pitch=PITCH)[mode], *([OPENS] if mode == "tv" else []),
+                              *([SOUND[origin["sound"]]] if origin.get("sound") else []), *([music.menu(music.latest())] if mode != "pitch" else [])])
+    prompt = instructions + OUTPUT + contract + ASSIGNMENT + json.dumps(task, ensure_ascii=False) + history
     folder = root / (datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ-") + uuid4().hex[:8])
     folder.mkdir(mode=0o700, parents=True)
     (folder/"instructions.md").write_text(instructions, encoding="utf-8")
@@ -252,8 +292,10 @@ def revise(folder, reviews, root=RUNS, shots=None):
         material = corrected
         history += ("\n\nThe shot list in this assignment was corrected after your previous answer. Some ids, lengths, crops "
                     "and descriptions changed, so read it again and use only what it says now.")
-    return brief(meta["mode"], read_json(folder/"input.json")["topic"], (folder/"instructions.md").read_text(encoding="utf-8"),
-                 material, root, history, revises=folder.name, **{k: meta[k] for k in ("kind", "sound") if k in meta})
+    instructions = (folder/"instructions.md").read_text(encoding="utf-8")
+    asked = (folder/"prompt.md").read_text(encoding="utf-8")[len(instructions + OUTPUT):].split(ASSIGNMENT)[0]
+    return brief(meta["mode"], read_json(folder/"input.json")["topic"], instructions, material, root, history, asked,
+                 revises=folder.name, **{k: meta[k] for k in ("kind", "sound", "rules") if k in meta})
 
 
 def check(mode, media, render):
@@ -280,7 +322,7 @@ def finish(folder, media=None, render=False):
             try:
                 plan = script = json.loads(agent.plain((folder/"answer.md").read_text(encoding="utf-8")))
                 if mode == "tv":
-                    script = tv_script(plan, material["work"], choices)
+                    script = tv_script(plan, material["work"], choices, meta.get("rules"))
                 else:
                     draft.compose(plan, material)
             except (ValueError, TypeError, AttributeError, KeyError) as exc:
@@ -326,7 +368,7 @@ def main():
     mode.add_argument("--sources", type=Path, help="Animated story sources.json")
     parser.add_argument("--media", type=Path, action="append", help="Local show folder or media list for TV renders. Repeat if the shots come from several")
     parser.add_argument("--kind", help="The kind of video, such as a comparison or a scene worth hearing")
-    parser.add_argument("--sound", choices=SOUND, help="Whether Heart narrates or the original dialogue carries the cut")
+    parser.add_argument("--sound", choices=SOUND, help="Whether the original dialogue carries the cut, which is the default, or Heart narrates after the opening")
     parser.add_argument("--render", action="store_true", help="Build the private previews after validation")
     step = parser.add_mutually_exclusive_group()
     step.add_argument("--handoff", action="store_true", help="Only write the brief, for a fresh agent to answer")

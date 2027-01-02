@@ -8,8 +8,10 @@ Choose the exchanges and shots this story could be told with. The contact sheets
 
 **Exchanges** are stretches of the original dialogue that play with their own sound and subtitles, while the narrator stays quiet. Viewers love hearing the real lines, so look for these first.
 
-- Pick 4 to 6 when the video is mostly dialogue, otherwise 1 to 3. A few words can be enough.
+- Pick 6 to 8 when the video is mostly dialogue, and make them last at least a minute together. Otherwise pick 1 to 3. A few words can be enough.
 - Choose lines people quote, a clash, a joke with its answer, a confession, a threat. Start on the line that makes a stranger curious and stop right after the line that lands. Someone who has never seen the show should follow it with one sentence of setup.
+- The video opens on one of these with no introduction at all. So include at least one whose first line makes a stranger stop and listen, and say in `why` that it could open.
+- Include the moment people remember this scene for, and let it run through the reaction.
 - Aim for 5 to 15 seconds, and never over 24. When a good scene runs longer, give two exchanges with a break between them. Avoid a wait of over 3 seconds, unless something worth watching fills it.
 - `words` holds every word spoken from the first to the last, in order, as a subtitle should show it. Copy the table, even if a line is shorter than what you think is said. Correct a word only when you are sure it was misheard. Leave out speaker names, sounds in brackets and songs. This Mac matches your words to the sound, and turns the exchange away if they don't fit.
 - `from_shot` and `to_shot` are the shots where the first and last words are heard.
@@ -17,7 +19,7 @@ Choose the exchanges and shots this story could be told with. The contact sheets
 
 **Shots** play silently under the narrator.
 
-- Pick 28 to 40 when the video is narrated, or 18 to 30 when it is mostly dialogue. Cover the opening image, the setup, every turn, the reactions and the last image. Add a few alternatives for the moments that matter most.
+- Pick 14 to 24 when the video is mostly dialogue, or 28 to 40 when it is narrated. Cover the setup, every turn, the reactions and the last image. Add a few alternatives for the moments that matter most.
 - Shots and exchanges together should run to at least 100 seconds, so there is a choice when the video is cut. The table gives each length.
 - Use the words to follow the story, then choose shots where something happens: a hand doing something, an object that matters, a fall, a look that answers it. A talking face looks odd without its voice, so pick one only for a real change of mood, and put the talking in an exchange.
 - Follow each important action to its result. If someone reaches for a thing, also find where it goes and who notices. Small inserts of an object are often the best shots in the episode, so look for them between the longer ones.

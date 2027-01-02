@@ -172,7 +172,7 @@ class IdeasTests(unittest.TestCase):
         other = dict(title="Somebody Hides the Lantern", angle="A lantern goes missing twice.")
         for reason, row in (("exactly these keys", dict(place=1)), ("exactly these keys", "words"), ("title is missing", idea(title=" ")), ("angle is missing or too long", idea(angle="x"*500)),
                             ("place isn't on the list", idea(9)), ("place isn't on the list", idea(True)), ("short name", idea(kind="Old and new")), ("suitable", idea(hook="The nude scene.")),
-                            ("only an animated story", idea(2, **other)), ("its place is for Paper Kites", idea(work="The Crew", **other)), ("dialogue or narration", idea(sound=None, **other)),
+                            ("only an animated story", idea(2, **other)), ("its place is for Paper Kites", idea(work="The Crew", **other)), ("let the show lead", idea(sound=None, **other)), ("let the show lead", idea(sound="narration", **other)),
                             ("one to six moments", idea(sources=[], **other)), ("needs a code", idea(sources=[dict(code="S00E01")], **other)),
                             ("S09E09, which isn't", idea(sources=[dict(code="S09E09", quote="", moment="A door.")], **other)), ("isn't in the footage list", idea(sources=[dict(code=["S00E01"], quote="", moment="A door.")], **other))):
             with self.subTest(reason):
@@ -185,12 +185,6 @@ class IdeasTests(unittest.TestCase):
         self.assertEqual(([i["title"] for i in kept], len(dropped)), (["The Lantern Nobody Lit"], 1))
         # Sharing only the name of the film isn't a repeat.
         self.assertEqual(len(self.check(idea(1, title="Paper Kites, Top Three"), past=["Paper Kites, Old and New"])[0]), 1)
-
-    def test_at_least_half_the_film_ideas_let_the_scene_talk(self):
-        spoken = [idea(1), idea(5, title="The Lantern Nobody Lit", angle="Three people walk past it.", sound="narration")]
-        self.assertEqual(len(self.check(*spoken)[0]), 2)
-        with self.assertRaisesRegex(ValueError, "Only 1 of the 3 film and TV ideas"):
-            self.check(*spoken, idea(4, title="Rope", work="The Crew", sound="narration", angle="Nobody ties it.", sources=[dict(code="S01E01", quote="", moment="A knot.")]))
 
     def test_a_broken_answer_is_refused_whole(self):
         for text in ("Sorry, I can't.", "[]", '{"ideas": []}', '{"ideas": [], "more": 1}'):

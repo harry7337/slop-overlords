@@ -49,7 +49,7 @@ def read(path):
 # --- What was posted ------------------------------------------------------------------------
 
 def posts(titles, home=deliver.HOME):
-    """Every public post, with the title it belongs to and how much of the cut was the show's own sound."""
+    """Every public post, with the title it belongs to, how much of the cut was the show's own sound and who we hear first."""
     out = []
     for path in sorted((home / "deliveries").glob("*.json")):
         row = read(path)
@@ -58,13 +58,15 @@ def posts(titles, home=deliver.HOME):
         video = Path(row["manifest"]["private_ref"])
         run, task = (read(video.parents[1] / name) for name in ("run.json", "input.json"))
         render = read(video.with_suffix(".json"))
-        work, share = task.get("work"), None
+        work, share, opens = task.get("work"), None, None
         if render.get("render_sha256") == row["render_sha256"] and render.get("duration_ms"):  # A later edit has other scenes.
             share = round(100*sum(s["end_ms"]-s["start_ms"] for s in render["scenes"] if s["original"]) / render["duration_ms"])
+            opens = "the show" if render["scenes"][0]["original"] else "the narrator"
         out.append(dict(destination=row["destination"], platform_post_id=row["platform_post_id"], provider_post_id=row["provider_post_id"],
                         at=clock(row["published_at"]), story=row["story"].split(" · ")[0], topic=task.get("topic", ""), work=work,
                         title=(library.known(work, titles) or work) if work else ANIMATED,
-                        kind=run.get("kind"), sound=run.get("sound"), original=share if work else None))
+                        kind=run.get("kind"), sound=run.get("sound"), original=share if work else None,
+                        opens=opens if work else None))
     return out
 
 

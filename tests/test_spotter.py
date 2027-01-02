@@ -84,7 +84,7 @@ class SpotterTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
-        enough = patch.object(spotter, "ENOUGH", 0)  # The test episodes last a few seconds.
+        enough = patch.multiple(spotter, ENOUGH=0, TALKED=0)  # The test episodes last a few seconds.
         enough.start()
         self.addCleanup(enough.stop)
 
@@ -180,6 +180,22 @@ class SpotterTests(unittest.TestCase):
             self.reply(run, choice)  # The scene may have no more to give.
         self.assertEqual(spotter.read_json(run/"run.json")["status"], "describe")
 
+    @patch.object(qa, "hear", return_value=None)
+    def test_a_video_led_by_dialogue_asks_once_for_enough_of_it(self, hear):
+        talk = dict(id="who-ate-it", from_shot=1, to_shot=3, words=" ".join(t for *_, t in TALK), why="It is funny.")
+        invented = dict(talk, id="made-up", words="I baked it for the king of France and all of his horses.")
+        choice = dict(picks=[dict(shot=1, why=""), dict(shot=3, why="")], exchanges=[talk, invented])
+        with patch.object(spotter, "TALKED", 60):
+            run = self.begin("S01E03")  # Led by its dialogue unless told otherwise.
+            self.assertIn("it opens on an exchange", (run/"find"/"prompt.md").read_text())
+            with self.assertRaisesRegex(spotter.agent.Unusable, r"match the sound run to \d+ s, and this video needs 60 s.*made-up was turned away: Its words don't match"):
+                self.reply(run, choice)
+            self.reply(run, choice)
+            self.assertEqual(spotter.read_json(run/"run.json")["status"], "describe")
+            narrated = self.begin("S01E03", sound="narration")
+            self.reply(narrated, choice)
+            self.assertEqual(spotter.read_json(narrated/"run.json")["status"], "describe")
+
     def test_idea_and_episode_become_a_list_crafter_accepts(self):
         run = self.begin()
         self.assertTrue((run/"find"/"sheet-01.jpg").is_file())
@@ -214,8 +230,9 @@ class SpotterTests(unittest.TestCase):
                      "# 4 checked shots, 9 s of footage", "**Thin.**"):
             self.assertIn(text, report)
 
-        given = crafter.prepare(SimpleNamespace(shots=run/"shots.json", sources=None, topic="Who saw the box?", instructions=crafter.INSTRUCTIONS),
-                                self.root/"crafter")
+        with patch.object(crafter, "OPENING_MS", 0):  # One second of sound is too little for a real cut.
+            given = crafter.prepare(SimpleNamespace(shots=run/"shots.json", sources=None, topic="Who saw the box?", instructions=crafter.INSTRUCTIONS),
+                                    self.root/"crafter")
         briefs = [run/step/"prompt.md" for step in spotter.STEPS] + [given/"prompt.md"]
         for text in [p.read_text() for p in briefs]:
             for private in ("S01E02", str(EPISODE.parent), "8.4", ".mkv", "00:0"):

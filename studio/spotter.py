@@ -41,9 +41,10 @@ SLIVER = 500  # Less of another shot than this, at either end of an exchange, lo
 VIEW_MS = 1200  # The shortest time a conversation stays on one person before the crop moves to the other.
 LOW, HIGH = (730, 825), (125, 210)  # Where two lines of subtitles sit at the bottom or the top, in thousandths of the height.
 NEAR_MS = 180000  # How far either side of a quote to look when a story is about one scene.
-SOUND = {None: "not decided yet", "narration": "narrated, with an exchange or two where the show says it better",
-         "dialogue": "mostly the show's own dialogue. The exchanges matter most here, and the shots only have to cover the opening, the links and the ending"}
+SOUND = {"narration": "narrated, after an exchange that opens it, with another where the show says it better",
+         "dialogue": "mostly the show's own dialogue, and it opens on an exchange. The exchanges matter most here, and the shots only have to cover the links and the ending"}
 ENOUGH, THIN = 100, 80  # Seconds of footage. A video takes 65 to 90, and Crafter needs a choice.
+TALKED = 60  # Seconds of exchanges for a video led by its dialogue. Crafter needs 50, and one may be turned away later.
 CONTRACTS = dict(
     find="""Return only one JSON object, without markdown fences.
 {"picks": [{"shot": 12, "why": "..."}],
@@ -1069,7 +1070,7 @@ def opened(run, meta):
     return index, around(index, numbered, meta["near"]) if meta.get("near") else numbered
 
 
-def begin(idea, work, code, media, root=RUNS, episodes=EPISODES, near=(), sound=None):
+def begin(idea, work, code, media, root=RUNS, episodes=EPISODES, near=(), sound="dialogue"):
     idea, work = (idea or "").strip(), (work or "").strip()
     if not idea or not work or ADULT.search(idea) or not re.fullmatch(r"S\d{2}E\d{2}", code or ""):
         raise ValueError("Give a non-adult idea, the name of the show and an episode such as S01E03.")
@@ -1156,11 +1157,15 @@ def _finish(run, meta, step, path, checksum):
         talk, dropped, silent, notes = spoken(path, talk, index, numbered, run/"describe")
         chosen = {n: numbered[n] for n in sorted({*chosen, *silent})}
         seconds = held([dict(start=a/1000, available_ms=b-a) for a, b in chosen.values()], talk)
-        if seconds < ENOUGH and not meta.get("asked_for_more"):  # Only once, because a scene may have no more to give.
+        heard_for = round(sum(p["original_ms"] for e in talk for p in e["parts"])/1000)
+        quiet = meta.get("sound") == "dialogue" and heard_for < TALKED
+        if (seconds < ENOUGH or quiet) and not meta.get("asked_for_more"):  # Only once, because a scene may have no more to give.
             save(run/"run.json", dict(meta, asked_for_more=True))
-            raise agent.Unusable(f"These shots and exchanges run to {seconds} s, with each moment counted once and shots under 1.2 s left out. "
-                                 f"A video needs at least {ENOUGH} s to choose from. Keep them, and add every other shot that would help tell this story. "
-                                 "If there are none, give the same answer again.")
+            raise agent.Unusable((f"These shots and exchanges run to {seconds} s, with each moment counted once and shots under 1.2 s left out. "
+                                  f"A video needs at least {ENOUGH} s to choose from. " if seconds < ENOUGH else "")
+                                 + (f"The exchanges that match the sound run to {heard_for} s, and this video needs {TALKED} s of them. Add more, up to 8, or let one run longer. "
+                                    + "".join(f"{d['id']} was turned away: {d['reason']} " for d in dropped) if quiet else "")
+                                 + "Keep what you have, and add everything else that would help tell this story. If there is nothing, give the same answer again.")
         table = [dict(shot=n, length_ms=b-a, sudden_sounds_ms=sudden(index, a, b), words_heard=heard(index, a, b)) for n, (a, b) in chosen.items()]
         said = [dict(id=e["id"], words=e["says"], heard=" ".join(h["text"] for h in e["heard"]),
                      parts=[dict(id=p["id"], length_ms=p["original_ms"], lines=[[c["start_ms"], " ".join(c["text"].split())] for c in p["captions"]]) for p in e["parts"]])
@@ -1236,7 +1241,7 @@ def main():
     parser.add_argument("--episode", help="Episode code, such as S01E03")
     parser.add_argument("--media", type=Path, help="Local show folder, or a media list from the picker")
     parser.add_argument("--near", action="append", default=[], metavar="QUOTE", help="Only look within a few minutes of this line. Repeat for more scenes")
-    parser.add_argument("--sound", choices=[s for s in SOUND if s], help="Whether the video is narrated or mostly the show's own dialogue")
+    parser.add_argument("--sound", choices=SOUND, help="Whether the video is mostly the show's own dialogue, which is the default, or narrated")
     parser.add_argument("--frames", action="store_true", help="Let the hosted agent see small stills and the dialogue")
     step = parser.add_mutually_exclusive_group()
     step.add_argument("--handoff", action="store_true", help="Write the first brief for a fresh agent to answer")
@@ -1251,7 +1256,7 @@ def main():
             return
         if not args.media or args.handoff == args.frames:
             raise ValueError("Give --media, and either --handoff or --frames.")
-        run = begin(args.idea, args.work, args.episode, args.media, near=args.near, sound=args.sound)
+        run = begin(args.idea, args.work, args.episode, args.media, near=args.near, sound=args.sound or "dialogue")
         while not args.handoff and read_json(run/"run.json")["status"] in STEPS:
             meta = read_json(run/"run.json")
             folder = run/meta["status"]

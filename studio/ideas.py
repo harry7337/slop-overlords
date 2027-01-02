@@ -31,7 +31,7 @@ LONGEST = dict(title=80, work=100, hook=220, angle=420, why_now=300)
 FIELDS = {*LONGEST, "place", "kind", "sound", "sources"}
 CONTRACT = """Return only one JSON object, without markdown fences: {"ideas": [...]}. Each idea has exactly these keys.
 {"place": 1, "title": "The Promise He Breaks in Four Minutes", "work": "Name of the film or show, or the subject", "kind": "old-and-new",
- "sound": "dialogue", "hook": "The first line we hear.", "angle": "What we see and hear, and the payoff.",
+ "sound": "dialogue", "hook": "The line or sound it opens on.", "angle": "What we see and hear, and the payoff.",
  "sources": [{"code": "S01E03", "quote": "four or more words spoken there", "moment": "What to look for."}],
  "why_now": "Why this one, this week."}
 place is a number from the assignment. title is under 60 characters. angle is one or two sentences. hook, moment and why_now
@@ -154,7 +154,7 @@ def _post(p):
     count = _views(p["views"]) if p["views"] is not None else "not counted yet" if p["status"] == "pending" else "no number given"
     facts = [count, clean(p["story"]), p["title"]]
     facts += [p["kind"]] if p["kind"] else []
-    facts += [f"{p['original']}% original sound"] if p["original"] is not None else []
+    facts += [f"{p['original']}% original sound", f"opens on {p['opens']}"] if p["original"] is not None else []
     return " · ".join(facts + ([f"watched for {p['average_seconds']:g} s on average"] if p["average_seconds"] else []))
 
 
@@ -280,8 +280,8 @@ def checked(row, spots, footage, past, animated):
         raise ValueError("It needs footage, and only an animated story fits there.")
     if title not in footage or library.known(idea["work"], {title: footage[title]}) != title:
         raise ValueError(f"It is about {idea['work']}, but its place is for {title}.")
-    if row["sound"] not in ("dialogue", "narration"):
-        raise ValueError("Its sound should be dialogue or narration.")
+    if row["sound"] != "dialogue":
+        raise ValueError("Its sound should be dialogue, because film and TV videos let the show lead.")
     made, sources = footage[title], row["sources"]
     if not isinstance(sources, list) or not 1 <= len(sources) <= 6:
         raise ValueError("It should name one to six moments to cut from.")
@@ -315,10 +315,6 @@ def check(text, spots, footage, past=(), animated=False):
             dropped.append(dict(title=clean(named or "Untitled"), reason=str(exc)))
     if not kept:
         raise ValueError("None of the ideas can be used: " + " ".join(f"{d['title']}: {d['reason']}" for d in dropped))
-    film = [i for i in kept if i["sound"]]
-    heard = sum(i["sound"] == "dialogue" for i in film)
-    if 2*heard < len(film):
-        raise ValueError(f"Only {heard} of the {len(film)} film and TV ideas let the original dialogue lead. At least half should.")
     return sorted(kept, key=lambda i: (i["place"], i["footage"] == "missing", len(i["check"]))), dropped
 
 
@@ -351,7 +347,7 @@ def report(shown, spots, ideas, dropped, route="--handoff"):
     out = [shown.rstrip(), "", "## The next five places" if len(spots) == 5 else "## The next places", ""]
     out += [f"{n}. **{p['title']}.** {p['why']}" for n, p in enumerate(spots, 1)] + ["", "## Ideas"]
     for idea in ideas:
-        how = dict(dialogue="mostly original dialogue", narration="narrated").get(idea["sound"], "animated")
+        how = "mostly original dialogue" if idea["sound"] else "animated"
         out += ["", f"### {idea['place']}. {idea['title']}", "", f"{idea['work']} · {idea['kind']} · {how}", "",
                 f"> {idea['hook']}", "", idea["angle"], "", f"**Why now.** {idea['why_now']}", ""]
         out += [f"- {s['name'] or 'Not on this Mac'}: {s['moment']}" + (f" “{s['quote']}”" if s["quote"] else "")
